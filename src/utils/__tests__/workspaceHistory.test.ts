@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { WorkspaceHistory } from '../workspaceHistory';
 import { cloneBuildingModel } from '../buildingModel';
 import type { BuildingModel } from '../../types/building';
@@ -24,3 +24,17 @@ describe('workspace history', () => {
     history.clear(); expect(history.canRedo).toBe(false); expect(history.canUndo).toBe(false);
   });
 });
+
+describe('WorkspaceHistory side effects', () => {
+  it('keeps a step with side effects even when the buildings are the same, and hands them back on undo and redo', () => {
+    const history = new WorkspaceHistory();
+    const sideEffects = { undo: vi.fn(), redo: vi.fn() };
+    expect(history.record('Open snapshot', [], [], null, sideEffects)).toBe(true);
+    expect(history.record('Nothing', [], [], null)).toBe(false);
+    history.undo()?.sideEffect?.();
+    expect(sideEffects.undo).toHaveBeenCalledOnce();
+    history.redo()?.sideEffect?.();
+    expect(sideEffects.redo).toHaveBeenCalledOnce();
+  });
+});
+

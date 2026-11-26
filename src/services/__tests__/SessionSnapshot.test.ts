@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openSession, writeSession } from '../SessionSnapshot';
+import { historySwap, importedBuildings, openSession, writeSession } from '../SessionSnapshot';
 import { readSession } from '../SessionFormat';
 import type { BuildingModel } from '../../types/building';
 import type { DesignExplorationGraph, DesignNode } from '../../types/designExploration';
@@ -17,9 +17,10 @@ const baseline: DesignNode = { id: 'baseline', name: 'Baseline', timestamp: new 
 const run: DesignNode = {
   id: 'node_2', name: 'Taller', parentId: 'baseline', timestamp: new Date('2026-12-08T14:00:00Z'),
   buildings: [building('a', 0, 5), building('b', 10, 2)], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 40 },
-  daylightRun: { status: 'complete', updatedAt: '2026-12-08T14:01:00Z' },
+  daylightRun: { status: 'complete', updatedAt: '2026-12-08T14:01:00Z', settings: { quality: 'final', sensorGrid: { x_dim: 0.5, y_dim: 0.5, offset: 0.75 }, daLux: 300, sdaTargetPct: 50 } },
   energyRun: { status: 'complete', buildingId: 'a' },
-  daylightResultsByBuildingId: { a: { quality: 'final', sensorGrid: { x_dim: 0.5, y_dim: 0.5, offset: 0.75 }, daLux: 300, sdaTargetPct: 50 } as DaylightRunSummary },
+  // Results carried over from an earlier run, as new nodes have: they must not be taken for this run's settings.
+  daylightResultsByBuildingId: { gone: { quality: 'preview' } as DaylightRunSummary },
 };
 const graph: DesignExplorationGraph = { nodes: [baseline, run], edges: [{ from: 'baseline', to: 'node_2' }], currentNodeId: 'node_2' };
 const view = { type: 'perspective' as const, position: [30, 25, 40] as [number, number, number], target: [5, 0, 4] as [number, number, number] };
@@ -86,3 +87,49 @@ describe('openSession', () => {
     expect(opened.sceneBuildings[0]).toMatchObject({ color: 0xd9d9d9, window_to_wall_ratio: 0.4 });
   });
 });
+
+describe('run records and undo of opening', () => {
+  it("keeps an opened option's daylight record after an energy-only rerun", () => {
+    const opened = openSession(readSession(writeSession({ graph, sceneBuildings: run.buildings, appVersion: '0.3.0' })), defaults);
+    const node = { ...opened.graph.nodes[1], energyRun: { status: 'complete' as const, buildingId: 'b' } };
+    const session = readSession(writeSession({ graph: { ...opened.graph, nodes: [opened.graph.nodes[0], node] }, sceneBuildings: opened.sceneBuildings, appVersion: '0.3.1' }));
+    expect(session.history.nodes[1].run).toMatchObject({ ranAt: '2026-12-08T14:01:00Z', daylight: { status: 'complete', quality: 'final' }, energy: { status: 'complete', buildingId: 'b' }, app: { version: '0.3.1' } });
+  });
+
+  it('swaps the open history with the stored one, so work done between undo and redo is kept', () => {
+    let open: DesignExplorationGraph = { nodes: [baseline], edges: [], currentNodeId: 'baseline' };
+    const service = { getGraph: () => open, setGraph: (g: DesignExplorationGraph) => { open = g; } };
+    const fromFile: DesignExplorationGraph = { nodes: [run], edges: [], currentNodeId: 'node_2' };
+    const swap = historySwap(service, fromFile);
+    swap(); // open the snapshot
+    expect(open).toBe(fromFile);
+    const withNewRun = { ...fromFile, nodes: [...fromFile.nodes, { ...run, id: 'node_3' }] };
+    open = withNewRun; // a run after opening
+    swap(); // undo
+    expect(open.currentNodeId).toBe('baseline');
+    swap(); // redo
+    expect(open).toBe(withNewRun);
+  });
+});
+
+describe('importedBuildings', () => {
+  const exported = { version: '2.1', buildings: [{ id: 'a', name: 'A', points: [{ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }, { x: 10, y: 0, z: 8 }], floors: 3, floorHeight: 3.5,
+    footprintArea: 40, totalHeight: 10.5, color: 0x6e9c9a, window_to_wall_ratio: 0.4, wall_construction: 'Default Wall', createdAt: '2026-12-01T00:00:00Z' }] };
+
+  it('reads geometry as Export writes it, keeping known settings and dropping the rest', () => {
+    const [building] = importedBuildings(exported, defaults);
+    expect(building).toMatchObject({ id: 'a', name: 'A', floors: 3, color: 0x6e9c9a, wall_construction: 'Default Wall', footprintArea: 40 });
+    expect(building.points[2]).toEqual({ x: 10, y: 0, z: 8 });
+    expect('totalHeight' in building).toBe(false);
+  });
+
+  it('refuses what a snapshot would refuse, so everything imported can be saved and opened again', () => {
+    const withChange = (change: Record<string, unknown>) => ({ buildings: [{ ...exported.buildings[0], ...change }] });
+    expect(() => importedBuildings(withChange({ color: '#ff0000' }), defaults)).toThrow(/Building 1 \("A"\): "color" must be a number/);
+    expect(() => importedBuildings(withChange({ floors: 250 }), defaults)).toThrow(/floors must be a whole number from 1 to 200/);
+    expect(() => importedBuildings(withChange({ natural_ventilation: 'true' }), defaults)).toThrow(/"natural_ventilation" must be a boolean/);
+    expect(importedBuildings(withChange({ id: 7 }), defaults)[0].id).toBe('7');
+    expect(() => importedBuildings({ buildings: [] }, defaults)).toThrow(/No buildings found/);
+  });
+});
+

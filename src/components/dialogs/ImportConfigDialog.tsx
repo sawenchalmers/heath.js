@@ -33,7 +33,7 @@ export const ImportConfigDialog: React.FC<ImportConfigDialogProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = async (file: File) => {
-    if (!file.name.endsWith('.json')) {
+    if (!file.name.toLowerCase().endsWith('.json')) {
       setError('Please select a valid JSON file');
       return;
     }
@@ -57,6 +57,8 @@ export const ImportConfigDialog: React.FC<ImportConfigDialogProps> = ({
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Cleared, so choosing the same (corrected) file again works.
+    e.target.value = '';
     if (file) {
       handleFileSelect(file);
     }

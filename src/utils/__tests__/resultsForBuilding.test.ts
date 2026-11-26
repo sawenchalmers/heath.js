@@ -106,15 +106,21 @@ describe('resultsChangedSinceRun', () => {
 });
 
 describe('runBeforeSnapshot', () => {
-  const previousRun = { ranAt: '2026-12-08T13:10:00Z', daylight: { status: 'complete' as const, quality: 'final' as const } };
+  const previousRun = { ranAt: '2026-12-08T13:10:00Z', daylight: { status: 'complete' as const, quality: 'final' as const }, energy: { status: 'complete' as const, buildingId: 'second' } };
 
-  it("gives an opened option's earlier run until it runs again", () => {
+  it("gives an opened option's completed studies until each runs again", () => {
     expect(runBeforeSnapshot({ ...nodeWith(undefined), previousRun })).toEqual(previousRun);
     expect(runBeforeSnapshot({ ...nodeWith(undefined), previousRun, daylightRun: { status: 'idle' } })).toEqual(previousRun);
-    expect(runBeforeSnapshot({ ...nodeWith(undefined), previousRun, daylightRun: { status: 'running' } })).toBeUndefined();
-    expect(runBeforeSnapshot({ ...nodeWith(completeRun), previousRun })).toBeUndefined();
+    // Energy ran again: only daylight still needs a rerun.
+    expect(runBeforeSnapshot({ ...nodeWith(completeRun), previousRun })).toEqual({ ranAt: previousRun.ranAt, daylight: previousRun.daylight });
+    expect(runBeforeSnapshot({ ...nodeWith(completeRun), previousRun, daylightRun: { status: 'running' } })).toBeUndefined();
     expect(runBeforeSnapshot(nodeWith(undefined))).toBeUndefined();
     expect(runBeforeSnapshot(null)).toBeUndefined();
+  });
+
+  it("doesn't count studies that failed or hadn't finished when the snapshot was saved", () => {
+    const unfinished = { ranAt: previousRun.ranAt, daylight: { status: 'failed' as const }, energy: { status: 'running' as const } };
+    expect(runBeforeSnapshot({ ...nodeWith(undefined), previousRun: unfinished })).toBeUndefined();
   });
 
   it('writes the time of a run as people read it', () => {

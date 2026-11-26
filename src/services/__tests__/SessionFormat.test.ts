@@ -58,7 +58,7 @@ describe('readSession', () => {
     expect(errorFor(s => { s.history.nodes[0].buildings[0].floors = 2.5; })).toMatch(/^Design option "First try", building 1: floors must be a whole number/);
     expect(errorFor(s => { s.history.nodes[0].buildings[0].window_to_wall_ratio = 1.4; })).toMatch(/window-to-wall ratio/);
     expect(errorFor(s => { s.history.nodes[0].buildings[0].wal_construction = 'x'; })).toMatch(/unknown setting "wal_construction"/);
-    expect(errorFor(s => { s.history.nodes[2].buildings[0].points[1].x = 'ten'; })).toMatch(/^The draft after "node_1765203000000", building 1: point 2 needs numbers/);
+    expect(errorFor(s => { s.history.nodes[2].buildings[0].points[1].x = 'ten'; })).toMatch(/^The draft after "Taller, more glass", building 1: point 2 needs numbers/);
     expect(errorFor(s => { s.history.nodes[1].buildings[1].id = 'b1'; })).toMatch(/id "b1" is used twice/);
     expect(errorFor(s => { s.history.nodes[1].buildings[1].points[0].x = 5; s.history.nodes[1].buildings[1].points[3].x = 5; }))
       .toMatch(/building 2 \("Block B"\): Footprints cannot overlap/);
@@ -101,6 +101,15 @@ describe('readSession', () => {
       expect(valid(session), change.toString()).toBe(false);
       expect(() => readSession(session), change.toString()).toThrow(SessionFormatError);
     }
+  });
+
+  it('refuses extra point fields, far-off coordinates, loose dates and inherited names as settings', () => {
+    expect(errorFor(s => { s.history.nodes[0].buildings[0].points[0].w = 1; })).toMatch(/point 1 has an unknown field "w"/);
+    expect(errorFor(s => { s.history.nodes[0].buildings[0].points[0].x = 1e300; })).toMatch(/more than 1000 km from the origin/);
+    expect(errorFor(s => { s.view.camera.target = [0, 0, 1e300]; })).toMatch(/^The camera:/);
+    expect(errorFor(s => { s.savedAt = '1'; })).toMatch(/save time/);
+    expect(errorFor(s => { s.history.nodes[0].buildings[0].constructor = 'x'; })).toMatch(/unknown setting "constructor"/);
+    expect(errorFor(s => { s.history.nodes[0].run.energy.buildingId = ''; })).toMatch(/building id must be text, and not empty/);
   });
 
   it('refuses files beyond its limits', () => {

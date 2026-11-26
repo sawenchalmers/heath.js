@@ -3,7 +3,6 @@ import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useThreeJS } from '../hooks/useThreeJS';
 import { useWorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import { WorkspaceControls } from './model/WorkspaceControls';
-import { cloneBuildingModel } from '../utils/buildingModel';
 import { useBuildingManager } from '../hooks/useBuildingManager';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useBuildingEditSession } from '../hooks/useBuildingEditSession';
@@ -29,7 +28,7 @@ import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForR
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
-import { openSession, writeSession } from '../services/SessionSnapshot';
+import { historySwap, importedBuildings as buildingsFromFile, openSession, writeSession } from '../services/SessionSnapshot';
 import { downloadJson, fileTimestamp } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
@@ -53,7 +52,6 @@ type DaylightLegendState = {
   isVisible: boolean;
 };
 
-type ImportedBuildingData = Partial<BuildingData> & { points: BuildingData['points'] };
 
 export const SimpleBuildingCreator: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -67,6 +65,7 @@ export const SimpleBuildingCreator: React.FC = () => {
   const [showDesignGraphDialog, setShowDesignGraphDialog] = useState(false);
   const [showImportConfigDialog, setShowImportConfigDialog] = useState(false);
   const [showOpenSnapshotDialog, setShowOpenSnapshotDialog] = useState(false);
+  const [snapshotProblem, setSnapshotProblem] = useState<string | null>(null);
   const [showDaylightResultsDialog, setShowDaylightResultsDialog] = useState(false);
   const [activeResultsBuildingId, setActiveResultsBuildingId] = useState<string | null>(null);
   const [showDevPresets, setShowDevPresets] = useState(false);
@@ -271,53 +270,47 @@ export const SimpleBuildingCreator: React.FC = () => {
   /** Open a snapshot (its parsed JSON) as one undo step: its design history, buildings and view replace what's open. */
   const handleOpenSnapshot = (data: unknown) => {
     const opened = openSession(readSession(data), buildingConfig);
-    const previousGraph = designExplorationService.getGraph();
     runTracker.cancelCurrentRun();
     energyAbortControllerRef.current?.abort();
-    editor.replaceAll(opened.sceneBuildings, 'Open snapshot', {
-      undo: () => designExplorationService.setGraph(previousGraph),
-      redo: () => designExplorationService.setGraph(opened.graph),
-    });
+    // Undo and redo swap the history with the one open at that moment, so work done in between isn't lost.
+    const swap = historySwap(designExplorationService, opened.graph);
+    editor.replaceAll(opened.sceneBuildings, 'Open snapshot', { undo: swap, redo: swap });
     setSceneAppearanceMode({ kind: 'normal' });
     if (scene) daylightVisualizationService.clear(scene);
     setDaylightLegend(null); setDaylightResultsByBuildingId({});
     setShowDaylightResultsDialog(false); setActiveResultsBuildingId(null);
     suspendedAnalysisModeRef.current = null;
-    if (opened.view?.type === 'orthographic') editor.view(true);
-    else if (opened.view) { editor.view(false); moveCameraTo(opened.view.position, opened.view.target); }
+    // Plan view comes back at its saved place too; without a saved view, the camera fits the buildings.
+    if (opened.view) {
+      editor.view(opened.view.type === 'orthographic');
+      moveCameraTo(opened.view.position, opened.view.target);
+    } else {
+      const meshes = getBuildings().map(building => building.mesh);
+      if (meshes.length > 0) fitCameraToObjects(meshes, { duration: 650 });
+    }
   };
 
-  /** Download everything that's open as a snapshot (.heath.json), without results. */
-  const handleDownloadSnapshot = () => downloadJson(
-    writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION }),
-    `heath-${fileTimestamp()}.heath.json`);
+  /**
+   * Download everything that's open as a snapshot (.heath.json), without results. it's checked with the same
+   * reader that opens it, and if heath.js couldn't open it again, it says so, and still downloads it.
+   */
+  const handleDownloadSnapshot = () => {
+    const session = writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION });
+    try {
+      readSession(session);
+      setSnapshotProblem(null);
+    } catch (problem) {
+      setSnapshotProblem(`This snapshot was downloaded, but heath.js couldn't open it again: ${problem instanceof Error ? problem.message : String(problem)} Fix that and download again.`);
+    }
+    downloadJson(session, `heath-${fileTimestamp()}.heath.json`);
+  };
 
-  // `undoable`: a dev preset replaces the scene as one undo step; Import still clears the history (see #127).
-  // `label`: geometry imports are undoable too, as "Import geometry".
-  const handleImportConfigConfirm = (config: unknown, { undoable = false, label = 'Load preset' }: { undoable?: boolean; label?: string } = {}) => {
-      const data: unknown[] = Array.isArray(config) ? config :
-        config && typeof config === 'object' && Array.isArray((config as { buildings?: unknown }).buildings)
-          ? (config as { buildings: unknown[] }).buildings : [];
-      if (!data.length) throw new Error('No buildings found in configuration.');
-      const models = data.map((raw, index) => {
-        if (!raw || typeof raw !== 'object') throw new Error('Invalid building data.');
-        const item = raw as ImportedBuildingData;
-        if (!Array.isArray(item.points)) throw new Error('Missing footprint.');
-        return cloneBuildingModel({ ...buildingConfig, ...item,
-          id: item.id || `imported_${Date.now()}_${index}`, points: item.points,
-          floors: item.floors ?? 3, floorHeight: item.floorHeight ?? 3.5,
-          createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
-          name: item.name ?? `Imported Building ${index + 1}`,
-        } as BuildingModel);
-      });
-      if (undoable) {
-        editor.replaceAll(models, label);
-      } else {
-        editor.cancel();
-        replaceWorkspace(models);
-        analysisCacheRef.current.clear();
-        editor.reset();
-      }
+  // Always one undo step, named by `label`; every building passes the snapshot's own checks first, so it can be
+  // saved in a snapshot and opened again.
+  /** Replace the buildings with a geometry file's or a dev preset's, as one undo step; throws with the reason if one is invalid. */
+  const handleImportConfigConfirm = (config: unknown, { label = 'Load preset' }: { label?: string } = {}) => {
+      const models = buildingsFromFile(config, buildingConfig);
+      editor.replaceAll(models, label);
       setSceneAppearanceMode({ kind: 'normal' });
       if (scene) daylightVisualizationService.clear(scene);
       setDaylightLegend(null); setDaylightResultsByBuildingId({});
@@ -367,7 +360,9 @@ export const SimpleBuildingCreator: React.FC = () => {
       graph.nodes.length === 1 &&
       graph.currentNodeId === 'baseline' &&
       !baselineHasDaylight &&
-      !baselineHasResults
+      !baselineHasResults &&
+      // An option opened from a snapshot keeps its buildings and name.
+      !baselineNode.previousRun
     );
 
     const initialMetrics = {
@@ -412,6 +407,13 @@ export const SimpleBuildingCreator: React.FC = () => {
       pendingNodeId = pendingNode.id;
     }
 
+    // Only while the history this run's node belongs to is still open; opening a snapshot replaces it.
+    const graphGeneration = designExplorationService.graphGeneration;
+    /** Update this run's design node, unless the history was replaced (e.g. a snapshot was opened) in the meantime. */
+    const writeRunNode = (updates: Parameters<typeof designExplorationService.updateNode>[1]) => {
+      if (pendingNodeId && designExplorationService.graphGeneration === graphGeneration) designExplorationService.updateNode(pendingNodeId, updates);
+    };
+
     setSimulationProgress(previous => ({
       daylight: { status: 'queued', message: 'Sending daylight studies…' },
       energy: previous?.energy ?? { status: 'preparing', message: 'Validating constructions…' },
@@ -440,11 +442,7 @@ export const SimpleBuildingCreator: React.FC = () => {
             },
           } : previous);
 
-          if (pendingNodeId) {
-            designExplorationService.updateNode(pendingNodeId, {
-              daylightRun: { status, error, updatedAt: new Date().toISOString() }
-            });
-          }
+          writeRunNode({ daylightRun: { status, error, updatedAt: new Date().toISOString() } });
         },
       });
       const stampedResults = snapshotBuildings.map(building => resultsById[building.id]);
@@ -453,8 +451,8 @@ export const SimpleBuildingCreator: React.FC = () => {
       setDaylightResultsByBuildingId((prev) => ({ ...prev, ...resultsById }));
       showDaylightAnalysis({ ...daylightResultsByBuildingId, ...resultsById }, 'df');
 
-      if (pendingNodeId) {
-        designExplorationService.updateNode(pendingNodeId, {
+      {
+        writeRunNode({
           metrics: {
             spatialDaylightAutonomy:
               stampedResults.reduce((total, current) => total + current.sda, 0) / stampedResults.length
@@ -463,7 +461,14 @@ export const SimpleBuildingCreator: React.FC = () => {
             status: 'complete',
             sensorCount: stampedResults.reduce((total, current) => total + current.sensorCount, 0),
             meanDF: stampedResults.reduce((total, current) => total + current.meanDF, 0) / stampedResults.length,
-            updatedAt: result.completedAt || new Date().toISOString()
+            updatedAt: result.completedAt || new Date().toISOString(),
+            // This run's own settings, for snapshots.
+            settings: {
+              ...(result.quality ? { quality: result.quality } : {}),
+              ...(result.sensorGrid ? { sensorGrid: { ...result.sensorGrid } } : {}),
+              ...(result.daLux !== undefined ? { daLux: result.daLux } : {}),
+              ...(result.sdaTargetPct !== undefined ? { sdaTargetPct: result.sdaTargetPct } : {}),
+            },
           },
           daylightResultsByBuildingId: resultsById
         });
@@ -479,15 +484,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       const message = error instanceof Error ? error.message : 'Unknown daylight simulation error';
       setSimulationProgress(previous => previous ? { ...previous, daylight: { status: 'failed', message } } : previous);
 
-      if (pendingNodeId) {
-        designExplorationService.updateNode(pendingNodeId, {
-          daylightRun: {
-            status: 'failed',
-            error: message,
-            updatedAt: new Date().toISOString()
-          }
-        });
-      }
+      writeRunNode({ daylightRun: { status: 'failed', error: message, updatedAt: new Date().toISOString() } });
 
       daylightVisualizationService.clear(scene);
       setSceneAppearanceMode({ kind: 'normal' });
@@ -940,7 +937,7 @@ export const SimpleBuildingCreator: React.FC = () => {
               <React.Suspense fallback={null}>
                 <DevPresetMenu error={devPresetError} onClose={() => { setShowDevPresets(false); setDevPresetError(null); }} onPick={preset => {
                   try {
-                    handleImportConfigConfirm(preset, { undoable: true });
+                    handleImportConfigConfirm(preset);
                     setShowDevPresets(false); setDevPresetError(null);
                   } catch (error) {
                     setDevPresetError(`Couldn't load "${preset.name}": ${error instanceof Error ? error.message : String(error)}`);
@@ -1056,8 +1053,14 @@ export const SimpleBuildingCreator: React.FC = () => {
       <ImportConfigDialog
         isOpen={showImportConfigDialog}
         onClose={() => setShowImportConfigDialog(false)}
-        onImport={config => handleImportConfigConfirm(config, { undoable: true, label: 'Import geometry' })}
+        onImport={config => handleImportConfigConfirm(config, { label: 'Import geometry' })}
       />
+      {snapshotProblem && (
+        <div role="alert" className="fixed bottom-16 left-1/2 z-50 flex max-w-lg -translate-x-1/2 items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-800 shadow-lg">
+          <span>{snapshotProblem}</span>
+          <button type="button" aria-label="Close" onClick={() => setSnapshotProblem(null)} className="rounded px-1 text-rose-700 hover:bg-rose-100">✕</button>
+        </div>
+      )}
       <ImportConfigDialog
         isOpen={showOpenSnapshotDialog}
         onClose={() => setShowOpenSnapshotDialog(false)}
@@ -1076,7 +1079,9 @@ export const SimpleBuildingCreator: React.FC = () => {
           const node = designExplorationService.getGraph().nodes.find(n => n.id === nodeId);
           if (!node || node.buildings.length === 0) return;
           // Rerun the building the node's energy study simulated; older nodes without an id fall back to the first building.
-          const building = node.buildings.find(b => b.id === node.energyRun?.buildingId) ?? node.buildings[0];
+          // An option opened from a snapshot names its building in its earlier run.
+          const simulatedId = node.energyRun?.buildingId ?? node.previousRun?.energy?.buildingId;
+          const building = node.buildings.find(b => b.id === simulatedId) ?? node.buildings[0];
           if (await daylightApiService.checkEngineStatus() === 'unavailable') {
             designExplorationService.updateNode(nodeId, { energyRun: { status: 'failed', buildingId: building.id, error: SIMULATIONS_UNAVAILABLE_MESSAGE } });
             return;

@@ -23,6 +23,8 @@ export type DaylightRunStatus = 'idle' | 'queued' | 'running' | 'complete' | 'fa
 
 export interface DaylightRunMetadata {
   status: DaylightRunStatus;
+  /** How this run's daylight study ran, recorded when it completes. */
+  settings?: { quality?: 'final' | 'preview'; sensorGrid?: { x_dim: number; y_dim: number; offset: number }; daLux?: number; sdaTargetPct?: number };
   stage?: string;
   error?: string;
   sensorCount?: number;

@@ -11,6 +11,11 @@ export class DesignExplorationService {
   };
 
   private listeners: Array<(graph: DesignExplorationGraph) => void> = [];
+  /** Counts whole-history replacements, so a run can tell its node was replaced. */
+  private generation = 0;
+
+  /** Changes whenever the whole history is replaced (opening a snapshot, or undoing that). */
+  get graphGeneration(): number { return this.generation; }
 
   constructor() {
     // Don't load from storage - start fresh each session
@@ -220,6 +225,7 @@ export class DesignExplorationService {
   /** Replace the whole design history (copied in); positions are laid out again where a node has none, parents first. */
   setGraph(graph: DesignExplorationGraph): void {
     const nodes = graph.nodes.map(node => this.cloneNode(node));
+    this.generation += 1;
     this.graph = { nodes: [], edges: [], currentNodeId: graph.currentNodeId };
     const placed = new Set<string>();
     const place = (node: DesignNode) => {

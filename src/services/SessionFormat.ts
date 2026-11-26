@@ -26,13 +26,14 @@ export type { PlanXY };
  * for the course they were made in and until the next major version. An upgrade keeps a file's meaning; where it can't,
  * it says what it dropped, or refuses.
  *
- * 1 (heath.js 0.3.0): the first version.
+ * 1 (heath.js 0.2.17): the first version.
  */
 export const SESSION_FORMAT = 'heath-session';
 export const SESSION_VERSION = 1;
 
 /** Limits, so a malformed or huge file can't freeze the browser. */
-export const SESSION_LIMITS = { nodes: 1000, buildingsPerNode: 500, pointsPerOutline: 1000 } as const;
+// A limit on all points, and on coordinates, so a crafted file can't freeze the overlap checks.
+export const SESSION_LIMITS = { nodes: 1000, buildingsPerNode: 500, pointsPerOutline: 1000, points: 100_000, coordinate: 1_000_000 } as const;
 
 /** One building: its shape, and any of the building panel's settings (the rest take heath.js's defaults). */
 export interface SessionBuilding {
@@ -122,13 +123,20 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 /** Whether a value is a finite number. */
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 /** Whether a value is an ISO date string a Date can read. */
-const isDate = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+// An ISO date and time, as the schema's date-time asks for, not anything Date.parse accepts.
+const isDate = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && !Number.isNaN(Date.parse(value));
+/** Whether a number is within the coordinate limit. */
+const inRange = (value: number) => Math.abs(value) <= SESSION_LIMITS.coordinate;
 
 /** Throw a SessionFormatError saying `where` and `what`. */
 const fail = (where: string, what: string): never => { throw new SessionFormatError(where ? `${where}: ${what}` : what); };
 
-/** Check a building's fields and return a clean copy, with y set to 0 and only known settings. */
-const readBuilding = (raw: unknown, where: string): SessionBuilding => {
+/**
+ * Check a building's fields and return a clean copy, with only known settings. exported, so imported geometry
+ * passes the same checks and every building heath.js holds can be saved and opened again.
+ */
+export const readBuilding = (raw: unknown, where: string): SessionBuilding => {
   if (!isObject(raw)) fail(where, 'not a building.');
   const b = raw as Record<string, unknown>;
   if (typeof b.id !== 'string' || !b.id) fail(where, 'missing its id.');
@@ -140,6 +148,10 @@ const readBuilding = (raw: unknown, where: string): SessionBuilding => {
   const outline = points.map((p, k) => {
     if (!isObject(p) || !isFiniteNumber(p.x) || !isFiniteNumber(p.y)) fail(where, `point ${k + 1} needs numbers for x and y (in plan, in metres).`);
     if ((p as Record<string, unknown>).z !== undefined) fail(where, `point ${k + 1} has a z; outlines are in plan (x and y only), and a building's height comes from its floors.`);
+    // Only x and y, as the schema says, and within the coordinate limit.
+    const extra = Object.keys(p as object).find(key => key !== 'x' && key !== 'y');
+    if (extra !== undefined) fail(where, `point ${k + 1} has an unknown field "${extra}"; a point has only x and y.`);
+    if (!inRange((p as PlanXY).x) || !inRange((p as PlanXY).y)) fail(where, `point ${k + 1} is more than ${SESSION_LIMITS.coordinate / 1000} km from the origin.`);
     return { x: (p as PlanXY).x, y: (p as PlanXY).y };
   });
   if (!Number.isInteger(b.floors) || (b.floors as number) < 1 || (b.floors as number) > 200) fail(where, 'floors must be a whole number from 1 to 200.');
@@ -148,7 +160,8 @@ const readBuilding = (raw: unknown, where: string): SessionBuilding => {
   if (b.name !== undefined) building.name = b.name as string;
   for (const [key, value] of Object.entries(b)) {
     if (['id', 'name', 'points', 'floors', 'floorHeight'].includes(key)) continue;
-    const type = SETTING_TYPES[key];
+    // Own keys only, so names like "constructor" are simply unknown settings.
+    const type = Object.prototype.hasOwnProperty.call(SETTING_TYPES, key) ? SETTING_TYPES[key] : undefined;
     if (!type) fail(where, `unknown setting "${key}".`);
     if (typeof value !== type || (type === 'number' && !Number.isFinite(value))) fail(where, `"${key}" must be a ${type}.`);
     (building as unknown as Record<string, unknown>)[key] = value;
@@ -179,7 +192,8 @@ const readRun = (raw: unknown, where: string): SessionRun => {
   if (r.energy !== undefined) {
     const e = r.energy;
     if (!isObject(e) || !STATUSES.includes(e.status as string)) fail(where, 'its energy run needs a known status.');
-    if ((e as Record<string, unknown>).buildingId !== undefined && typeof (e as Record<string, unknown>).buildingId !== 'string') fail(where, 'the energy run\'s building id must be text.');
+    const id = (e as Record<string, unknown>).buildingId;
+    if (id !== undefined && (typeof id !== 'string' || !id)) fail(where, 'the energy run\'s building id must be text, and not empty.');
     run.energy = { status: (e as { status: SessionRunStatus }).status, ...((e as { buildingId?: string }).buildingId ? { buildingId: (e as { buildingId: string }).buildingId } : {}) };
   }
   if (r.app !== undefined) {
@@ -189,15 +203,23 @@ const readRun = (raw: unknown, where: string): SessionRun => {
   return run;
 };
 
-/** How a node is named in messages: its name, or "the current design" for the draft. */
-const nodeLabel = (raw: Record<string, unknown>, index: number) =>
-  raw.draft === true ? `The draft${typeof raw.parentId === 'string' ? ` after "${raw.parentId}"` : ''}` : typeof raw.name === 'string' && raw.name ? `Design option "${raw.name}"` : `Design option ${index + 1}`;
+/**
+ * How a node is named in messages: its name, or a draft by the name of the option it follows.
+ * names, not internal ids, so people can find it.
+ */
+const nodeLabel = (raw: Record<string, unknown>, index: number, nameOf: (id: unknown) => string | undefined) => {
+  if (raw.draft === true) {
+    const parent = nameOf(raw.parentId);
+    return parent ? `The draft after "${parent}"` : 'The draft';
+  }
+  return typeof raw.name === 'string' && raw.name ? `Design option "${raw.name}"` : `Design option ${index + 1}`;
+};
 
 /** Check one node and its buildings, and return a clean copy. */
-const readNode = (raw: unknown, index: number): SessionNode => {
+const readNode = (raw: unknown, index: number, nameOf: (id: unknown) => string | undefined): SessionNode => {
   if (!isObject(raw)) fail(`Design option ${index + 1}`, 'not a design option.');
   const n = raw as Record<string, unknown>;
-  const where = nodeLabel(n, index);
+  const where = nodeLabel(n, index, nameOf);
   if (typeof n.id !== 'string' || !n.id) fail(where, 'missing its id.');
   if (n.draft !== undefined && n.draft !== true) fail(where, '"draft" can only be true.');
   if (n.name !== undefined && typeof n.name !== 'string') fail(where, 'its name must be text.');
@@ -230,7 +252,7 @@ const readView = (raw: unknown): HeathSession['view'] => {
   if (!isObject(raw)) fail('The view', 'not a view.');
   const camera = (raw as Record<string, unknown>).camera;
   if (camera === undefined) return {};
-  const triple = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(isFiniteNumber);
+  const triple = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(n => isFiniteNumber(n) && inRange(n));
   if (!isObject(camera) || (camera.type !== 'perspective' && camera.type !== 'orthographic') || !triple(camera.position) || !triple(camera.target)) {
     fail('The camera', 'needs a type ("perspective" or "orthographic"), and a position and a target of three numbers each.');
   }
@@ -256,7 +278,12 @@ export const readSession = (raw: unknown): HeathSession => {
   const rawNodes = (data.history as { nodes: unknown[] }).nodes;
   if (rawNodes.length === 0) fail('', 'The snapshot has no design options.');
   if (rawNodes.length > SESSION_LIMITS.nodes) fail('', `The snapshot has more than ${SESSION_LIMITS.nodes} design options.`);
-  const nodes = rawNodes.map(readNode);
+  const names = new Map<string, string>();
+  for (const raw of rawNodes) if (isObject(raw) && typeof raw.id === 'string' && typeof raw.name === 'string' && raw.name) names.set(raw.id, raw.name);
+  const totalPoints = rawNodes.reduce<number>((sum, raw) => sum + (isObject(raw) && Array.isArray(raw.buildings)
+    ? (raw.buildings as unknown[]).reduce<number>((n, b) => n + (isObject(b) && Array.isArray(b.points) ? b.points.length : 0), 0) : 0), 0);
+  if (totalPoints > SESSION_LIMITS.points) fail('', `The snapshot has more than ${SESSION_LIMITS.points} outline points in all.`);
+  const nodes = rawNodes.map((raw, index) => readNode(raw, index, id => (typeof id === 'string' ? names.get(id) : undefined)));
 
   const byId = new Map<string, SessionNode>();
   for (const node of nodes) {
