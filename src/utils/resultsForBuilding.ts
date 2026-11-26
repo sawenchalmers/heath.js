@@ -61,3 +61,15 @@ export const resultsChangedSinceRun = (
   currentResults: Record<string, unknown>,
 ): string | undefined =>
   node && buildingId && node.daylightResultsByBuildingId?.[buildingId] && !currentResults[buildingId] ? node.name : undefined;
+
+// Options opened from a snapshot remember they ran, though their results aren't kept.
+/** The run an option had before it was saved in a snapshot, if it hasn't run since it was opened; otherwise undefined. */
+export const runBeforeSnapshot = (node: DesignNode | null | undefined) => {
+  if (!node?.previousRun) return undefined;
+  const ranSince = [node.daylightRun?.status, node.energyRun?.status].some(status => status !== undefined && status !== 'idle');
+  return ranSince ? undefined : node.previousRun;
+};
+
+/** When a run happened, as people read it, e.g. "8 Dec, 14:10". */
+export const formatRunTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

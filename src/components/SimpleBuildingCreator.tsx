@@ -28,8 +28,12 @@ import { daylightApiService } from '../services/DaylightApiService';
 import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForResults } from '../services/DaylightVisualizationService';
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
+import { readSession } from '../services/SessionFormat';
+import { openSession, writeSession } from '../services/SessionSnapshot';
+import { downloadJson, fileTimestamp } from '../utils/downloadJson';
+import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, resultsChangedSinceRun } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -62,6 +66,7 @@ export const SimpleBuildingCreator: React.FC = () => {
   const [showSaveConfigDialog, setShowSaveConfigDialog] = useState(false);
   const [showDesignGraphDialog, setShowDesignGraphDialog] = useState(false);
   const [showImportConfigDialog, setShowImportConfigDialog] = useState(false);
+  const [showOpenSnapshotDialog, setShowOpenSnapshotDialog] = useState(false);
   const [showDaylightResultsDialog, setShowDaylightResultsDialog] = useState(false);
   const [activeResultsBuildingId, setActiveResultsBuildingId] = useState<string | null>(null);
   const [showDevPresets, setShowDevPresets] = useState(false);
@@ -124,7 +129,9 @@ export const SimpleBuildingCreator: React.FC = () => {
     fitShadowsToObjects,
     updateSunPosition,
     setSceneAppearanceMode,
-    setCameraControlsEnabled
+    setCameraControlsEnabled,
+    getViewState,
+    moveCameraTo,
   } = useThreeJS(containerRef, showGrid);
     // Initialize building management
   const { 
@@ -260,8 +267,34 @@ export const SimpleBuildingCreator: React.FC = () => {
     setShowImportConfigDialog(true);
   };
 
+  // Snapshots, heath.js's own files.
+  /** Open a snapshot (its parsed JSON) as one undo step: its design history, buildings and view replace what's open. */
+  const handleOpenSnapshot = (data: unknown) => {
+    const opened = openSession(readSession(data), buildingConfig);
+    const previousGraph = designExplorationService.getGraph();
+    runTracker.cancelCurrentRun();
+    energyAbortControllerRef.current?.abort();
+    editor.replaceAll(opened.sceneBuildings, 'Open snapshot', {
+      undo: () => designExplorationService.setGraph(previousGraph),
+      redo: () => designExplorationService.setGraph(opened.graph),
+    });
+    setSceneAppearanceMode({ kind: 'normal' });
+    if (scene) daylightVisualizationService.clear(scene);
+    setDaylightLegend(null); setDaylightResultsByBuildingId({});
+    setShowDaylightResultsDialog(false); setActiveResultsBuildingId(null);
+    suspendedAnalysisModeRef.current = null;
+    if (opened.view?.type === 'orthographic') editor.view(true);
+    else if (opened.view) { editor.view(false); moveCameraTo(opened.view.position, opened.view.target); }
+  };
+
+  /** Download everything that's open as a snapshot (.heath.json), without results. */
+  const handleDownloadSnapshot = () => downloadJson(
+    writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION }),
+    `heath-${fileTimestamp()}.heath.json`);
+
   // `undoable`: a dev preset replaces the scene as one undo step; Import still clears the history (see #127).
-  const handleImportConfigConfirm = (config: unknown, { undoable = false }: { undoable?: boolean } = {}) => {
+  // `label`: geometry imports are undoable too, as "Import geometry".
+  const handleImportConfigConfirm = (config: unknown, { undoable = false, label = 'Load preset' }: { undoable?: boolean; label?: string } = {}) => {
       const data: unknown[] = Array.isArray(config) ? config :
         config && typeof config === 'object' && Array.isArray((config as { buildings?: unknown }).buildings)
           ? (config as { buildings: unknown[] }).buildings : [];
@@ -278,7 +311,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         } as BuildingModel);
       });
       if (undoable) {
-        editor.replaceAll(models, 'Load preset');
+        editor.replaceAll(models, label);
       } else {
         editor.cancel();
         replaceWorkspace(models);
@@ -894,6 +927,8 @@ export const SimpleBuildingCreator: React.FC = () => {
               hasSelection={Boolean(buildingEdit.draft)}
               onStartDrawing={handleStartDrawing}
               onExport={exportBuildings}
+              onOpenSnapshot={() => setShowOpenSnapshotDialog(true)}
+              onDownloadSnapshot={handleDownloadSnapshot}
               onClearAll={editor.remove}
               onSaveConfiguration={handleSaveConfiguration}
               isRunning={isSaveAndRunInProgress}
@@ -948,6 +983,7 @@ export const SimpleBuildingCreator: React.FC = () => {
                 editor={editor}
                 hasResults={Boolean(buildingEdit.buildingId && matchingDaylightResults[buildingEdit.buildingId])}
                 resultsChangedSince={resultsChangedSinceRun(designExplorationService.getCurrentNode(), buildingEdit.buildingId, matchingDaylightResults)}
+                ranBeforeSnapshotAt={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? formatRunTime(earlier.ranAt) : undefined; })()}
                 onViewResults={() => {
                   editor.commitProperty();
                   const id = buildingEdit.buildingId;
@@ -1020,7 +1056,14 @@ export const SimpleBuildingCreator: React.FC = () => {
       <ImportConfigDialog
         isOpen={showImportConfigDialog}
         onClose={() => setShowImportConfigDialog(false)}
-        onImport={handleImportConfigConfirm}
+        onImport={config => handleImportConfigConfirm(config, { undoable: true, label: 'Import geometry' })}
+      />
+      <ImportConfigDialog
+        isOpen={showOpenSnapshotDialog}
+        onClose={() => setShowOpenSnapshotDialog(false)}
+        onImport={handleOpenSnapshot}
+        title="Open snapshot"
+        formats={['A heath.js snapshot (.heath.json), made with Download snapshot']}
       />
 
       {/* Design Graph Dialog */}

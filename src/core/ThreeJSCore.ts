@@ -462,6 +462,12 @@ export class ThreeJSCore {
     }
   }
 
+  /** Where the camera is (scene axes), for snapshots. */
+  getViewState() { return this.cameraManager.getViewState(); }
+
+  /** Move the camera to a saved position and target (scene axes). */
+  moveCameraTo(position: readonly [number, number, number], target: readonly [number, number, number]): void { this.cameraManager.moveTo(position, target); }
+
   setCameraView(view: CameraView, options?: ViewTransitionOptions): void {
     try {
       this.cameraManager.setCameraView(view, options);

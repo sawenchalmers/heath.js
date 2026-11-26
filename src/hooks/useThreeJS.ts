@@ -241,11 +241,14 @@ export const useThreeJS = (containerRef: React.RefObject<HTMLDivElement>, showGr
   }, []);
 
   const getCamera = useCallback(() => coreRef.current?.getCamera() ?? null, []);
+  // The camera's view, for snapshots.
+  const getViewState = useCallback(() => coreRef.current?.getViewState() ?? null, []);
+  const moveCameraTo = useCallback((position: readonly [number, number, number], target: readonly [number, number, number]) => coreRef.current?.moveCameraTo(position, target), []);
   const setPlanMode = useCallback((plan: boolean) => coreRef.current?.setPlanMode(plan), []);
   const setSpacePan = useCallback((active: boolean) => coreRef.current?.setSpacePan(active), []);
 
   return {
-    getCamera, setPlanMode, setSpacePan,
+    getCamera, setPlanMode, setSpacePan, getViewState, moveCameraTo,
     scene: coreRef.current?.getScene() || null,
     camera: coreRef.current?.getCamera() || null,
     renderer: coreRef.current?.getRenderer() || null,

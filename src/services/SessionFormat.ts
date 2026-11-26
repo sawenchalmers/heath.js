@@ -1,5 +1,9 @@
 // heath.js's session format (shown to users as a "snapshot", `.heath.json`) and its one validating reader.
 import { validateFootprint } from '../utils/buildingMetrics';
+// Plan points and their conversion live in one place.
+import { planToScene, type PlanXY } from '../utils/planCoordinates';
+
+export type { PlanXY };
 
 /**
  * The session format, version 1. A session is everything open in heath.js that's needed to carry on later: the design
@@ -29,9 +33,6 @@ export const SESSION_VERSION = 1;
 
 /** Limits, so a malformed or huge file can't freeze the browser. */
 export const SESSION_LIMITS = { nodes: 1000, buildingsPerNode: 500, pointsPerOutline: 1000 } as const;
-
-/** A point of an outline, in plan: X and Y in metres, as in Rhino. */
-export interface PlanXY { x: number; y: number }
 
 /** One building: its shape, and any of the building panel's settings (the rest take heath.js's defaults). */
 export interface SessionBuilding {
@@ -112,6 +113,9 @@ const SETTING_TYPES: Record<string, 'string' | 'number' | 'boolean'> = {
   natural_ventilation: 'boolean',
 };
 const STATUSES = ['idle', 'queued', 'running', 'complete', 'failed'];
+
+/** The building settings a session can hold, besides the shape. */
+export const SESSION_BUILDING_SETTINGS = Object.keys(SETTING_TYPES) as Array<Exclude<keyof SessionBuilding, 'id' | 'name' | 'points' | 'floors' | 'floorHeight'>>;
 
 /** Whether a value is a plain object. */
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -208,9 +212,8 @@ const readNode = (raw: unknown, index: number): SessionNode => {
   buildings.forEach((b, k) => {
     if (ids.has(b.id)) fail(`${where}, building ${k + 1}`, `its id "${b.id}" is used twice.`);
     ids.add(b.id);
-    // The footprint rules work on the scene's axes: plan y is the scene's z.
-    const scene = (points: PlanXY[]) => points.map(p => ({ x: p.x, y: 0, z: p.y }));
-    const error = validateFootprint(scene(b.points), buildings.slice(0, k).map(other => scene(other.points)));
+    // The footprint rules work on the scene's axes.
+    const error = validateFootprint(b.points.map(planToScene), buildings.slice(0, k).map(other => other.points.map(planToScene)));
     if (error) fail(`${where}, building ${k + 1}${b.name ? ` ("${b.name}")` : ''}`, error);
   });
   const node: SessionNode = { id: n.id as string, parentId: n.parentId as string | null, buildings };

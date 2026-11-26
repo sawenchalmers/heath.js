@@ -128,6 +128,13 @@ describe('building summary actions', () => {
     expect(deleteSelectedBuilding).toHaveBeenCalledOnce();
   });
 
+  it('says when the option ran before its snapshot, and that it needs a rerun', () => {
+    const draft = createBuildingEditDraft(makeBuilding());
+    const editor = { state: { tool: 'select', vertex: null } } as unknown as WorkspaceEditor;
+    render(<BuildingEditPanel draft={draft} baseDraft={draft} editor={editor} onChange={vi.fn()} onReset={vi.fn()} onCommit={vi.fn()} onCancel={vi.fn()} ranBeforeSnapshotAt="8 Dec, 14:10" />);
+    expect(screen.getByRole('status')).toHaveTextContent("This option ran on 8 Dec, 14:10, before it was saved in a snapshot. Snapshots don't keep results");
+  });
+
   it('says why the results are hidden when an edit made them out of date', () => {
     const draft = createBuildingEditDraft(makeBuilding());
     const editor = { state: { tool: 'select', vertex: null } } as unknown as WorkspaceEditor;

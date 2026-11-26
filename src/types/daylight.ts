@@ -98,6 +98,10 @@ export interface DaylightRunSummary {
   sensorGrids: DaylightSensorGridRange[];
   /** Grid used by the submitted request. Historical results fall back to 0.5 m cells. */
   sensorGrid?: SensorGridConfig;
+  /** The request's quality and sDA thresholds, so a snapshot can record how the study ran. */
+  quality?: DaylightQuality;
+  daLux?: number;
+  sdaTargetPct?: number;
   startedAt: string;
   completedAt?: string;
 }
