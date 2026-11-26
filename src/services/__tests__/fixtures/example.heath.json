@@ -1,0 +1,184 @@
+{
+  "format": "heath-session",
+  "version": 1,
+  "savedAt": "2026-12-08T14:32:10Z",
+  "app": {
+    "name": "heath.js",
+    "version": "0.3.0"
+  },
+  "history": {
+    "currentNodeId": "draft",
+    "nodes": [
+      {
+        "id": "baseline",
+        "name": "First try",
+        "createdAt": "2026-12-08T13:05:00Z",
+        "parentId": null,
+        "buildings": [
+          {
+            "id": "b1",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 3,
+            "floorHeight": 3.5
+          }
+        ],
+        "run": {
+          "ranAt": "2026-12-08T13:06:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "final",
+            "sensorGrid": {
+              "x_dim": 0.5,
+              "y_dim": 0.5,
+              "offset": 0.75
+            },
+            "daLux": 300,
+            "sdaTargetPct": 50
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "b1"
+          },
+          "app": {
+            "version": "0.3.0"
+          }
+        }
+      },
+      {
+        "id": "node_1765203000000",
+        "name": "Taller, more glass",
+        "createdAt": "2026-12-08T14:10:00Z",
+        "parentId": "baseline",
+        "buildings": [
+          {
+            "id": "b1",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 5,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.6,
+            "building_program": "Office"
+          },
+          {
+            "id": "b2",
+            "name": "Block B",
+            "points": [
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 18,
+                "y": 0
+              },
+              {
+                "x": 18,
+                "y": 8
+              },
+              {
+                "x": 10,
+                "y": 8
+              }
+            ],
+            "floors": 2,
+            "floorHeight": 3.5,
+            "color": 7249050
+          }
+        ],
+        "run": {
+          "ranAt": "2026-12-08T14:10:30Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "final"
+          },
+          "energy": {
+            "status": "failed",
+            "buildingId": "b1"
+          }
+        }
+      },
+      {
+        "id": "draft",
+        "draft": true,
+        "parentId": "node_1765203000000",
+        "buildings": [
+          {
+            "id": "b1",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 6,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.6
+          }
+        ]
+      }
+    ]
+  },
+  "view": {
+    "camera": {
+      "type": "perspective",
+      "position": [
+        32,
+        41,
+        28
+      ],
+      "target": [
+        5,
+        4,
+        0
+      ]
+    }
+  }
+}
