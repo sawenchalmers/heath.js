@@ -56,16 +56,10 @@ export interface DesignNode {
   /** The run this option had when it was saved in a snapshot (its results aren't in snapshots). */
   previousRun?: SessionRun;
   parentId?: string;
-  position?: { x: number; y: number }; // For graph layout
 }
 
 export interface DesignExplorationGraph {
   nodes: DesignNode[];
   edges: { from: string; to: string }[];
   currentNodeId?: string;
-}
-
-export interface GraphPosition {
-  x: number;
-  y: number;
 }

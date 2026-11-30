@@ -1,0 +1,1755 @@
+{
+  "name": "Many options",
+  "description": "Snapshot: 37 options of a one-storey pavilion with different window-to-wall ratios, in a long main line and many branches (no results).",
+  "format": "heath-session",
+  "version": 1,
+  "savedAt": "2026-11-30T13:00:00Z",
+  "app": {
+    "name": "heath.js",
+    "version": "0.2.17"
+  },
+  "history": {
+    "currentNodeId": "g-3",
+    "nodes": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "createdAt": "2026-11-30T09:00:00Z",
+        "parentId": null,
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.4
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:00:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-1",
+        "name": "WWR 10%",
+        "createdAt": "2026-11-30T09:05:00Z",
+        "parentId": "baseline",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.1
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:05:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-2",
+        "name": "WWR 15%",
+        "createdAt": "2026-11-30T09:10:00Z",
+        "parentId": "main-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.15
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:10:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-3",
+        "name": "WWR 20%",
+        "createdAt": "2026-11-30T09:15:00Z",
+        "parentId": "main-2",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.2
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:15:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-4",
+        "name": "WWR 25%",
+        "createdAt": "2026-11-30T09:20:00Z",
+        "parentId": "main-3",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.25
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:20:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-5",
+        "name": "WWR 30%",
+        "createdAt": "2026-11-30T09:25:00Z",
+        "parentId": "main-4",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.3
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:25:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-6",
+        "name": "WWR 35%",
+        "createdAt": "2026-11-30T09:30:00Z",
+        "parentId": "main-5",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.35
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:30:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-7",
+        "name": "WWR 40%",
+        "createdAt": "2026-11-30T09:35:00Z",
+        "parentId": "main-6",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.4
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:35:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-8",
+        "name": "WWR 45%",
+        "createdAt": "2026-11-30T09:40:00Z",
+        "parentId": "main-7",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.45
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:40:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-9",
+        "name": "WWR 50%",
+        "createdAt": "2026-11-30T09:45:00Z",
+        "parentId": "main-8",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.5
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:45:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-10",
+        "name": "WWR 55%",
+        "createdAt": "2026-11-30T09:50:00Z",
+        "parentId": "main-9",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.55
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:50:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-11",
+        "name": "WWR 60%",
+        "createdAt": "2026-11-30T09:55:00Z",
+        "parentId": "main-10",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.6
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:55:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-12",
+        "name": "WWR 65%",
+        "createdAt": "2026-11-30T10:00:00Z",
+        "parentId": "main-11",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.65
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:00:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-13",
+        "name": "WWR 70%",
+        "createdAt": "2026-11-30T10:05:00Z",
+        "parentId": "main-12",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.7
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:05:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-14",
+        "name": "WWR 75%",
+        "createdAt": "2026-11-30T10:10:00Z",
+        "parentId": "main-13",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.75
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:10:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "a-1",
+        "name": "WWR 12%",
+        "createdAt": "2026-11-30T10:15:00Z",
+        "parentId": "main-2",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.12
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:15:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "a-2",
+        "name": "WWR 14%",
+        "createdAt": "2026-11-30T10:20:00Z",
+        "parentId": "a-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.14
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:20:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "a-3",
+        "name": "WWR 16%",
+        "createdAt": "2026-11-30T10:25:00Z",
+        "parentId": "a-2",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.16
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:25:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "b-1",
+        "name": "WWR 33%",
+        "createdAt": "2026-11-30T10:30:00Z",
+        "parentId": "main-5",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.33
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:30:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "b-2",
+        "name": "WWR 36%",
+        "createdAt": "2026-11-30T10:35:00Z",
+        "parentId": "b-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.36
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:35:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "b-sub-1",
+        "name": "WWR 31%",
+        "createdAt": "2026-11-30T10:40:00Z",
+        "parentId": "b-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.31
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:40:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "b-sub-2",
+        "name": "WWR 29%",
+        "createdAt": "2026-11-30T10:45:00Z",
+        "parentId": "b-sub-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.29
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:45:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "b-sub-3",
+        "name": "WWR 27%",
+        "createdAt": "2026-11-30T10:50:00Z",
+        "parentId": "b-sub-2",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.27
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:50:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "b-sub-4",
+        "name": "WWR 25%",
+        "createdAt": "2026-11-30T10:55:00Z",
+        "parentId": "b-sub-3",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.25
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:55:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "c-1",
+        "name": "WWR 48%",
+        "createdAt": "2026-11-30T11:00:00Z",
+        "parentId": "main-8",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.48
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:00:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "c-2",
+        "name": "WWR 52%",
+        "createdAt": "2026-11-30T11:05:00Z",
+        "parentId": "c-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.52
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:05:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "c-3",
+        "name": "WWR 56%",
+        "createdAt": "2026-11-30T11:10:00Z",
+        "parentId": "c-2",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.56
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:10:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "c-4",
+        "name": "WWR 60%",
+        "createdAt": "2026-11-30T11:15:00Z",
+        "parentId": "c-3",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.6
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:15:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "c-5",
+        "name": "WWR 64%",
+        "createdAt": "2026-11-30T11:20:00Z",
+        "parentId": "c-4",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.64
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:20:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "d-1",
+        "name": "WWR 42%",
+        "createdAt": "2026-11-30T11:25:00Z",
+        "parentId": "main-8",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.42
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:25:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "e-1",
+        "name": "WWR 62%",
+        "createdAt": "2026-11-30T11:30:00Z",
+        "parentId": "main-11",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.62
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:30:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "e-2",
+        "name": "WWR 58%",
+        "createdAt": "2026-11-30T11:35:00Z",
+        "parentId": "e-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.58
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:35:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "f-1",
+        "name": "WWR 50%",
+        "createdAt": "2026-11-30T11:40:00Z",
+        "parentId": "baseline",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.5
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:40:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "f-2",
+        "name": "WWR 55%",
+        "createdAt": "2026-11-30T11:45:00Z",
+        "parentId": "f-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.55
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:45:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "g-1",
+        "name": "WWR 70%",
+        "createdAt": "2026-11-30T11:50:00Z",
+        "parentId": "main-13",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.7
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:50:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "g-2",
+        "name": "WWR 68%",
+        "createdAt": "2026-11-30T11:55:00Z",
+        "parentId": "g-1",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.68
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T11:55:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "g-3",
+        "name": "WWR 66%",
+        "createdAt": "2026-11-30T12:00:00Z",
+        "parentId": "g-2",
+        "buildings": [
+          {
+            "id": "many-options-a",
+            "name": "Pavilion",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 8
+              },
+              {
+                "x": 0,
+                "y": 8
+              }
+            ],
+            "floors": 1,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.66
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T12:00:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "many-options-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      }
+    ]
+  }
+}

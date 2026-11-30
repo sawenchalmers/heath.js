@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import { designExplorationService } from '../../services/DesignExplorationService';
 import type { DesignExplorationGraph } from '../../types/designExploration';
-import { OVERVIEW_HEIGHT, OVERVIEW_WIDTH, projectDesignGraphOverview } from './designGraphOverview';
+import { branchConnector, OVERVIEW_HEIGHT, OVERVIEW_WIDTH, projectDesignGraphOverview } from './designGraphOverview';
+import { useDesignTreeSettings } from './designTreeSettings';
 
 interface DesignGraphOverviewCardProps {
   onOpenGraph: () => void;
@@ -22,7 +23,9 @@ export const DesignGraphOverviewCard: React.FC<DesignGraphOverviewCardProps> = (
     };
   }, []);
 
-  const geometry = useMemo(() => projectDesignGraphOverview(graph), [graph]);
+  const settings = useDesignTreeSettings();
+  const geometry = useMemo(() => projectDesignGraphOverview(graph, settings.branches), [graph, settings.branches]);
+  const connector = branchConnector(settings.connectors);
   const optionLabel = `${graph.nodes.length} ${graph.nodes.length === 1 ? 'option' : 'options'}`;
 
   return (
@@ -52,12 +55,10 @@ export const DesignGraphOverviewCard: React.FC<DesignGraphOverviewCardProps> = (
       >
         <g>
           {geometry.projectedEdges.map((edge, index) => (
-            <line
+            <path
               key={`edge-${index}`}
-              x1={edge.from.x}
-              y1={edge.from.y}
-              x2={edge.to.x}
-              y2={edge.to.y}
+              d={connector(edge.from, edge.to)}
+              fill="none"
               stroke="#94a3b8"
               strokeWidth={1}
             />

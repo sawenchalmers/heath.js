@@ -940,7 +940,14 @@ export const SimpleBuildingCreator: React.FC = () => {
             />
             {DevPresetMenu && showDevPresets && (
               <React.Suspense fallback={null}>
-                <DevPresetMenu error={devPresetError} onClose={() => { setShowDevPresets(false); setDevPresetError(null); }} onPick={preset => {
+                <DevPresetMenu error={devPresetError} onClose={() => { setShowDevPresets(false); setDevPresetError(null); }} onPickSnapshot={preset => {
+                  try {
+                    handleOpenSnapshot(preset.snapshot);
+                    setShowDevPresets(false); setDevPresetError(null);
+                  } catch (error) {
+                    setDevPresetError(`Couldn't open "${preset.name}": ${error instanceof Error ? error.message : String(error)}`);
+                  }
+                }} onPick={preset => {
                   try {
                     handleImportConfigConfirm(preset);
                     setShowDevPresets(false); setDevPresetError(null);

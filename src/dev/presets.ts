@@ -31,3 +31,21 @@ const files = import.meta.glob<Omit<DevPreset, 'id'>>('./presets/*.json', { eage
 export const DEV_PRESETS: DevPreset[] = Object.entries(files)
   .map(([path, preset]) => ({ ...preset, id: path.replace(/^.*\/(.+)\.json$/, '$1') }))
   .sort((a, b) => a.name.localeCompare(b.name));
+
+/** A preset design history: a snapshot (`.heath.json`) with a name and a description for the dev menu, opened like Open snapshot. */
+export interface DevSnapshotPreset {
+  /** The file's name without `.heath.json`, e.g. `branching-tree`. */
+  id: string;
+  name: string;
+  description: string;
+  /** The whole file, as Open snapshot reads it (its reader ignores the name and description). */
+  snapshot: unknown;
+}
+
+/** Each snapshot preset's content, by path, from `presets/histories/`. */
+const snapshotFiles = import.meta.glob<{ name: string; description: string }>('./presets/histories/*.heath.json', { eager: true, import: 'default' });
+
+/** All snapshot presets, sorted by name. */
+export const DEV_SNAPSHOT_PRESETS: DevSnapshotPreset[] = Object.entries(snapshotFiles)
+  .map(([path, snapshot]) => ({ id: path.replace(/^.*\/(.+)\.heath\.json$/, '$1'), name: snapshot.name, description: snapshot.description, snapshot }))
+  .sort((a, b) => a.name.localeCompare(b.name));

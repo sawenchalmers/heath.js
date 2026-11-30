@@ -31,7 +31,6 @@ export class DesignExplorationService {
         name: 'Baseline',
         buildings: [],
         metrics: this.generateBaseMetrics(),
-        position: { x: 0, y: 0 }
       };
       this.graph.nodes.push(baselineNode);
       this.graph.currentNodeId = 'baseline';
@@ -70,7 +69,6 @@ export class DesignExplorationService {
       daylightRun,
       daylightResultsByBuildingId: daylightResultsByBuildingId ? { ...daylightResultsByBuildingId } : undefined,
       parentId: parentId,
-      position: this.calculateNodePosition(parentId)
     };
 
     this.graph.nodes.push(newNode);
@@ -175,24 +173,6 @@ export class DesignExplorationService {
     return node;
   }
 
-  // Calculate position for new node in graph layout
-  private calculateNodePosition(parentId?: string): { x: number; y: number } {
-    if (!parentId) return { x: 0, y: 0 };
-    
-    const parent = this.graph.nodes.find(n => n.id === parentId);
-    if (!parent || !parent.position) return { x: 0, y: 0 };
-
-    // Simple layout: place children in a circle around parent
-    const childrenCount = this.graph.edges.filter(e => e.from === parentId).length;
-    const angle = (childrenCount * Math.PI * 2) / 8; // Max 8 children in circle
-    const radius = 150;
-    
-    return {
-      x: parent.position.x + Math.cos(angle) * radius,
-      y: parent.position.y + Math.sin(angle) * radius
-    };
-  }
-
   private cloneNode(node: DesignNode): DesignNode {
     return {
       ...node,
@@ -205,7 +185,6 @@ export class DesignExplorationService {
         : undefined,
       energyRun: node.energyRun ? { ...node.energyRun } : undefined,
       previousRun: node.previousRun ? structuredClone(node.previousRun) : undefined,
-      position: node.position ? { ...node.position } : undefined,
     };
   }
 
@@ -222,7 +201,7 @@ export class DesignExplorationService {
   }
 
   // Replace the whole history, e.g. when opening a snapshot or undoing that.
-  /** Replace the whole design history (copied in); positions are laid out again where a node has none, parents first. */
+  /** Replace the whole design history (copied in), parents before their children. */
   setGraph(graph: DesignExplorationGraph): void {
     const nodes = graph.nodes.map(node => this.cloneNode(node));
     this.generation += 1;
@@ -232,7 +211,6 @@ export class DesignExplorationService {
       if (placed.has(node.id)) return;
       const parent = node.parentId ? nodes.find(other => other.id === node.parentId) : undefined;
       if (parent) place(parent);
-      if (!node.position) node.position = this.calculateNodePosition(node.parentId);
       this.graph.nodes.push(node);
       if (node.parentId) this.graph.edges.push({ from: node.parentId, to: node.id });
       placed.add(node.id);

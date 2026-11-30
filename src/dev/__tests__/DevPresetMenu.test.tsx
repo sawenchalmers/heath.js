@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DevPresetMenu } from '../DevPresetMenu';
 import { DEV_PRESETS } from '../presets';
+import { getDesignTreeSettings } from '../../components/model/designTreeSettings';
 
 describe('DevPresetMenu', () => {
   it('lists every preset, passes the picked one on, and shows an error when given one', () => {
@@ -27,5 +28,14 @@ describe('DevPresetMenu', () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Draw building' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches how the design history draws its tree, showing the chosen option as pressed', () => {
+    render(<DevPresetMenu onPick={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Elbow' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Balanced' }));
+    expect(getDesignTreeSettings()).toEqual({ connectors: 'elbow', branches: 'balanced' });
+    expect(screen.getByRole('button', { name: 'Elbow' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Curve' })).toHaveAttribute('aria-pressed', 'false');
   });
 });

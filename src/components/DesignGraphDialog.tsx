@@ -2,12 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { X, RotateCcw, Zap, Loader2 } from 'lucide-react';
 import { DesignExplorationGraph, DesignNode } from '../types/designExploration';
-
-/** A design option as d3's force layout sees it: the node plus the position the layout gives it. */
-type GraphNode = DesignNode & d3.SimulationNodeDatum;
-/** An edge between two options; the layout replaces the ids in source and target with the nodes. */
-type GraphLink = d3.SimulationLinkDatum<GraphNode>;
 import { designExplorationService } from '../services/DesignExplorationService';
+import { layoutDesignTree, openingView } from './model/designTree';
+import { useDesignTreeSettings } from './model/designTreeSettings';
+import { branchConnector } from './model/designGraphOverview';
 import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
 
 interface DesignGraphDialogProps {
@@ -29,6 +27,8 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const GRAPH_HEIGHT = 400;
 
   const svgRef = useRef<SVGSVGElement>(null);
+  const viewRef = useRef<d3.ZoomTransform | null>(null);
+  const treeSettings = useDesignTreeSettings();
   const [graph, setGraph] = useState<DesignExplorationGraph>(designExplorationService.getGraph());
   const [selectedNode, setSelectedNode] = useState<DesignNode | null>(null);
 
@@ -45,55 +45,67 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!isOpen) viewRef.current = null;
     if (!isOpen || !svgRef.current || graph.nodes.length === 0) return;
 
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
 
-    const width = GRAPH_WIDTH;
-    const height = GRAPH_HEIGHT;
+    // The view's real size; the fixed size is the fallback where nothing is laid out (e.g. in tests).
+    const width = svgRef.current.clientWidth || GRAPH_WIDTH;
+    const height = svgRef.current.clientHeight || GRAPH_HEIGHT;
 
     // Card dimensions
     const CW = 148; // card width
     const CH = 86;  // card height (name row + 3 stacked metric rows)
     const CHW = CW / 2;
     const CHH = CH / 2;
-    // Collision radius ≈ half-diagonal + padding
-    const collisionR = Math.sqrt(CHW * CHW + CHH * CHH) + 12;
 
     const fmt = (v: number | undefined, digits = 0) =>
       v != null ? v.toFixed(digits) : '—';
 
-    // Transform edges to D3 link format
-    const linkData: GraphLink[] = graph.edges.map(edge => ({
-      source: edge.from,
-      target: edge.to
+    // A tree, left to right: one column per run, branches on other rows, edges from a card's right side to its child's left.
+    const COLUMN = CW + 40;
+    const ROW = CH + 26;
+    const PAD = 24;
+    const layout = layoutDesignTree(graph.nodes, treeSettings.branches);
+    const connector = branchConnector(treeSettings.connectors);
+    const cardCentres = new Map(graph.nodes.map(node => {
+      const p = layout.get(node.id) ?? { column: 0, row: 0 };
+      return [node.id, { x: PAD + CHW + p.column * COLUMN, y: PAD + CHH + p.row * ROW }];
     }));
+    const cardCentre = (id: string) => cardCentres.get(id) ?? { x: 0, y: 0 };
 
-    // Create force simulation
-    const simulation = d3.forceSimulation<GraphNode>(graph.nodes as GraphNode[])
-      .force("link", d3.forceLink<GraphNode, GraphLink>(linkData).id(d => d.id).distance(200))
-      .force("charge", d3.forceManyBody().strength(-500))
-      .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide(collisionR));
-
-    // Add zoom behavior
+    // Pan and zoom; it opens as openingView says: the whole tree centred if it fits readably, otherwise the newest option
+    // (the last one created) at the right edge.
+    const container = svg.append("g");
     const zoom = d3.zoom<SVGSVGElement, unknown>()
+      .extent([[0, 0], [width, height]])
       .scaleExtent([0.3, 3])
       .on("zoom", (event) => {
         container.attr("transform", event.transform);
+        viewRef.current = event.transform;
       });
-
+    // Both mouse buttons pan (d3's default is the left only), without the right button's context menu; Ctrl is left to
+    // the browser's zoom except on the wheel.
+    zoom.filter(event => (!event.ctrlKey || event.type === 'wheel') && (!event.button || event.button === 2));
     svg.call(zoom);
-
-    // Create container for zoomable content
-    const container = svg.append("g");
+    svg.on("contextmenu", event => event.preventDefault());
+    const contentWidth = Math.max(...[...cardCentres.values()].map(p => p.x)) + CHW + PAD;
+    const contentHeight = Math.max(...[...cardCentres.values()].map(p => p.y)) + CHH + PAD;
+    const newest = cardCentre(graph.nodes[graph.nodes.length - 1].id);
+    const opening = openingView({ content: { width: contentWidth, height: contentHeight }, view: { width, height },
+      newest: { right: newest.x + CHW + PAD, y: newest.y } });
+    const initial = d3.zoomIdentity.translate(opening.x, opening.y).scale(opening.k);
+    svg.call(zoom.transform, viewRef.current ?? initial);
 
     // Draw edges
-    const linkElements = container.append("g")
-      .selectAll("line")
-      .data(linkData)
-      .enter().append("line")
+    container.append("g")
+      .selectAll("path")
+      .data(graph.edges)
+      .enter().append("path")
+      .attr("d", edge => connector({ x: cardCentre(edge.from).x + CHW, y: cardCentre(edge.from).y }, { x: cardCentre(edge.to).x - CHW, y: cardCentre(edge.to).y }))
+      .attr("fill", "none")
       .attr("stroke", "#334155")
       .attr("stroke-width", 1.5)
       .attr("opacity", 0.7);
@@ -103,6 +115,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       .selectAll("g")
       .data(graph.nodes)
       .enter().append("g")
+      .attr("transform", (d: DesignNode) => `translate(${cardCentre(d.id).x},${cardCentre(d.id).y})`)
       .style("cursor", "pointer")
       .on("click", (_event, d: DesignNode) => setSelectedNode(d));
 
@@ -176,22 +189,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
         `);
     });
 
-    // Update positions on simulation tick
-    simulation.on("tick", () => {
-      linkElements
-        .attr("x1", d => (d.source as GraphNode).x ?? 0)
-        .attr("y1", d => (d.source as GraphNode).y ?? 0)
-        .attr("x2", d => (d.target as GraphNode).x ?? 0)
-        .attr("y2", d => (d.target as GraphNode).y ?? 0);
-
-      nodeElements.attr("transform", d => `translate(${(d as GraphNode).x},${(d as GraphNode).y})`);
-    });
-
-    return () => {
-      simulation.stop();
-    };
-
-  }, [isOpen, graph, selectedNode]);
+  }, [isOpen, graph, selectedNode, treeSettings]);
 
   const handleReinstateConfiguration = () => {
     if (selectedNode && selectedNode.id !== graph.currentNodeId) {
@@ -227,7 +225,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
               className="h-full w-full bg-slate-50"
             />
             <div className="absolute left-4 top-4 rounded-md border border-slate-200 bg-white/90 px-2.5 py-1 text-[11px] text-slate-500 shadow-sm">
-              Use mouse wheel to zoom • Drag to pan • Click nodes to select
+              Mouse wheel to zoom • Drag (left or right button) to pan • Click an option to select it
             </div>
           </div>
 
