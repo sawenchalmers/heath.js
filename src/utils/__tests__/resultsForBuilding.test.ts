@@ -3,7 +3,7 @@ import { createEnergyInputFingerprint } from '../../services/SimulationFingerpri
 import type { BuildingData } from '../../types/building';
 import type { DaylightRunSummary } from '../../types/daylight';
 import type { DesignNode, EnergyRunMetadata } from '../../types/designExploration';
-import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot } from '../resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../resultsForBuilding';
 
 const point = (x: number, z: number) => ({ x, y: 0, z });
 /** A 10 × 8 m building with its corner at (x, 0); far enough apart that they share no walls. */
@@ -121,6 +121,12 @@ describe('runBeforeSnapshot', () => {
   it("doesn't count studies that failed or hadn't finished when the snapshot was saved", () => {
     const unfinished = { ranAt: previousRun.ranAt, daylight: { status: 'failed' as const }, energy: { status: 'running' as const } };
     expect(runBeforeSnapshot({ ...nodeWith(undefined), previousRun: unfinished })).toBeUndefined();
+  });
+
+  it('names the studies that ran before a snapshot', () => {
+    expect(studiesBeforeSnapshot({ daylight: {}, energy: {} })).toBe('daylight and energy studies');
+    expect(studiesBeforeSnapshot({ daylight: {} })).toBe('daylight study');
+    expect(studiesBeforeSnapshot({ energy: {} })).toBe('energy study');
   });
 
   it('writes the time of a run as people read it', () => {

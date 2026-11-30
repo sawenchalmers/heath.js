@@ -11,8 +11,14 @@ export const downloadJson = (data: unknown, fileName: string): void => {
   URL.revokeObjectURL(url);
 };
 
-/** The local date and time as YYYY-MM-DD-HHmm, for file names, so files saved on the same day don't clash. */
-export const fileTimestamp = (now = new Date()): string => {
+/**
+ * A snapshot's file name, `[name]_YYMMDD_HHMMSS.heath.json` in local time: the current option's name until projects
+ * have names (#56), or "heath" for the starting baseline. Characters file systems refuse and spaces become "-".
+ */
+export const snapshotFileName = (optionName: string | undefined, now = new Date()): string => {
   const two = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`;
+  const cleaned = (optionName ?? '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 60);
+  const name = !cleaned || cleaned === 'Baseline' ? 'heath' : cleaned;
+  const date = `${two(now.getFullYear() % 100)}${two(now.getMonth() + 1)}${two(now.getDate())}`;
+  return `${name}_${date}_${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.heath.json`;
 };

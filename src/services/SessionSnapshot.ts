@@ -174,6 +174,11 @@ export const importedBuildings = (config: unknown, defaults: Partial<BuildingMod
     if (!raw || typeof raw !== 'object') throw new Error(`Building ${index + 1}: not a building.`);
     const item = raw as Record<string, unknown>;
     if (!Array.isArray(item.points)) throw new Error(`Building ${index + 1}: missing its outline.`);
+    const flat = (item.points as unknown[]).findIndex(p => p && typeof p === 'object' && !('z' in p));
+    if (flat >= 0) {
+      throw new Error(`Building ${index + 1}: point ${flat + 1} has no z. Import geometry reads x, y and z as Export geometry writes them, `
+        + 'with y as height; an outline in plan (x and y only) belongs in a snapshot.');
+    }
     const settings = Object.fromEntries(SESSION_BUILDING_SETTINGS.filter(key => item[key] !== undefined && item[key] !== null).map(key => [key, item[key]]));
     const candidate = {
       id: item.id === undefined || item.id === null || item.id === '' ? `imported_${Date.now()}_${index}` : String(item.id),

@@ -78,6 +78,10 @@ export const runBeforeSnapshot = (node: DesignNode | null | undefined) => {
   return { ...earlier, daylight, energy };
 };
 
+/** Which studies `runBeforeSnapshot` found, as people read them: "daylight and energy studies", "daylight study" or "energy study". */
+export const studiesBeforeSnapshot = (earlier: { daylight?: unknown; energy?: unknown }) =>
+  earlier.daylight && earlier.energy ? 'daylight and energy studies' : earlier.daylight ? 'daylight study' : 'energy study';
+
 /** When a run happened, as people read it, e.g. "8 Dec, 14:10". */
 export const formatRunTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

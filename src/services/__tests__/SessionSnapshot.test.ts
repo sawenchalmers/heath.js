@@ -143,6 +143,8 @@ describe('importedBuildings', () => {
     expect(() => importedBuildings(withChange({ natural_ventilation: 'true' }), defaults)).toThrow(/"natural_ventilation" must be a boolean/);
     expect(importedBuildings(withChange({ id: 7 }), defaults)[0].id).toBe('7');
     expect(() => importedBuildings({ buildings: [] }, defaults)).toThrow(/No buildings found/);
+    expect(() => importedBuildings(withChange({ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 8 }] }), defaults))
+      .toThrow(/Building 1: point 1 has no z\. Import geometry reads x, y and z/);
   });
 });
 

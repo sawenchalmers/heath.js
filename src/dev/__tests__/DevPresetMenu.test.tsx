@@ -14,4 +14,18 @@ describe('DevPresetMenu', () => {
     rerender(<DevPresetMenu onPick={onPick} onClose={vi.fn()} error={'Couldn\'t load "X": Missing footprint.'} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Missing footprint.');
   });
+
+  it('closes on a click outside it, but not on a click inside it or on its own toolbar button', () => {
+    const onClose = vi.fn();
+    render(<>
+      <button type="button" aria-label="Draw building" />
+      <button type="button" aria-label="Dev presets" />
+      <DevPresetMenu onPick={vi.fn()} onClose={onClose} />
+    </>);
+    fireEvent.pointerDown(screen.getByText(DEV_PRESETS[0].name));
+    fireEvent.pointerDown(screen.getAllByRole('button', { name: 'Dev presets' })[0]);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Draw building' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

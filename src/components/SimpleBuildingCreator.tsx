@@ -29,10 +29,10 @@ import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbod
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
 import { createHistorySwap, importedBuildings as buildingsFromFile, openSession, writeSession } from '../services/SessionSnapshot';
-import { downloadJson, fileTimestamp } from '../utils/downloadJson';
+import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -305,7 +305,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     } catch (problem) {
       setSnapshotProblem(`This snapshot was downloaded, but heath.js couldn't open it again: ${problem instanceof Error ? problem.message : String(problem)} Fix that and download again.`);
     }
-    downloadJson(session, `heath-${fileTimestamp()}.heath.json`);
+    downloadJson(session, snapshotFileName(designExplorationService.getCurrentNode()?.name));
   };
 
   // Always one undo step, named by `label`; every building passes the snapshot's own checks first, so it can be
@@ -986,6 +986,7 @@ export const SimpleBuildingCreator: React.FC = () => {
                 hasResults={Boolean(buildingEdit.buildingId && matchingDaylightResults[buildingEdit.buildingId])}
                 resultsChangedSince={resultsChangedSinceRun(designExplorationService.getCurrentNode(), buildingEdit.buildingId, matchingDaylightResults)}
                 ranBeforeSnapshotAt={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? formatRunTime(earlier.ranAt) : undefined; })()}
+                ranBeforeSnapshotStudies={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? studiesBeforeSnapshot(earlier) : undefined; })()}
                 onViewResults={() => {
                   editor.commitProperty();
                   const id = buildingEdit.buildingId;
