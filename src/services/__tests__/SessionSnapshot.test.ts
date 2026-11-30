@@ -120,7 +120,7 @@ describe('run records and undo of opening', () => {
     swapHistory(); // undo
     const [, finished, settled] = open.nodes;
     expect(finished).toBe(run); // finished runs are left as they are
-    expect(settled.daylightRun).toMatchObject({ status: 'failed', error: 'Cancelled: a snapshot was opened', stage: undefined });
+    expect(settled.daylightRun).toMatchObject({ status: 'failed', error: 'Cancelled: the design history was replaced', stage: undefined });
     expect(settled.energyRun).toEqual({ status: 'idle', buildingId: 'a', stage: undefined });
   });
 });

@@ -59,8 +59,9 @@ const runOf = (node: DesignNode, appVersion: string): SessionRun | undefined => 
 };
 
 /**
- * A design history with its unfinished runs settled, for when it's put aside: runs still on their way are stopped
- * then, so a daylight study becomes failed ("Cancelled: a snapshot was opened") and an energy study idle again.
+ * A design history with its unfinished runs settled, for when it's put aside (by opening a snapshot, or its undo or
+ * redo): runs still on their way are stopped then, so a daylight study becomes failed ("Cancelled: the design history
+ * was replaced") and an energy study idle again.
  */
 export const settleUnfinishedRuns = (graph: DesignExplorationGraph): DesignExplorationGraph => {
   const unfinished = (status?: string) => status === 'queued' || status === 'running';
@@ -70,7 +71,7 @@ export const settleUnfinishedRuns = (graph: DesignExplorationGraph): DesignExplo
     nodes: graph.nodes.map(node => !unfinished(node.daylightRun?.status) && !unfinished(node.energyRun?.status) ? node : {
       ...node,
       ...(node.daylightRun && unfinished(node.daylightRun.status)
-        ? { daylightRun: { ...node.daylightRun, status: 'failed' as const, stage: undefined, error: 'Cancelled: a snapshot was opened' } } : {}),
+        ? { daylightRun: { ...node.daylightRun, status: 'failed' as const, stage: undefined, error: 'Cancelled: the design history was replaced' } } : {}),
       ...(node.energyRun && unfinished(node.energyRun.status)
         ? { energyRun: { ...node.energyRun, status: 'idle' as const, stage: undefined } } : {}),
     }),

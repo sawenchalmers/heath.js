@@ -17,7 +17,8 @@ export const downloadJson = (data: unknown, fileName: string): void => {
  */
 export const snapshotFileName = (optionName: string | undefined, now = new Date()): string => {
   const two = (n: number) => String(n).padStart(2, '0');
-  const cleaned = (optionName ?? '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 60);
+  const short = Array.from((optionName ?? '').replace(/[\\/:*?"<>|\s]+/g, '-')).slice(0, 60).join('');
+  const cleaned = short.replace(/^[-.]+|[-.]+$/g, '');
   const name = !cleaned || cleaned === 'Baseline' ? 'heath' : cleaned;
   const date = `${two(now.getFullYear() % 100)}${two(now.getMonth() + 1)}${two(now.getDate())}`;
   return `${name}_${date}_${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.heath.json`;
