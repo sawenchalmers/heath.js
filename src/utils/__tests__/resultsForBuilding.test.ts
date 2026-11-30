@@ -3,7 +3,7 @@ import { createEnergyInputFingerprint } from '../../services/SimulationFingerpri
 import type { BuildingData } from '../../types/building';
 import type { DaylightRunSummary } from '../../types/daylight';
 import type { DesignNode, EnergyRunMetadata } from '../../types/designExploration';
-import { energyResultsForBuilding, resultsChangedSinceRun } from '../resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../resultsForBuilding';
 
 const point = (x: number, z: number) => ({ x, y: 0, z });
 /** A 10 × 8 m building with its corner at (x, 0); far enough apart that they share no walls. */
@@ -104,3 +104,33 @@ describe('resultsChangedSinceRun', () => {
     expect(resultsChangedSinceRun(null, first.id, {})).toBeUndefined();
   });
 });
+
+describe('runBeforeSnapshot', () => {
+  const previousRun = { ranAt: '2026-12-08T13:10:00Z', daylight: { status: 'complete' as const, quality: 'final' as const }, energy: { status: 'complete' as const, buildingId: 'second' } };
+
+  it("gives an opened option's completed studies until each runs again", () => {
+    expect(runBeforeSnapshot({ ...nodeWith(undefined), previousRun })).toEqual(previousRun);
+    expect(runBeforeSnapshot({ ...nodeWith(undefined), previousRun, daylightRun: { status: 'idle' } })).toEqual(previousRun);
+    // Energy ran again: only daylight still needs a rerun.
+    expect(runBeforeSnapshot({ ...nodeWith(completeRun), previousRun })).toEqual({ ranAt: previousRun.ranAt, daylight: previousRun.daylight });
+    expect(runBeforeSnapshot({ ...nodeWith(completeRun), previousRun, daylightRun: { status: 'running' } })).toBeUndefined();
+    expect(runBeforeSnapshot(nodeWith(undefined))).toBeUndefined();
+    expect(runBeforeSnapshot(null)).toBeUndefined();
+  });
+
+  it("doesn't count studies that failed or hadn't finished when the snapshot was saved", () => {
+    const unfinished = { ranAt: previousRun.ranAt, daylight: { status: 'failed' as const }, energy: { status: 'running' as const } };
+    expect(runBeforeSnapshot({ ...nodeWith(undefined), previousRun: unfinished })).toBeUndefined();
+  });
+
+  it('names the studies that ran before a snapshot', () => {
+    expect(studiesBeforeSnapshot({ daylight: {}, energy: {} })).toBe('daylight and energy studies');
+    expect(studiesBeforeSnapshot({ daylight: {} })).toBe('daylight study');
+    expect(studiesBeforeSnapshot({ energy: {} })).toBe('energy study');
+  });
+
+  it('writes the time of a run as people read it', () => {
+    expect(formatRunTime('2026-12-08T13:10:00Z')).toMatch(/^8 Dec, \d\d:10$/);
+  });
+});
+

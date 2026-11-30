@@ -4,7 +4,7 @@ import type { BuildingConfig, BuildingData, BuildingModel, Point3D } from '../ty
 import type { useBuildingEditSession, BuildingEditDraft } from './useBuildingEditSession';
 import { centroid, snapRotation, footprintCreationError, nearestOnSegment, rectangle, resolveSnap, rotateFootprint, translateFootprint, type ScreenPoint, type Snap } from '../utils/footprintInteraction';
 import { validateFootprint } from '../utils/buildingMetrics';
-import { WorkspaceHistory } from '../utils/workspaceHistory';
+import { WorkspaceHistory, type WorkspaceSideEffects } from '../utils/workspaceHistory';
 
 export type EditorTool = 'select' | 'polygon' | 'rectangle' | 'reshape' | 'move' | 'rotate';
 interface EditorState {
@@ -205,6 +205,7 @@ export function useWorkspaceEditor(options: Options) {
     const o = optionsRef.current;
     o.edit.discard();
     o.replaceWorkspace(restored.models);
+    restored.sideEffect?.();
     select(restored.selection ? o.getBuilding(restored.selection) ?? null : null);
     if (selectedId.current && ['reshape', 'move', 'rotate'].includes(previous.tool)) publish({ tool: previous.tool, vertex: previous.vertex !== null && previous.vertex < points().length ? previous.vertex : null });
     refreshHistory(n => n + 1); o.onChange(selectedId.current);
@@ -451,7 +452,8 @@ export function useWorkspaceEditor(options: Options) {
     undo: () => travel(false), redo: () => travel(true),
     reset: () => { select(null); history.current.clear(); refreshHistory(n => n + 1); },
     /** Replace every building with `models` as one undoable step called `label`. */
-    replaceAll: (models: readonly BuildingModel[], label: string) => {
+    // `sideEffects`: what else the step changes, e.g. the design history when a snapshot is opened.
+    replaceAll: (models: readonly BuildingModel[], label: string, sideEffects?: WorkspaceSideEffects) => {
       cancel();
       // A drawing's own redo list goes with the drawing, so Redo isn't left on with nothing to redo.
       drawingRedo.current = [];
@@ -459,7 +461,8 @@ export function useWorkspaceEditor(options: Options) {
       const snapshot = o.captureSnapshot();
       select(null);
       o.replaceWorkspace(models);
-      history.current.record(label, snapshot, o.captureSnapshot(), null);
+      sideEffects?.redo();
+      history.current.record(label, snapshot, o.captureSnapshot(), null, sideEffects);
       refreshHistory(n => n + 1); o.onChange(selectedId.current);
     },
     // Capture on the persistent canvas container, including insertion controls that disappear during a drag.

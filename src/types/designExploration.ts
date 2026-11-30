@@ -2,6 +2,7 @@ import { BuildingModel } from './building';
 import { DaylightRunSummary } from './daylight';
 import { EmbodiedCarbonResult } from '../services/EPSMService';
 import { MonthlyHeatBalance } from '../services/EnergyApiService';
+import type { SessionRun } from '../services/SessionFormat';
 
 export interface DesignMetrics {
   /** Embodied carbon (A1–A3) — kg CO₂e/m² floor area, computed client-side from EPSM */
@@ -22,6 +23,8 @@ export type DaylightRunStatus = 'idle' | 'queued' | 'running' | 'complete' | 'fa
 
 export interface DaylightRunMetadata {
   status: DaylightRunStatus;
+  /** How this run's daylight study ran, recorded when it completes. */
+  settings?: { quality?: 'final' | 'preview'; sensorGrid?: { x_dim: number; y_dim: number; offset: number }; daLux?: number; sdaTargetPct?: number };
   stage?: string;
   error?: string;
   sensorCount?: number;
@@ -50,6 +53,8 @@ export interface DesignNode {
   daylightRun?: DaylightRunMetadata;
   daylightResultsByBuildingId?: Record<string, DaylightRunSummary>;
   energyRun?: EnergyRunMetadata;
+  /** The run this option had when it was saved in a snapshot (its results aren't in snapshots). */
+  previousRun?: SessionRun;
   parentId?: string;
   position?: { x: number; y: number }; // For graph layout
 }

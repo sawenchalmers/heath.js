@@ -29,6 +29,10 @@ interface BuildingEditPanelProps {
   hasResults?: boolean;
   /** The run whose results this building had before the design changed, if any (#83). */
   resultsChangedSince?: string;
+  /** When the current option ran, if it ran before its snapshot and hasn't run since. */
+  ranBeforeSnapshotAt?: string;
+  /** Which of its studies ran then, e.g. "daylight study"; without it, the message says the option ran. */
+  ranBeforeSnapshotStudies?: string;
   onViewResults?: () => void;
   onChange: (draft: BuildingEditDraft) => void;
   onReset: () => void;
@@ -52,7 +56,7 @@ const Section = ({ title, open, onToggle, children }: { title: string; open: boo
   </section>
 );
 
-export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, onViewResults }) => {
+export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState({ identity: true, massing: false, facade: true, constructions: false, program: false, systems: false });
   const [epsm, setEpsm] = useState<EPSMConstructionOptions | null>(null);
@@ -105,7 +109,9 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
             </div>
             {!hasResults && (resultsChangedSince !== undefined
               ? <p className="editor-results-hint" role="status">The design has changed since the run “{resultsChangedSince}”, so its results are hidden. Undo your changes to see them again, or run studies to update them.</p>
-              : <p className="editor-results-hint">No current results. Run studies to view analysis.</p>)}
+              : ranBeforeSnapshotAt !== undefined
+                ? <p className="editor-results-hint" role="status">{ranBeforeSnapshotStudies ? `This option's ${ranBeforeSnapshotStudies} ran` : 'This option ran'} on {ranBeforeSnapshotAt}, before it was saved in a snapshot. Snapshots don't keep results: run studies to see them again.</p>
+                : <p className="editor-results-hint">No current results. Run studies to view analysis.</p>)}
           </>}
           {editor && <GeometryInspector editor={editor} draft={draft} />}
           <Section title="Identity" open={open.identity} onToggle={() => toggle('identity')}>

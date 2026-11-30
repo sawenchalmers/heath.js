@@ -4,13 +4,28 @@ import { Upload, X, FileText } from 'lucide-react';
 interface ImportConfigDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Called with the file's parsed JSON; throws with a message for the person if it can't use it. */
   onImport: (config: unknown) => void;
+  /** One dialog for opening snapshots and importing geometry, with its own title and formats */
+  title?: string;
+  formats?: string[];
 }
 
+/** A file's text (FileReader works in every browser, and in the tests' jsdom). */
+const readText = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result));
+  reader.onerror = () => reject(reader.error ?? new Error(`Couldn't read "${file.name}".`));
+  reader.readAsText(file);
+});
+
+/** A dialog to pick or drop a JSON file; shows why when the file can't be used. */
 export const ImportConfigDialog: React.FC<ImportConfigDialogProps> = ({
   isOpen,
   onClose,
-  onImport
+  onImport,
+  title = 'Import geometry',
+  formats = ['Exported building configurations (JSON)', 'Array of building objects', 'Single building configuration'],
 }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +33,7 @@ export const ImportConfigDialog: React.FC<ImportConfigDialogProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = async (file: File) => {
-    if (!file.name.endsWith('.json')) {
+    if (!file.name.toLowerCase().endsWith('.json')) {
       setError('Please select a valid JSON file');
       return;
     }
@@ -27,14 +42,10 @@ export const ImportConfigDialog: React.FC<ImportConfigDialogProps> = ({
     setError(null);
 
     try {
-      const text = await file.text();
-      const config = JSON.parse(text);
-      
-      // Basic validation - check if it has the expected structure
-      if (!Array.isArray(config) && !config.buildings) {
-        throw new Error('Invalid configuration format. Expected an array of buildings or an object with a buildings property.');
-      }
-
+      const text = await readText(file);
+      let config: unknown;
+      try { config = JSON.parse(text); } catch { throw new Error(`"${file.name}" isn't readable JSON.`); }
+      // Each use checks the content itself (a snapshot or geometry), and throws with the reason.
       onImport(config);
       onClose();
     } catch (err) {
@@ -46,6 +57,8 @@ export const ImportConfigDialog: React.FC<ImportConfigDialogProps> = ({
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Cleared, so choosing the same (corrected) file again works.
+    e.target.value = '';
     if (file) {
       handleFileSelect(file);
     }
@@ -82,7 +95,7 @@ export const ImportConfigDialog: React.FC<ImportConfigDialogProps> = ({
       <div className="mx-4 w-full max-w-sm rounded-xl border border-slate-200 bg-white shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h2 className="text-[13px] font-semibold text-slate-900">Import configuration</h2>
+          <h2 className="text-[13px] font-semibold text-slate-900">{title}</h2>
           <button
             onClick={onClose}
             className="rounded p-1 text-slate-500 hover:bg-slate-100"
@@ -142,9 +155,7 @@ export const ImportConfigDialog: React.FC<ImportConfigDialogProps> = ({
           <div className="mt-3 text-[10px] leading-4 text-slate-500">
             <div className="font-medium mb-1">Supported formats:</div>
             <ul className="space-y-1">
-              <li>• Exported building configurations (JSON)</li>
-              <li>• Array of building objects</li>
-              <li>• Single building configuration</li>
+              {formats.map(format => <li key={format}>• {format}</li>)}
             </ul>
           </div>
         </div>

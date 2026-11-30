@@ -330,6 +330,18 @@ export class CameraManager {
     console.log(`Camera matrix updated: ${currentCamera.matrixWorldNeedsUpdate}`);
   }
 
+  // Where the camera is, and moving it back there, for snapshots.
+  /** Where the camera is: its type, and its position and target in the scene's axes. */
+  getViewState(): { type: CameraType; position: [number, number, number]; target: [number, number, number] } {
+    const target = this.controls?.target ?? new THREE.Vector3();
+    return { type: this.getCurrentCameraType(), position: this.getCurrentCamera().position.toArray() as [number, number, number], target: target.toArray() as [number, number, number] };
+  }
+
+  /** Move the camera to a position and target (scene axes), with a short transition. */
+  moveTo(position: readonly [number, number, number], target: readonly [number, number, number]): void {
+    this.transitionToView(new THREE.Vector3(...position), new THREE.Vector3(...target), { duration: 400 });
+  }
+
   private transitionToView(
     targetPosition: THREE.Vector3,
     targetTarget: THREE.Vector3,

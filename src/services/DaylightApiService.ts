@@ -320,6 +320,10 @@ export function summariseDaylightResult(
     sdaPoints: da ? toScene(da) : undefined,
     sdaPassMask: da?.map(value => value >= sdaTargetPct),
     sensorGrids: result.sensor_grids,
-    sensorGrid: { ...request.room.sensor_grid }
+    sensorGrid: { ...request.room.sensor_grid },
+    // How the study ran, for snapshots.
+    quality: request.daylight.quality,
+    daLux: request.daylight.da_lux,
+    sdaTargetPct: request.daylight.sda_target_pct
   };
 }

@@ -11,6 +11,11 @@ export class DesignExplorationService {
   };
 
   private listeners: Array<(graph: DesignExplorationGraph) => void> = [];
+  /** Counts whole-history replacements, so a run can tell its node was replaced. */
+  private generation = 0;
+
+  /** Changes whenever the whole history is replaced (opening a snapshot, or undoing that). */
+  get graphGeneration(): number { return this.generation; }
 
   constructor() {
     // Don't load from storage - start fresh each session
@@ -199,6 +204,7 @@ export class DesignExplorationService {
         ? { ...node.daylightResultsByBuildingId }
         : undefined,
       energyRun: node.energyRun ? { ...node.energyRun } : undefined,
+      previousRun: node.previousRun ? structuredClone(node.previousRun) : undefined,
       position: node.position ? { ...node.position } : undefined,
     };
   }
@@ -213,6 +219,26 @@ export class DesignExplorationService {
     this.notifyListeners();
     
     return this.cloneNode(node);
+  }
+
+  // Replace the whole history, e.g. when opening a snapshot or undoing that.
+  /** Replace the whole design history (copied in); positions are laid out again where a node has none, parents first. */
+  setGraph(graph: DesignExplorationGraph): void {
+    const nodes = graph.nodes.map(node => this.cloneNode(node));
+    this.generation += 1;
+    this.graph = { nodes: [], edges: [], currentNodeId: graph.currentNodeId };
+    const placed = new Set<string>();
+    const place = (node: DesignNode) => {
+      if (placed.has(node.id)) return;
+      const parent = node.parentId ? nodes.find(other => other.id === node.parentId) : undefined;
+      if (parent) place(parent);
+      if (!node.position) node.position = this.calculateNodePosition(node.parentId);
+      this.graph.nodes.push(node);
+      if (node.parentId) this.graph.edges.push({ from: node.parentId, to: node.id });
+      placed.add(node.id);
+    };
+    nodes.forEach(place);
+    this.notifyListeners();
   }
 
   // Get current graph

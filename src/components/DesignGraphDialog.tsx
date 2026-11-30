@@ -8,7 +8,7 @@ type GraphNode = DesignNode & d3.SimulationNodeDatum;
 /** An edge between two options; the layout replaces the ids in source and target with the nodes. */
 type GraphLink = d3.SimulationLinkDatum<GraphNode>;
 import { designExplorationService } from '../services/DesignExplorationService';
-import { buildingNameOf } from '../utils/resultsForBuilding';
+import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
 
 interface DesignGraphDialogProps {
   isOpen: boolean;
@@ -152,9 +152,11 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       const enrg  = d.metrics.totalEnergy;
       const gwp   = d.metrics.globalWarmingPotential;
 
-      const sdaStr  = sda  > 0 ? `${sda}%`              : '—';
-      const enrgStr = enrg != null ? `${fmt(enrg)} kWh`  : '—';
-      const gwpStr  = gwp  > 0 ? `${fmt(gwp)} kg/m²`     : '—';
+      // An option that ran before its snapshot shows "rerun" instead of a dash.
+      const empty = runBeforeSnapshot(d) ? 'rerun' : '—';
+      const sdaStr  = sda  > 0 ? `${sda}%`              : empty;
+      const enrgStr = enrg != null ? `${fmt(enrg)} kWh`  : empty;
+      const gwpStr  = gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
 
       fo.append("xhtml:div")
         .style("display", "flex")
@@ -244,6 +246,21 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     </span>
                   )}
                 </div>
+
+                {(() => {
+                  const earlier = runBeforeSnapshot(selectedNode);
+                  if (!earlier) return null;
+                  const studies = [earlier.daylight && 'daylight', earlier.energy && 'energy'].filter(Boolean).join(' and ');
+                  return (
+                    <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3" role="note">
+                      <h4 className="text-[12px] font-semibold text-amber-900">Ran before this snapshot</h4>
+                      <p className="text-[11px] text-amber-900">
+                        This option ran {studies || 'its studies'} on {formatRunTime(earlier.ranAt)}{earlier.daylight?.quality ? ` (${earlier.daylight.quality} daylight)` : ''}.
+                        Snapshots don't keep results: reinstate it and run studies to see them again.
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
                   <h4 className="text-[12px] font-semibold text-slate-800">Performance Metrics</h4>

@@ -61,3 +61,27 @@ export const resultsChangedSinceRun = (
   currentResults: Record<string, unknown>,
 ): string | undefined =>
   node && buildingId && node.daylightResultsByBuildingId?.[buildingId] && !currentResults[buildingId] ? node.name : undefined;
+
+// Options opened from a snapshot remember they ran, though their results aren't kept.
+/**
+ * The completed studies an option had before it was saved in a snapshot and hasn't run again since it was opened;
+ * undefined if none. failed or unfinished studies don't count as having run, and each study is
+ * checked on its own, so an energy-only rerun still leaves daylight needing one.
+ */
+export const runBeforeSnapshot = (node: DesignNode | null | undefined) => {
+  const earlier = node?.previousRun;
+  if (!earlier) return undefined;
+  const ranSince = (status: string | undefined) => status !== undefined && status !== 'idle';
+  const daylight = earlier.daylight?.status === 'complete' && !ranSince(node.daylightRun?.status) ? earlier.daylight : undefined;
+  const energy = earlier.energy?.status === 'complete' && !ranSince(node.energyRun?.status) ? earlier.energy : undefined;
+  if (!daylight && !energy) return undefined;
+  return { ...earlier, daylight, energy };
+};
+
+/** Which studies `runBeforeSnapshot` found, as people read them: "daylight and energy studies", "daylight study" or "energy study". */
+export const studiesBeforeSnapshot = (earlier: { daylight?: unknown; energy?: unknown }) =>
+  earlier.daylight && earlier.energy ? 'daylight and energy studies' : earlier.daylight ? 'daylight study' : 'energy study';
+
+/** When a run happened, as people read it, e.g. "8 Dec, 14:10". */
+export const formatRunTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
