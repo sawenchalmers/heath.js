@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { historySwap, importedBuildings, openSession, writeSession } from '../SessionSnapshot';
+import { createHistorySwap, importedBuildings, openSession, writeSession } from '../SessionSnapshot';
 import { readSession } from '../SessionFormat';
 import type { BuildingModel } from '../../types/building';
 import type { DesignExplorationGraph, DesignNode } from '../../types/designExploration';
@@ -100,15 +100,28 @@ describe('run records and undo of opening', () => {
     let open: DesignExplorationGraph = { nodes: [baseline], edges: [], currentNodeId: 'baseline' };
     const service = { getGraph: () => open, setGraph: (g: DesignExplorationGraph) => { open = g; } };
     const fromFile: DesignExplorationGraph = { nodes: [run], edges: [], currentNodeId: 'node_2' };
-    const swap = historySwap(service, fromFile);
-    swap(); // open the snapshot
+    const swapHistory = createHistorySwap(service, fromFile);
+    swapHistory(); // open the snapshot
     expect(open).toBe(fromFile);
     const withNewRun = { ...fromFile, nodes: [...fromFile.nodes, { ...run, id: 'node_3' }] };
     open = withNewRun; // a run after opening
-    swap(); // undo
+    swapHistory(); // undo
     expect(open.currentNodeId).toBe('baseline');
-    swap(); // redo
+    swapHistory(); // redo
     expect(open).toBe(withNewRun);
+  });
+
+  it('settles runs still on their way in the history it puts aside', () => {
+    const running: DesignNode = { ...run, id: 'node_3', daylightRun: { status: 'running', stage: 'Simulating' }, energyRun: { status: 'queued', buildingId: 'a', stage: 'Sending…' } };
+    let open: DesignExplorationGraph = { nodes: [baseline, run, running], edges: [], currentNodeId: 'node_3' };
+    const service = { getGraph: () => open, setGraph: (g: DesignExplorationGraph) => { open = g; } };
+    const swapHistory = createHistorySwap(service, { nodes: [baseline], edges: [], currentNodeId: 'baseline' });
+    swapHistory(); // open the snapshot
+    swapHistory(); // undo
+    const [, finished, settled] = open.nodes;
+    expect(finished).toBe(run); // finished runs are left as they are
+    expect(settled.daylightRun).toMatchObject({ status: 'failed', error: 'Cancelled: a snapshot was opened', stage: undefined });
+    expect(settled.energyRun).toEqual({ status: 'idle', buildingId: 'a', stage: undefined });
   });
 });
 

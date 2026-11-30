@@ -125,7 +125,7 @@ const isFiniteNumber = (value: unknown): value is number => typeof value === 'nu
 /** Whether a value is an ISO date string a Date can read. */
 // An ISO date and time, as the schema's date-time asks for, not anything Date.parse accepts.
 const isDate = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && !Number.isNaN(Date.parse(value));
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(Date.parse(value));
 /** Whether a number is within the coordinate limit. */
 const inRange = (value: number) => Math.abs(value) <= SESSION_LIMITS.coordinate;
 

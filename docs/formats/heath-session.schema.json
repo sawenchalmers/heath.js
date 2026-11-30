@@ -38,7 +38,7 @@
     }
   },
   "$defs": {
-    "xyz": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "xyz": { "type": "array", "items": { "type": "number", "minimum": -1000000, "maximum": 1000000 }, "minItems": 3, "maxItems": 3 },
     "status": { "enum": ["idle", "queued", "running", "complete", "failed"] },
     "node": {
       "description": "A design option, or a draft: the current state of one branch (a leaf with no name and no run; at most one per option).",

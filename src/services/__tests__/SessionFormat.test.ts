@@ -94,6 +94,7 @@ describe('readSession', () => {
       s => { s.history.nodes[0].buildings[0].floors = 2.5; },
       s => { s.history.nodes[2].name = 'Named'; },
       s => { s.view.camera.position = [1, 2]; },
+      s => { s.view.camera.target = [0, 0, 1e300]; },
     ];
     for (const change of broken) {
       const session = fresh();
@@ -108,6 +109,9 @@ describe('readSession', () => {
     expect(errorFor(s => { s.history.nodes[0].buildings[0].points[0].x = 1e300; })).toMatch(/more than 1000 km from the origin/);
     expect(errorFor(s => { s.view.camera.target = [0, 0, 1e300]; })).toMatch(/^The camera:/);
     expect(errorFor(s => { s.savedAt = '1'; })).toMatch(/save time/);
+    expect(errorFor(s => { s.savedAt = '2026-12-08T15:00'; })).toMatch(/save time/);
+    expect(errorFor(s => { s.savedAt = '2026-12-08T15:00:00 trailing'; })).toMatch(/save time/);
+    expect(errorFor(s => { s.savedAt = '2026-12-08T15:00:00.123+01:00'; })).toBeUndefined();
     expect(errorFor(s => { s.history.nodes[0].buildings[0].constructor = 'x'; })).toMatch(/unknown setting "constructor"/);
     expect(errorFor(s => { s.history.nodes[0].run.energy.buildingId = ''; })).toMatch(/building id must be text, and not empty/);
   });

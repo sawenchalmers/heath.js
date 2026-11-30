@@ -28,7 +28,7 @@ import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForR
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
-import { historySwap, importedBuildings as buildingsFromFile, openSession, writeSession } from '../services/SessionSnapshot';
+import { createHistorySwap, importedBuildings as buildingsFromFile, openSession, writeSession } from '../services/SessionSnapshot';
 import { downloadJson, fileTimestamp } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
@@ -270,11 +270,14 @@ export const SimpleBuildingCreator: React.FC = () => {
   /** Open a snapshot (its parsed JSON) as one undo step: its design history, buildings and view replace what's open. */
   const handleOpenSnapshot = (data: unknown) => {
     const opened = openSession(readSession(data), buildingConfig);
-    runTracker.cancelCurrentRun();
-    energyAbortControllerRef.current?.abort();
     // Undo and redo swap the history with the one open at that moment, so work done in between isn't lost.
-    const swap = historySwap(designExplorationService, opened.graph);
-    editor.replaceAll(opened.sceneBuildings, 'Open snapshot', { undo: swap, redo: swap });
+    const swapHistory = createHistorySwap(designExplorationService, opened.graph);
+    const stopRunsAndSwapHistory = () => {
+      runTracker.cancelCurrentRun();
+      energyAbortControllerRef.current?.abort();
+      swapHistory();
+    };
+    editor.replaceAll(opened.sceneBuildings, 'Open snapshot', { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
     setSceneAppearanceMode({ kind: 'normal' });
     if (scene) daylightVisualizationService.clear(scene);
     setDaylightLegend(null); setDaylightResultsByBuildingId({});
@@ -546,6 +549,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     // The run's node says its energy study is on its way, and for which building; otherwise the design history offers Run on
     // the node, which would abort this study. runDaylightSimulation creates the node before its first await.
     const runNodeId = designExplorationService.getCurrentNode()?.id;
+    const runGeneration = designExplorationService.graphGeneration;
+    const runNodeIsOpen = () => Boolean(runNodeId) && designExplorationService.graphGeneration === runGeneration;
     const energyStage = `Simulating ${targetBuilding.name || 'the building'}`;
     if (runNodeId) designExplorationService.updateNode(runNodeId, { energyRun: { status: 'queued', buildingId: targetBuilding.id, stage: energyStage } });
     const energyPromise = (async () => {
@@ -574,12 +579,12 @@ export const SimpleBuildingCreator: React.FC = () => {
     if (energyAbortController.signal.aborted) {
       // A cancelled run leaves no study "on its way" behind, unless an energy rerun has taken the node over.
       const runNode = designExplorationService.getGraph().nodes.find(node => node.id === runNodeId);
-      if (runNodeId && runNode?.energyRun?.status === 'queued' && runNode.energyRun.stage === energyStage) {
+      if (runNodeId && runNodeIsOpen() && runNode?.energyRun?.status === 'queued' && runNode.energyRun.stage === energyStage) {
         designExplorationService.updateNode(runNodeId, { energyRun: { status: 'idle', stage: undefined } });
       }
       return;
     }
-    const node = designExplorationService.getCurrentNode();
+    const node = runNodeIsOpen() ? designExplorationService.getGraph().nodes.find(n => n.id === runNodeId) : undefined;
     if (node && energySettled.status === 'fulfilled') {
       const { result: energyResult, constructions } = energySettled.value;
       const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, targetBuilding, constructions) : { gwp: 0, breakdown: null };
@@ -1078,23 +1083,29 @@ export const SimpleBuildingCreator: React.FC = () => {
         onRunEnergySimulation={async (nodeId) => {
           const node = designExplorationService.getGraph().nodes.find(n => n.id === nodeId);
           if (!node || node.buildings.length === 0) return;
+          const rerunGeneration = designExplorationService.graphGeneration;
+          /** Update the rerun's node, unless its history was replaced in the meantime. */
+          const writeRerunNode = (updates: Parameters<typeof designExplorationService.updateNode>[1]) => {
+            if (designExplorationService.graphGeneration === rerunGeneration) designExplorationService.updateNode(nodeId, updates);
+          };
           // Rerun the building the node's energy study simulated; older nodes without an id fall back to the first building.
           // An option opened from a snapshot names its building in its earlier run.
           const simulatedId = node.energyRun?.buildingId ?? node.previousRun?.energy?.buildingId;
           const building = node.buildings.find(b => b.id === simulatedId) ?? node.buildings[0];
           if (await daylightApiService.checkEngineStatus() === 'unavailable') {
-            designExplorationService.updateNode(nodeId, { energyRun: { status: 'failed', buildingId: building.id, error: SIMULATIONS_UNAVAILABLE_MESSAGE } });
+            writeRerunNode({ energyRun: { status: 'failed', buildingId: building.id, error: SIMULATIONS_UNAVAILABLE_MESSAGE } });
             return;
           }
 
           const epsmOpts = await getEPSMConstructionOptions().catch(() => null);
+          if (designExplorationService.graphGeneration !== rerunGeneration) return;
 
           energyAbortControllerRef.current?.abort();
           // Kept locally: the ref is replaced when another run starts, and the catch below needs this run's signal.
           const rerunAbortController = new AbortController();
           energyAbortControllerRef.current = rerunAbortController;
 
-          designExplorationService.updateNode(nodeId, {
+          writeRerunNode({
             energyRun: { status: 'queued', buildingId: building.id, stage: 'Sending…' }
           });
 
@@ -1106,13 +1117,13 @@ export const SimpleBuildingCreator: React.FC = () => {
               epsm: epsmOpts,
               signal: rerunAbortController.signal,
               callbacks: {
-                onStatusUpdate: () => designExplorationService.updateNode(nodeId, {
+                onStatusUpdate: () => writeRerunNode({
                   energyRun: { status: 'running', buildingId: building.id, stage: 'Running energy… this can take a minute' }
                 }),
               },
             });
             const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, building, constructions) : { gwp: 0, breakdown: null };
-            designExplorationService.updateNode(nodeId, {
+            writeRerunNode({
               energyRun: {
                 status: 'complete',
                 buildingId: building.id,
@@ -1128,7 +1139,7 @@ export const SimpleBuildingCreator: React.FC = () => {
               }
             });
           } catch (err) {
-            designExplorationService.updateNode(nodeId, {
+            writeRerunNode({
               energyRun: energyRunAfterRerunError(err, rerunAbortController.signal.aborted)
             });
           }

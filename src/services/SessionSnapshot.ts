@@ -52,16 +52,37 @@ const runOf = (node: DesignNode, appVersion: string): SessionRun | undefined => 
     ranAt: daylight?.updatedAt ?? earlier?.ranAt ?? new Date(node.timestamp).toISOString(),
     ...(daylightPart ? { daylight: daylightPart } : {}),
     ...(energyPart ? { energy: energyPart } : {}),
-    // A run in this tab ran with the heath.js that's open now.
+    // A run in this tab ran with the heath.js that's open now. When one study reran here and the other comes from the
+    // earlier record, the record takes this version too: one version per run record.
     app: { version: daylight || energy ? appVersion : earlier?.app?.version ?? appVersion },
+  };
+};
+
+/**
+ * A design history with its unfinished runs settled, for when it's put aside: runs still on their way are stopped
+ * then, so a daylight study becomes failed ("Cancelled: a snapshot was opened") and an energy study idle again.
+ */
+export const settleUnfinishedRuns = (graph: DesignExplorationGraph): DesignExplorationGraph => {
+  const unfinished = (status?: string) => status === 'queued' || status === 'running';
+  if (!graph.nodes.some(node => unfinished(node.daylightRun?.status) || unfinished(node.energyRun?.status))) return graph;
+  return {
+    ...graph,
+    nodes: graph.nodes.map(node => !unfinished(node.daylightRun?.status) && !unfinished(node.energyRun?.status) ? node : {
+      ...node,
+      ...(node.daylightRun && unfinished(node.daylightRun.status)
+        ? { daylightRun: { ...node.daylightRun, status: 'failed' as const, stage: undefined, error: 'Cancelled: a snapshot was opened' } } : {}),
+      ...(node.energyRun && unfinished(node.energyRun.status)
+        ? { energyRun: { ...node.energyRun, status: 'idle' as const, stage: undefined } } : {}),
+    }),
   };
 };
 
 /**
  * An undo-step side effect that swaps the open design history with `graph`: each call puts the
  * stored history in and keeps the one that was open, so work done between undo and redo isn't lost.
+ * The history put aside has its unfinished runs settled; the caller stops those runs.
  */
-export const historySwap = (
+export const createHistorySwap = (
   service: { getGraph: () => DesignExplorationGraph; setGraph: (graph: DesignExplorationGraph) => void },
   graph: DesignExplorationGraph,
 ) => {
@@ -69,7 +90,7 @@ export const historySwap = (
   return () => {
     const open = service.getGraph();
     service.setGraph(stored);
-    stored = open;
+    stored = settleUnfinishedRuns(open);
   };
 };
 
