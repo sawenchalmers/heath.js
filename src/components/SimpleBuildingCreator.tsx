@@ -98,6 +98,14 @@ export const SimpleBuildingCreator: React.FC = () => {
   /** A save, a save that failed, or a saved project that couldn't be opened; a new key shows it again. */
   const [projectNotice, setProjectNotice] = useState<{ key: number; tone: 'saved' | 'problem'; message: string } | null>(null);
   const [simulationProgress, setSimulationProgress] = useState<{ daylight: SimulationTaskState; energy: SimulationTaskState; projectSave?: ProjectSaveState } | null>(null);
+  /** The progress card's state as last rendered, so a save that finishes knows whether the card is still there. */
+  const simulationProgressRef = useRef(simulationProgress);
+  simulationProgressRef.current = simulationProgress;
+  /** Close the progress card, at once for a save answering before the next render (it then goes to a notice). */
+  const closeProgressCard = () => {
+    simulationProgressRef.current = null;
+    setSimulationProgress(null);
+  };
   const [daylightResultsByBuildingId, setDaylightResultsByBuildingId] = useState<Record<string, DaylightRunSummary>>({});
   const analysisCacheRef = useRef(new Map<string, { id: string; result: DaylightRunSummary }>());
   const [daylightLegend, setDaylightLegend] = useState<DaylightLegendState | null>(null);
@@ -122,10 +130,10 @@ export const SimpleBuildingCreator: React.FC = () => {
     if (!simulationProgress) return;
     const settled = [simulationProgress.daylight.status, simulationProgress.energy.status]
       .every(status => status === 'complete' || status === 'skipped')
-      && (!simulationProgress.projectSave || simulationProgress.projectSave === 'saved' || simulationProgress.projectSave === 'kept');
+      && (!simulationProgress.projectSave || simulationProgress.projectSave === 'saved');
     if (!settled) return;
     const fade = window.setTimeout(() => setProgressFading(true), 3000);
-    const close = window.setTimeout(() => setSimulationProgress(null), 3200);
+    const close = window.setTimeout(closeProgressCard, 3200);
     return () => { window.clearTimeout(fade); window.clearTimeout(close); };
   }, [simulationProgress]);
 
@@ -343,12 +351,12 @@ export const SimpleBuildingCreator: React.FC = () => {
       runTracker.cancelCurrentRun();
       energyAbortControllerRef.current?.abort();
       // The run just cancelled has nothing left to retry in the history that comes back.
-      setSimulationProgress(null);
+      closeProgressCard();
       swapHistory();
     };
     editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
     // The run just cancelled has nothing left to retry in the opened history.
-    setSimulationProgress(null);
+    closeProgressCard();
     setSceneAppearanceMode({ kind: 'normal' });
     if (scene) daylightVisualizationService.clear(scene);
     setDaylightLegend(null); setDaylightResultsByBuildingId({});
@@ -382,13 +390,7 @@ export const SimpleBuildingCreator: React.FC = () => {
   // The saved project (#56): one per user, on heath-backend, saved when a run starts and when it finishes. When a save
   // may go out, and the Continue offer, are savedProject.ts's; here they're only shown.
   const projectClient = useMemo(() => createProjectClient(), []);
-  /** The progress card's state as last rendered, so a save that finishes knows whether the card is still there. */
-  const simulationProgressRef = useRef(simulationProgress);
-  simulationProgressRef.current = simulationProgress;
-  /**
-   * Show how a save is going: in the progress card's bottom line while the card is open (a run), otherwise as a notice
-   * ("saving" needs none outside a run, and "kept" has the Continue offer on screen).
-   */
+  /** Show how a save is going: in the progress card's bottom line while the card is open (a run), otherwise as a notice. */
   const showProjectSave = (projectSave: ProjectSaveState) => {
     if (simulationProgressRef.current) {
       setSimulationProgress(previous => previous ? { ...previous, projectSave } : previous);
@@ -405,17 +407,24 @@ export const SimpleBuildingCreator: React.FC = () => {
   const saveProject = () => savedProject.save(
     writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION }));
 
-  // When the app is ready, look for a saved project to offer. A backend that doesn't answer offers nothing now; the
-  // first save looks again.
-  const projectFirstLookupRef = useRef(false);
+  // When the app is ready, look up the saved project, to offer it. Until the lookup has worked, runs wait: their saves
+  // could otherwise replace a project the user hasn't seen. The backend is next to the app, so it rarely fails.
+  const [projectLookup, setProjectLookup] = useState<'pending' | 'done' | 'failed'>('pending');
+  const projectLookupStartedRef = useRef(false);
   useEffect(() => {
-    if (!isInitialized || !hasInitializedWithSample || projectFirstLookupRef.current) return;
-    projectFirstLookupRef.current = true;
-    savedProject.lookUp().catch(error => console.info('No saved project offered:', error instanceof Error ? error.message : error));
-  }, [isInitialized, hasInitializedWithSample, savedProject]);
+    if (!isInitialized || projectLookupStartedRef.current) return;
+    projectLookupStartedRef.current = true;
+    savedProject.lookUp().then(() => setProjectLookup('done'), error => {
+      console.warn('The saved project could not be looked up:', error);
+      setProjectLookup('failed');
+      setProjectNotice({ key: Date.now(), tone: 'problem', message: "Your project can't be loaded or saved right now. Reload the page to try again." });
+    });
+  }, [isInitialized, savedProject]);
 
-  /** While the Continue offer is open, runs wait for the answer: a run's save would otherwise replace the saved project unseen. */
-  const runBlockedReason = projectOffer ? 'Continue your saved project or start new first' : undefined;
+  /** Why runs can't start yet: the lookup isn't done, or the Continue offer hasn't been answered. */
+  const runBlockedReason = projectLookup === 'pending' ? 'Looking for your saved project'
+    : projectLookup === 'failed' ? "Your project can't be loaded or saved right now: reload the page"
+      : projectOffer ? 'Continue your saved project or start new first' : undefined;
 
   /** "Continue": open the saved project like a snapshot, as one undo step. */
   const handleContinueProject = () => {
@@ -617,7 +626,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     // Check the engine before the run's node is created, so no failed node is left behind. Confirming the
     // name and Retry both start here. An earlier run's progress card is closed so the notice is visible.
     if (await daylightApiService.checkEngineStatus() === 'unavailable') {
-      setSimulationProgress(null);
+      closeProgressCard();
       setEngineUnavailableNoticeKey(Date.now());
       endRun();
       return;
@@ -739,9 +748,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       // The daylight study fails with "Daylight run cancelled" (also on its design node); the energy study is dropped.
       runTracker.cancelCurrentRun();
     }
-    // At once, not at the next render: a save answering in between goes to a notice, not to the closed card.
-    simulationProgressRef.current = null;
-    setSimulationProgress(null);
+    closeProgressCard();
   };
 
   const handleOpenDesignGraph = () => {
@@ -759,7 +766,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     // The draft is taken out first, so opening the draft of the option you're on swaps it with your changes.
     const draft = show === 'draft' ? designExplorationService.takeDraft(optionId) : null;
     // The run just cancelled has nothing left to retry here: its card would offer Retry on this option.
-    setSimulationProgress(null);
+    closeProgressCard();
     const previousOptionName = designExplorationService.getCurrentNode()?.name;
     const draftOutcome = designExplorationService.leaveBranch(captureSnapshot());
     // Say what happened to the changes, so a replaced draft never disappears silently.

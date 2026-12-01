@@ -47,7 +47,6 @@ const ProjectSaveLine = ({ state }: { state: ProjectSaveState }) => (
     {state === 'saving' && <><Loader2 className="h-3 w-3 shrink-0 animate-spin" />Saving to your project…</>}
     {state === 'saved' && <><Cloud className="h-3 w-3 shrink-0 text-emerald-600" />Saved to your project</>}
     {state === 'failed' && <><CloudOff className="h-3 w-3 shrink-0 text-rose-600" />Not saved · download a snapshot to keep your progress</>}
-    {state === 'kept' && <><Cloud className="h-3 w-3 shrink-0" />Not saved · you have a saved project, which was kept</>}
   </p>
 );
 
