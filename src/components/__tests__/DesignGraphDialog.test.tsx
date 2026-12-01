@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DesignGraphDialog } from '../DesignGraphDialog';
 import { designExplorationService } from '../../services/DesignExplorationService';
 import type { BuildingModel } from '../../types/building';
@@ -32,5 +32,23 @@ describe('DesignGraphDialog energy cards', () => {
     expect(screen.getByRole('note')).toHaveTextContent('This option ran daylight and energy on 8 Dec');
     expect(screen.getByRole('note')).toHaveTextContent('(final daylight)');
   });
-});
 
+  it('shows drafts as cards: a kept draft can be opened, the one you are on says so', () => {
+    designExplorationService.setGraph({ nodes: [
+      { id: 'one', name: 'One', timestamp: new Date(), buildings: [building('a', 'Building A')], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 } },
+      { id: 'two', name: 'Two', parentId: 'one', timestamp: new Date(), buildings: [building('a', 'Building A')], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 } },
+    ], edges: [{ from: 'one', to: 'two' }], currentNodeId: 'two', drafts: [{ optionId: 'one', buildings: [building('a', 'Building A')], updatedAt: new Date() }] });
+    const onOpenDraft = vi.fn();
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} onOpenDraft={onOpenDraft} liveDraftOf="two" />);
+    const drafts = screen.getAllByText('Draft');
+    expect(drafts).toHaveLength(2);
+    fireEvent.click(drafts[0]);
+    expect(screen.getByText('Draft of “One”')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Open Draft/ }));
+    expect(onOpenDraft).toHaveBeenCalledWith('one');
+    fireEvent.click(screen.getAllByText('Draft')[1]);
+    expect(screen.getByText('Draft of “Two”')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Open Draft/ })).toBeNull();
+    expect(screen.getByText(/This is what you see now/)).toBeInTheDocument();
+  });
+});

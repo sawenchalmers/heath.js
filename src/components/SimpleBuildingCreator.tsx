@@ -28,7 +28,7 @@ import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForR
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
-import { createHistorySwap, importedBuildings as buildingsFromFile, openSession, writeSession } from '../services/SessionSnapshot';
+import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
@@ -265,6 +265,20 @@ export const SimpleBuildingCreator: React.FC = () => {
   const handleImportConfiguration = () => {
     setShowImportConfigDialog(true);
   };
+
+  // Whether the scene has changes on the current option, i.e. whether you're on its draft (#125); recomputed when the
+  // buildings or the current option change.
+  const [currentOption, setCurrentOption] = useState(() => designExplorationService.getCurrentNode());
+  useEffect(() => {
+    const updateCurrentOption = () => setCurrentOption(designExplorationService.getCurrentNode());
+    designExplorationService.addListener(updateCurrentOption);
+    return () => designExplorationService.removeListener(updateCurrentOption);
+  }, []);
+  /** The current option while the scene differs from it (its draft is where you are), otherwise undefined. */
+  const liveDraftOf = React.useMemo(
+    () => (currentOption && modelDiffers(buildings, currentOption.buildings) ? currentOption.id : undefined),
+    [buildings, currentOption],
+  );
 
   // Snapshots, heath.js's own files.
   /** Open a snapshot (its parsed JSON) as one undo step: its design history, buildings and view replace what's open. */
@@ -624,11 +638,18 @@ export const SimpleBuildingCreator: React.FC = () => {
     setShowDesignGraphDialog(true);
   };
 
-  const handleReinstateConfiguration = (nodeId: string) => {
+  /**
+   * Make `optionId` the current option, showing the option itself or its draft (if it has none, the option). The
+   * option you leave keeps its changes as a draft.
+   */
+  const switchCurrentOption = (optionId: string, show: 'option' | 'draft' = 'option') => {
     runTracker.cancelCurrentRun();
     energyAbortControllerRef.current?.abort();
 
-    const node = designExplorationService.reinstateConfiguration(nodeId);
+    // The draft is taken out first, so opening the draft of the option you're on swaps it with your changes.
+    const draft = show === 'draft' ? designExplorationService.takeDraft(optionId) : null;
+    designExplorationService.leaveBranch(captureSnapshot());
+    const node = designExplorationService.reinstateConfiguration(optionId);
 
     editor.reset();
     analysisCacheRef.current.clear();
@@ -646,7 +667,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     setActiveResultsBuildingId(null);
     setDaylightLegend(null);
     if (node && scene) {
-      const restoredBuildings = replaceWorkspace(node.buildings);
+      const restoredBuildings = replaceWorkspace(draft?.buildings ?? node.buildings);
       const restoredMeshes = restoredBuildings.map(building => building.mesh);
       if (restoredMeshes.length > 0) {
         fitShadowsToObjects(restoredMeshes);
@@ -664,6 +685,12 @@ export const SimpleBuildingCreator: React.FC = () => {
     }
     setShowDesignGraphDialog(false);
   };
+
+  /** Reinstate an option: the option itself, with the option you leave keeping its changes as a draft. */
+  const handleReinstateConfiguration = (optionId: string) => switchCurrentOption(optionId);
+
+  /** Open an option's draft: its changes become the scene again, and the option you leave keeps its changes as a draft. */
+  const handleOpenDraft = (optionId: string) => switchCurrentOption(optionId, 'draft');
 
   const handleSelectBuildingResult = (buildingId: string) => {
     const result = matchingDaylightResults[buildingId];
@@ -1016,7 +1043,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
             {daylightLegend && <DaylightLegend {...daylightLegend} onToggle={handleToggleDaylightVisibility} />}
 
-            {!buildingEdit.draft && !drawingState.isDrawing && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} />}
+            {!buildingEdit.draft && !drawingState.isDrawing && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} liveDraftOf={liveDraftOf} />}
 
             {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
 
@@ -1087,6 +1114,8 @@ export const SimpleBuildingCreator: React.FC = () => {
         isOpen={showDesignGraphDialog}
         onClose={() => setShowDesignGraphDialog(false)}
         onReinstateConfiguration={handleReinstateConfiguration}
+        onOpenDraft={handleOpenDraft}
+        liveDraftOf={liveDraftOf}
         energySimAvailable={true}
         onRunEnergySimulation={async (nodeId) => {
           const node = designExplorationService.getGraph().nodes.find(n => n.id === nodeId);

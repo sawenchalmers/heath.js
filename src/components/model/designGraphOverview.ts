@@ -1,6 +1,6 @@
 // Where the design history card draws each option: the design tree (left to right) scaled into the card's small view.
 import type { DesignExplorationGraph } from '../../types/designExploration';
-import { layoutDesignTree, type DesignTreeBranches } from './designTree';
+import { designTreeCards, layoutDesignTree, type DesignTreeBranches } from './designTree';
 import type { DesignTreeConnectors } from './designTreeSettings';
 
 export const OVERVIEW_WIDTH = 168;
@@ -11,8 +11,8 @@ const ROW_HEIGHT = 0.7;
 /** At most this many pixels per column. */
 const MAX_SCALE = 36;
 
-/** The design history in the card's pixels: each option's place, and the parent-to-child edges. */
-export const projectDesignGraphOverview = (graph: DesignExplorationGraph, branches: DesignTreeBranches = 'below') => {
+/** The design history in the card's pixels: each card's place, and the edges from parent to child. */
+export const projectDesignGraphOverview = (graph: DesignExplorationGraph, branches: DesignTreeBranches = 'below', liveDraftOf?: string) => {
   if (graph.nodes.length === 0) {
     return {
       projectedNodes: [],
@@ -20,10 +20,11 @@ export const projectDesignGraphOverview = (graph: DesignExplorationGraph, branch
     };
   }
 
-  const layout = layoutDesignTree(graph.nodes, branches);
-  const nodesInTreeUnits = graph.nodes.map(node => {
-    const at = layout.get(node.id) ?? { column: 0, row: 0 };
-    return { ...node, x: at.column, y: at.row * ROW_HEIGHT };
+  const cards = designTreeCards(graph, liveDraftOf);
+  const layout = layoutDesignTree(cards, branches);
+  const nodesInTreeUnits = cards.map(card => {
+    const at = layout.get(card.id) ?? { column: 0, row: 0 };
+    return { card, x: at.column, y: at.row * ROW_HEIGHT };
   });
 
   const minX = Math.min(...nodesInTreeUnits.map((node) => node.x));
@@ -43,19 +44,20 @@ export const projectDesignGraphOverview = (graph: DesignExplorationGraph, branch
   const offsetX = (OVERVIEW_WIDTH - worldWidth * scale) / 2;
   const offsetY = (OVERVIEW_HEIGHT - worldHeight * scale) / 2;
 
-  const projectedNodes = nodesInTreeUnits.map((node) => ({
-    id: node.id,
-    name: node.name,
-    isCurrent: node.id === graph.currentNodeId,
-    x: offsetX + (node.x - minX) * scale,
-    y: offsetY + (node.y - minY) * scale,
+  const projectedNodes = nodesInTreeUnits.map(({ card, x, y }) => ({
+    id: card.id,
+    name: card.kind === 'draft' ? `Draft of ${card.node.name}` : card.node.name,
+    isCurrent: card.isCurrent,
+    isDraft: card.kind === 'draft',
+    x: offsetX + (x - minX) * scale,
+    y: offsetY + (y - minY) * scale,
   }));
 
   const nodeById = new Map(projectedNodes.map((node) => [node.id, node]));
-  const projectedEdges = graph.edges.flatMap((edge) => {
-    const from = nodeById.get(edge.from);
-    const to = nodeById.get(edge.to);
-    return from && to ? [{ from, to }] : [];
+  const projectedEdges = cards.flatMap((card) => {
+    const from = card.parentId ? nodeById.get(card.parentId) : undefined;
+    const to = nodeById.get(card.id);
+    return from && to ? [{ from, to, toDraft: card.kind === 'draft' }] : [];
   });
 
   return {

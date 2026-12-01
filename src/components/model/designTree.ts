@@ -1,4 +1,5 @@
 // Where the design history draws each option: a tree growing left to right, as in a git graph.
+import type { DesignExplorationGraph, DesignNode } from '../../types/designExploration';
 
 /** An item in the tree: its id and its parent's (none for a root). */
 export interface DesignTreeItem { id: string; parentId?: string | null }
@@ -79,6 +80,39 @@ export const layoutDesignTree = (items: readonly DesignTreeItem[], branches: Des
   // Items in a loop with no way back to a root: placed as roots, so nothing is lost.
   items.forEach(item => { if (!seen.has(item.id)) stack(item); });
   return positions;
+};
+
+/** A card in the design history's tree: a design option, or the draft after one. */
+export interface DesignTreeCard {
+  /** The option's id, or draftCardId(option) for its draft. */
+  id: string;
+  /** The card it hangs from: an option's parent, or a draft's option. */
+  parentId?: string;
+  kind: 'option' | 'draft';
+  /** The option itself, or the one the draft starts from. */
+  node: DesignNode;
+  /** Where you are: the current option, or its draft while the scene has changes. */
+  isCurrent: boolean;
+}
+
+/** A draft's card id. */
+export const draftCardId = (optionId: string) => `draft:${optionId}`;
+
+/**
+ * The design history's cards: every option, then a draft after each option that has one. `liveDraftOf` is the
+ * current option while the scene differs from it; its draft is then the scene, and the card you're on.
+ */
+export const designTreeCards = (graph: DesignExplorationGraph, liveDraftOf?: string): DesignTreeCard[] => {
+  const withDraft = new Set((graph.drafts ?? []).map(draft => draft.optionId));
+  if (liveDraftOf) withDraft.add(liveDraftOf);
+  return [
+    ...graph.nodes.map((node): DesignTreeCard => ({
+      id: node.id, parentId: node.parentId, kind: 'option', node, isCurrent: !liveDraftOf && node.id === graph.currentNodeId,
+    })),
+    ...graph.nodes.filter(node => withDraft.has(node.id)).map((node): DesignTreeCard => ({
+      id: draftCardId(node.id), parentId: node.id, kind: 'draft', node, isCurrent: node.id === liveDraftOf,
+    })),
+  ];
 };
 
 /** The smallest zoom the design history opens at; below it, cards can't be read. */

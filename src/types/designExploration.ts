@@ -58,8 +58,19 @@ export interface DesignNode {
   parentId?: string;
 }
 
+/** A branch's changes that haven't run yet, kept while you're on another branch: at most one per option. */
+export interface DesignDraft {
+  /** The option the changes start from. */
+  optionId: string;
+  buildings: BuildingModel[];
+  /** When the branch was left with these changes. */
+  updatedAt: Date;
+}
+
 export interface DesignExplorationGraph {
   nodes: DesignNode[];
   edges: { from: string; to: string }[];
   currentNodeId?: string;
+  /** Drafts of the branches you're not on (#125). */
+  drafts?: DesignDraft[];
 }

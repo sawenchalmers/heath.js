@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DesignExplorationGraph, DesignNode } from '../../../types/designExploration';
 import { branchCurve, branchElbow, projectDesignGraphOverview } from '../designGraphOverview';
+import { designTreeCards, draftCardId } from '../designTree';
 
 const node = (id: string, parentId?: string): DesignNode => ({
   id,
@@ -58,5 +59,20 @@ describe('projectDesignGraphOverview', () => {
     }
     expect(branchCurve({ x: 0, y: 0 }, { x: 10, y: 20 })).toBe('M0,0 C5,0 5,20 10,20');
     expect(branchElbow({ x: 0, y: 0 }, { x: 10, y: 20 })).toBe('M0,0 H5 V20 H10');
+  });
+
+  it('adds a draft card after each option with a kept draft, and after the current one while the scene has changes', () => {
+    const graph: DesignExplorationGraph = {
+      nodes: [node('baseline'), node('a', 'baseline'), node('b', 'baseline')],
+      edges: [{ from: 'baseline', to: 'a' }, { from: 'baseline', to: 'b' }],
+      currentNodeId: 'b',
+      drafts: [{ optionId: 'a', buildings: [], updatedAt: new Date() }],
+    };
+    const summary = (cards: ReturnType<typeof designTreeCards>) => cards.map(c => `${c.id}${c.isCurrent ? '*' : ''}`);
+    expect(summary(designTreeCards(graph))).toEqual(['baseline', 'a', 'b*', draftCardId('a')]);
+    expect(summary(designTreeCards(graph, 'b'))).toEqual(['baseline', 'a', 'b', draftCardId('a'), `${draftCardId('b')}*`]);
+    const projected = projectDesignGraphOverview(graph, 'below', 'b');
+    expect(projected.projectedNodes.filter(n => n.isDraft).map(n => n.name)).toEqual(['Draft of a', 'Draft of b']);
+    expect(projected.projectedEdges.filter(e => e.toDraft)).toHaveLength(2);
   });
 });

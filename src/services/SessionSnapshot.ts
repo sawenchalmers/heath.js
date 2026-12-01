@@ -1,6 +1,6 @@
 // Turning what's open into a session (a snapshot), and a session back into what heath.js opens.
 import type { BuildingModel } from '../types/building';
-import type { DesignExplorationGraph, DesignNode } from '../types/designExploration';
+import type { DesignDraft, DesignExplorationGraph, DesignNode } from '../types/designExploration';
 import { cloneBuildingModel } from '../utils/buildingModel';
 import type { Point3D } from '../types/building';
 import { planToScene, sceneToPlan, sceneToZUp, zUpToScene } from '../utils/planCoordinates';
@@ -22,6 +22,13 @@ export const buildingToSession = (building: BuildingModel): SessionBuilding => {
   }
   return out;
 };
+
+/**
+ * Whether two sets of buildings differ as a model: outlines, floors, heights, the building panel's settings and names.
+ * Anything a snapshot doesn't store (meshes, the time it was created) doesn't count.
+ */
+export const modelDiffers = (a: readonly BuildingModel[], b: readonly BuildingModel[]) =>
+  JSON.stringify(a.map(buildingToSession)) !== JSON.stringify(b.map(buildingToSession));
 
 /** A session's building as heath.js's model; settings it doesn't have take `defaults`. */
 export const sessionToBuilding = (building: SessionBuilding, defaults: Partial<BuildingModel>): BuildingModel =>
@@ -96,8 +103,8 @@ export const createHistorySwap = (
 };
 
 /**
- * What's open, as a session: every design option, and the current scene as a draft after the current option when it
- * differs from it. No results; each option's run record says what it had.
+ * What's open, as a session: every design option, the current scene as a draft after the current option when it
+ * differs from it, and the other branches' drafts. No results; each option's run record says what it had.
  */
 export const writeSession = ({ graph, sceneBuildings, view, appVersion, now = new Date() }: {
   graph: DesignExplorationGraph; sceneBuildings: readonly BuildingModel[]; view?: SceneView | null; appVersion: string; now?: Date;
@@ -110,10 +117,18 @@ export const writeSession = ({ graph, sceneBuildings, view, appVersion, now = ne
     };
   });
   let currentNodeId = graph.currentNodeId ?? nodes[nodes.length - 1]?.id;
-  const current = nodes.find(node => node.id === currentNodeId);
-  const scene = sceneBuildings.map(buildingToSession);
-  if (!current || JSON.stringify(scene) !== JSON.stringify(current.buildings)) {
-    const draft: SessionNode = { id: `draft-${currentNodeId ?? 'start'}`, draft: true, parentId: current ? current.id : null, buildings: scene };
+  const current = graph.nodes.find(node => node.id === currentNodeId);
+  const liveDraft = !current || modelDiffers(sceneBuildings, current.buildings);
+  // The other branches' drafts (#125). The current option's kept draft is left out when the scene has changes of its
+  // own: leaving the branch would replace it with them (one draft per option).
+  for (const draft of graph.drafts ?? []) {
+    if (liveDraft && draft.optionId === current?.id) continue;
+    if (!graph.nodes.some(node => node.id === draft.optionId)) continue;
+    nodes.push({ id: `draft-${draft.optionId}`, draft: true, parentId: draft.optionId, createdAt: draft.updatedAt.toISOString(),
+      buildings: draft.buildings.map(buildingToSession) });
+  }
+  if (liveDraft) {
+    const draft: SessionNode = { id: `draft-${currentNodeId ?? 'start'}`, draft: true, parentId: current ? current.id : null, buildings: sceneBuildings.map(buildingToSession) };
     nodes.push(draft);
     currentNodeId = draft.id;
   }
@@ -130,8 +145,8 @@ export interface OpenedSession { graph: DesignExplorationGraph; sceneBuildings: 
 
 /**
  * A (read and checked) session as heath.js's design history and scene. The current draft's buildings become the scene,
- * with its option as the current one; options keep their run records, not results. Until drafts can be shown (#125),
- * drafts other than the current one aren't opened.
+ * with its option as the current one; the other drafts are kept on their options (#125). Options keep their run
+ * records, not results.
  */
 export const openSession = (session: HeathSession, defaults: Partial<BuildingModel>): OpenedSession => {
   const all = session.history.nodes;
@@ -154,9 +169,12 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
     nodes.unshift({ id, name: 'Baseline', timestamp: new Date(session.savedAt), buildings: [], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 } });
     currentNodeId = id;
   }
+  const drafts: DesignDraft[] = all
+    .filter(node => node.draft && node !== current && node.parentId && nodes.some(option => option.id === node.parentId))
+    .map(node => ({ optionId: node.parentId!, buildings: node.buildings.map(b => sessionToBuilding(b, defaults)), updatedAt: new Date(node.createdAt ?? session.savedAt) }));
   const camera = session.view?.camera;
   return {
-    graph: { nodes, edges: nodes.filter(n => n.parentId).map(n => ({ from: n.parentId!, to: n.id })), currentNodeId },
+    graph: { nodes, edges: nodes.filter(n => n.parentId).map(n => ({ from: n.parentId!, to: n.id })), currentNodeId, drafts },
     sceneBuildings: current.buildings.map(b => sessionToBuilding(b, defaults)),
     ...(camera ? { view: { type: camera.type, position: zUpToScene(camera.position), target: zUpToScene(camera.target) } } : {}),
   };

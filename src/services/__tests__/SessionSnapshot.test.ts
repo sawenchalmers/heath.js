@@ -88,6 +88,30 @@ describe('openSession', () => {
   });
 });
 
+describe('drafts of other branches', () => {
+  const kept = { optionId: 'baseline', buildings: [building('a', 0, 7)], updatedAt: new Date('2026-12-08T14:30:00Z') };
+
+  it("writes and opens every branch's draft: the scene's on the current option, the kept ones on theirs", () => {
+    const edited = [building('a', 0, 6), run.buildings[1]];
+    const session = readSession(writeSession({ graph: { ...graph, drafts: [kept] }, sceneBuildings: edited, appVersion: '0.3.0' }));
+    expect(session.history.nodes.filter(n => n.draft).map(n => [n.parentId, n.buildings[0].floors])).toEqual([['baseline', 7], ['node_2', 6]]);
+    const opened = openSession(session, defaults);
+    expect(opened.sceneBuildings[0].floors).toBe(6);
+    expect(opened.graph.currentNodeId).toBe('node_2');
+    expect(opened.graph.drafts?.map(d => [d.optionId, d.buildings[0].floors, d.updatedAt.toISOString()]))
+      .toEqual([['baseline', 7, '2026-12-08T14:30:00.000Z']]);
+  });
+
+  it("writes the current option's kept draft only while the scene has no changes of its own", () => {
+    const onBaseline = { ...graph, currentNodeId: 'baseline', drafts: [kept] };
+    const unchanged = readSession(writeSession({ graph: onBaseline, sceneBuildings: baseline.buildings, appVersion: '0.3.0' }));
+    expect(unchanged.history.nodes.filter(n => n.draft).map(n => n.buildings[0].floors)).toEqual([7]);
+    expect(unchanged.history.currentNodeId).toBe('baseline');
+    const changed = readSession(writeSession({ graph: onBaseline, sceneBuildings: [building('a', 0, 9)], appVersion: '0.3.0' }));
+    expect(changed.history.nodes.filter(n => n.draft).map(n => n.buildings[0].floors)).toEqual([9]);
+  });
+});
+
 describe('run records and undo of opening', () => {
   it("keeps an opened option's daylight record after an energy-only rerun", () => {
     const opened = openSession(readSession(writeSession({ graph, sceneBuildings: run.buildings, appVersion: '0.3.0' })), defaults);

@@ -7,9 +7,11 @@ import { useDesignTreeSettings } from './designTreeSettings';
 
 interface DesignGraphOverviewCardProps {
   onOpenGraph: () => void;
+  /** The current option, while the scene differs from it: its draft is where you are (#125). */
+  liveDraftOf?: string;
 }
 
-export const DesignGraphOverviewCard: React.FC<DesignGraphOverviewCardProps> = ({ onOpenGraph }) => {
+export const DesignGraphOverviewCard: React.FC<DesignGraphOverviewCardProps> = ({ onOpenGraph, liveDraftOf }) => {
   const [graph, setGraph] = useState<DesignExplorationGraph>(designExplorationService.getGraph());
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export const DesignGraphOverviewCard: React.FC<DesignGraphOverviewCardProps> = (
   }, []);
 
   const settings = useDesignTreeSettings();
-  const geometry = useMemo(() => projectDesignGraphOverview(graph, settings.branches), [graph, settings.branches]);
+  const geometry = useMemo(() => projectDesignGraphOverview(graph, settings.branches, liveDraftOf), [graph, settings.branches, liveDraftOf]);
   const connector = branchConnector(settings.connectors);
   const optionLabel = `${graph.nodes.length} ${graph.nodes.length === 1 ? 'option' : 'options'}`;
 
@@ -61,6 +63,7 @@ export const DesignGraphOverviewCard: React.FC<DesignGraphOverviewCardProps> = (
               fill="none"
               stroke="#94a3b8"
               strokeWidth={1}
+              strokeDasharray={edge.toDraft ? '2 2' : undefined}
             />
           ))}
         </g>
@@ -71,9 +74,10 @@ export const DesignGraphOverviewCard: React.FC<DesignGraphOverviewCardProps> = (
               cx={node.x}
               cy={node.y}
               r={node.isCurrent ? 4.5 : 3.5}
-              fill={node.isCurrent ? '#10b981' : '#64748b'}
-              stroke="#ffffff"
-              strokeWidth={1}
+              fill={node.isDraft ? '#ffffff' : node.isCurrent ? '#10b981' : '#64748b'}
+              stroke={node.isDraft ? (node.isCurrent ? '#10b981' : '#64748b') : '#ffffff'}
+              strokeWidth={node.isDraft ? 1.5 : 1}
+              strokeDasharray={node.isDraft ? '2 1.5' : undefined}
             >
               <title>{node.name}{node.isCurrent ? ' (current)' : ''}</title>
             </circle>

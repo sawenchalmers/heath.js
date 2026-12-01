@@ -1,13 +1,15 @@
-import { DaylightRunMetadata, DesignNode, DesignExplorationGraph, DesignMetrics, EnergyRunMetadata } from '../types/designExploration';
+import { DaylightRunMetadata, DesignDraft, DesignNode, DesignExplorationGraph, DesignMetrics, EnergyRunMetadata } from '../types/designExploration';
 import { BuildingModel } from '../types/building';
 import { DaylightRunSummary } from '../types/daylight';
 import { cloneBuildingModels } from '../utils/buildingModel';
+import { keepDraft, takeDraft } from './designDrafts';
 
 export class DesignExplorationService {
   private graph: DesignExplorationGraph = {
     nodes: [],
     edges: [],
-    currentNodeId: undefined
+    currentNodeId: undefined,
+    drafts: [],
   };
 
   private listeners: Array<(graph: DesignExplorationGraph) => void> = [];
@@ -188,6 +190,32 @@ export class DesignExplorationService {
     };
   }
 
+  /**
+   * Leave the current option's branch with `scene` on it: if the scene differs from the option, it's kept as the
+   * option's draft, replacing an earlier one. Says whether a draft was kept, and whether it replaced one.
+   */
+  leaveBranch(scene: readonly BuildingModel[]): { kept: boolean; replaced: boolean } {
+    const option = this.graph.nodes.find(node => node.id === this.graph.currentNodeId);
+    if (!option) return { kept: false, replaced: false };
+    const result = keepDraft(this.graph.drafts ?? [], option, scene);
+    this.graph.drafts = result.drafts;
+    if (result.kept) this.notifyListeners();
+    return { kept: result.kept, replaced: result.replaced };
+  }
+
+  /** Take an option's draft out of the kept drafts, to open it (it becomes the scene); null if it has none. */
+  takeDraft(optionId: string): DesignDraft | null {
+    const result = takeDraft(this.graph.drafts ?? [], optionId);
+    if (!result.draft) return null;
+    this.graph.drafts = result.drafts;
+    this.notifyListeners();
+    return this.cloneDraft(result.draft);
+  }
+
+  private cloneDraft(draft: DesignDraft): DesignDraft {
+    return { optionId: draft.optionId, buildings: cloneBuildingModels(draft.buildings), updatedAt: new Date(draft.updatedAt) };
+  }
+
   // Reinstate a configuration
   reinstateConfiguration(nodeId: string): DesignNode | null {
     const node = this.graph.nodes.find(n => n.id === nodeId);
@@ -205,7 +233,8 @@ export class DesignExplorationService {
   setGraph(graph: DesignExplorationGraph): void {
     const nodes = graph.nodes.map(node => this.cloneNode(node));
     this.generation += 1;
-    this.graph = { nodes: [], edges: [], currentNodeId: graph.currentNodeId };
+    this.graph = { nodes: [], edges: [], currentNodeId: graph.currentNodeId,
+      drafts: (graph.drafts ?? []).filter(draft => nodes.some(node => node.id === draft.optionId)).map(draft => this.cloneDraft(draft)) };
     const placed = new Set<string>();
     const place = (node: DesignNode) => {
       if (placed.has(node.id)) return;
@@ -225,6 +254,7 @@ export class DesignExplorationService {
       nodes: this.graph.nodes.map(node => this.cloneNode(node)),
       edges: this.graph.edges.map(edge => ({ ...edge })),
       currentNodeId: this.graph.currentNodeId,
+      drafts: (this.graph.drafts ?? []).map(draft => this.cloneDraft(draft)),
     };
   }
 

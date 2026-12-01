@@ -64,7 +64,7 @@ describe('dev presets', () => {
     expect((sharedWalls('shared-l-neighbour')['shared-l-neighbour-corner'] ?? []).filter(edge => edge.length > 0)).toHaveLength(2);
   });
   it('include design histories that open as snapshots, each with a name and a description', () => {
-    expect(DEV_SNAPSHOT_PRESETS.map(p => p.id).sort()).toEqual(['branching-tree', 'many-options']);
+    expect(DEV_SNAPSHOT_PRESETS.map(p => p.id).sort()).toEqual(['branching-tree', 'drafts-on-branches', 'many-options']);
     for (const preset of DEV_SNAPSHOT_PRESETS) {
       expect(preset.name && preset.description, preset.id).toBeTruthy();
       expect(() => readSession(preset.snapshot), preset.id).not.toThrow();
