@@ -642,13 +642,13 @@ export const SimpleBuildingCreator: React.FC = () => {
    * Make `optionId` the current option, showing the option itself or its draft (if it has none, the option). The
    * option you leave keeps its changes as a draft.
    */
-  const switchCurrentOption = (optionId: string, show: 'option' | 'draft' = 'option') => {
+  const switchCurrentOption = (optionId: string, show: 'option' | 'draft' = 'option', leaving: 'keep' | 'discard' = 'keep') => {
     runTracker.cancelCurrentRun();
     energyAbortControllerRef.current?.abort();
 
     // The draft is taken out first, so opening the draft of the option you're on swaps it with your changes.
     const draft = show === 'draft' ? designExplorationService.takeDraft(optionId) : null;
-    designExplorationService.leaveBranch(captureSnapshot());
+    if (leaving === 'keep') designExplorationService.leaveBranch(captureSnapshot());
     const node = designExplorationService.reinstateConfiguration(optionId);
 
     editor.reset();
@@ -691,6 +691,19 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   /** Open an option's draft: its changes become the scene again, and the option you leave keeps its changes as a draft. */
   const handleOpenDraft = (optionId: string) => switchCurrentOption(optionId, 'draft');
+
+  /**
+   * Discard an option's draft. A kept draft is just removed; the draft you're on is replaced by the option itself in
+   * the scene (and a kept draft of the same option goes too, so it doesn't reappear).
+   */
+  const handleDiscardDraft = (optionId: string) => {
+    designExplorationService.discardDraft(optionId);
+    if (optionId === liveDraftOf) {
+      switchCurrentOption(optionId, 'option', 'discard');
+      // Switching closes the design history, as Reinstate and Open Draft should; after a discard, it stays open.
+      setShowDesignGraphDialog(true);
+    }
+  };
 
   const handleSelectBuildingResult = (buildingId: string) => {
     const result = matchingDaylightResults[buildingId];
@@ -1043,7 +1056,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
             {daylightLegend && <DaylightLegend {...daylightLegend} onToggle={handleToggleDaylightVisibility} />}
 
-            {!buildingEdit.draft && !drawingState.isDrawing && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} liveDraftOf={liveDraftOf} />}
+            {!drawingState.isDrawing && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} liveDraftOf={liveDraftOf} />}
 
             {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
 
@@ -1115,6 +1128,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         onClose={() => setShowDesignGraphDialog(false)}
         onReinstateConfiguration={handleReinstateConfiguration}
         onOpenDraft={handleOpenDraft}
+        onDiscardDraft={handleDiscardDraft}
         liveDraftOf={liveDraftOf}
         energySimAvailable={true}
         onRunEnergySimulation={async (nodeId) => {

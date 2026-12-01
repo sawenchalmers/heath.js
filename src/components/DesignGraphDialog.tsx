@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
-import { X, RotateCcw, Zap, Loader2 } from 'lucide-react';
+import { X, RotateCcw, Zap, Loader2, Trash2 } from 'lucide-react';
 import { DesignExplorationGraph, DesignNode } from '../types/designExploration';
 import { designExplorationService } from '../services/DesignExplorationService';
-import { designTreeCards, draftCardId, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
+import { designTreeCards, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
 import { useDesignTreeSettings } from './model/designTreeSettings';
 import { branchConnector } from './model/designGraphOverview';
 import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
@@ -14,6 +14,8 @@ interface DesignGraphDialogProps {
   onReinstateConfiguration: (nodeId: string) => void;
   /** Open an option's draft (#125). */
   onOpenDraft?: (optionId: string) => void;
+  /** Discard an option's draft (#125). */
+  onDiscardDraft?: (optionId: string) => void;
   /** The current option, while the scene differs from it: its draft is where you are (#125). */
   liveDraftOf?: string;
   onRunEnergySimulation?: (nodeId: string) => void;
@@ -25,6 +27,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   onClose,
   onReinstateConfiguration,
   onOpenDraft,
+  onDiscardDraft,
   liveDraftOf,
   onRunEnergySimulation,
   energySimAvailable = false,
@@ -41,6 +44,25 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const selectedCard = cards.find(card => card.id === selectedCardId) ?? null;
   const selectedNode: DesignNode | null = selectedCard?.kind === 'option' ? selectedCard.node : null;
   const selectedDraft = selectedCard?.kind === 'draft' ? selectedCard : null;
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  useEffect(() => setConfirmingDiscard(false), [selectedCardId]);
+  useEffect(() => {
+    if (!isOpen || !selectedDraft) return;
+    // Caught before the workspace's own Delete (which deletes the selected building behind the dialog).
+    const key = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.matches?.('input, textarea')) return;
+      if (event.key === 'Delete' || (event.key === 'Enter' && confirmingDiscard)) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (confirmingDiscard) discardSelectedDraft(); else setConfirmingDiscard(true);
+      } else if (event.key === 'Escape' && confirmingDiscard) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        setConfirmingDiscard(false);
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  });
 
   useEffect(() => {
     const handleGraphUpdate = (updatedGraph: DesignExplorationGraph) => {
@@ -103,11 +125,9 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
     svg.on("contextmenu", event => event.preventDefault());
     const contentWidth = Math.max(...[...cardCentres.values()].map(p => p.x)) + CHW + PAD;
     const contentHeight = Math.max(...[...cardCentres.values()].map(p => p.y)) + CHH + PAD;
-    const newestOption = graph.nodes[graph.nodes.length - 1].id;
-    // The newest option's draft, if it has one, so that sits at the right edge rather than past it.
-    const newest = cardCentre(cardCentres.has(draftCardId(newestOption)) ? draftCardId(newestOption) : newestOption);
+    const greenCard = cards.find(card => card.isCurrent) ?? cards[0];
     const opening = openingView({ content: { width: contentWidth, height: contentHeight }, view: { width, height },
-      newest: { right: newest.x + CHW + PAD, y: newest.y } });
+      focus: cardCentre(greenCard.id) });
     const initial = d3.zoomIdentity.translate(opening.x, opening.y).scale(opening.k);
     svg.call(zoom.transform, viewRef.current ?? initial);
 
@@ -221,6 +241,14 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
     }
   };
 
+  /** Discard the selected draft (#125), once confirmed. */
+  const discardSelectedDraft = () => {
+    if (!selectedDraft) return;
+    onDiscardDraft?.(selectedDraft.node.id);
+    setSelectedCardId(null);
+    setConfirmingDiscard(false);
+  };
+
   /** Open the selected draft (#125). */
   const handleOpenDraft = () => {
     if (selectedDraft && !selectedDraft.isCurrent) {
@@ -286,6 +314,24 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   >
                     <RotateCcw className="h-4 w-4" />
                     <span>Open Draft</span>
+                  </button>
+                )}
+                {confirmingDiscard ? (
+                  <div role="alertdialog" aria-label="Discard this draft?" className="space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-3">
+                    <p className="text-[11px] text-rose-800">Discard this draft? Its changes can't be brought back.</p>
+                    <div className="flex gap-2">
+                      <button onClick={discardSelectedDraft} className="h-8 flex-1 rounded-md bg-rose-600 px-3 text-[11px] font-semibold text-white hover:bg-rose-700">Discard</button>
+                      <button onClick={() => setConfirmingDiscard(false)} className="h-8 flex-1 rounded-md border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Keep</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmingDiscard(true)}
+                    title="Discard Draft (Delete)"
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-rose-200 bg-white px-4 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Discard Draft</span>
                   </button>
                 )}
               </div>

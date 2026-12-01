@@ -121,19 +121,20 @@ export const READABLE_ZOOM = 0.9;
 /**
  * The view the design history opens with, as a zoom `k` and a shift `x`, `y` in the view's pixels (to be tried with
  * users). If the whole tree fits at a readable size (never above 100%), it's centred in the view. Otherwise it opens at
- * a readable size with the newest option at the view's right edge: `newest.right` is that card's right edge (with its
- * margin), `newest.y` its centre. Vertically, a tree shorter than the view is centred, a taller one is centred on the
- * newest option, without leaving empty space past the tree's top or bottom.
+ * a readable size centred on `focus`, the centre of the card you're on, but never with empty space past the tree's
+ * ends while part of it is cut off: so a card at the tree's right end sits at the view's right edge. In a direction
+ * where the tree is smaller than the view, it's centred as a whole.
  */
-export const openingView = ({ content, view, newest }: {
-  content: { width: number; height: number }; view: { width: number; height: number }; newest: { right: number; y: number };
+export const openingView = ({ content, view, focus }: {
+  content: { width: number; height: number }; view: { width: number; height: number }; focus: { x: number; y: number };
 }) => {
   const fit = Math.min(1, view.width / content.width, view.height / content.height);
   const centred = (contentSize: number, viewSize: number, k: number) => (viewSize - contentSize * k) / 2;
   if (fit >= READABLE_ZOOM) return { k: fit, x: centred(content.width, view.width, fit), y: centred(content.height, view.height, fit) };
   const k = READABLE_ZOOM;
-  const y = content.height * k <= view.height
-    ? centred(content.height, view.height, k)
-    : Math.min(0, Math.max(view.height - content.height * k, view.height / 2 - newest.y * k));
-  return { k, x: view.width - newest.right * k, y };
+  /** The shift that centres `at`, kept within the tree's ends; a tree smaller than the view is centred as a whole. */
+  const shift = (at: number, contentSize: number, viewSize: number) => contentSize * k <= viewSize
+    ? centred(contentSize, viewSize, k)
+    : Math.min(0, Math.max(viewSize - contentSize * k, viewSize / 2 - at * k));
+  return { k, x: shift(focus.x, content.width, view.width), y: shift(focus.y, content.height, view.height) };
 };

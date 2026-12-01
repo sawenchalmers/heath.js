@@ -59,22 +59,25 @@ describe('openingView', () => {
   const view = { width: 600, height: 400 };
 
   it('centres a tree that fits, at 100% at most', () => {
-    expect(openingView({ content: { width: 300, height: 200 }, view, newest: { right: 300, y: 100 } })).toEqual({ k: 1, x: 150, y: 100 });
-    const opened = openingView({ content: { width: 650, height: 200 }, view, newest: { right: 650, y: 100 } });
+    expect(openingView({ content: { width: 300, height: 200 }, view, focus: { x: 50, y: 100 } })).toEqual({ k: 1, x: 150, y: 100 });
+    const opened = openingView({ content: { width: 650, height: 200 }, view, focus: { x: 50, y: 100 } });
     expect(opened.k).toBeCloseTo(600 / 650);
     expect(opened.x).toBeCloseTo(0);
   });
 
-  it('opens a long history at a readable size, with the newest option at the right edge', () => {
-    const opened = openingView({ content: { width: 6000, height: 400 }, view, newest: { right: 6000, y: 200 } });
+  it('opens a long history at a readable size, centred on the card you are on', () => {
+    const opened = openingView({ content: { width: 6000, height: 400 }, view, focus: { x: 3000, y: 200 } });
     expect(opened.k).toBe(READABLE_ZOOM);
-    expect(6000 * opened.k + opened.x).toBe(600); // the newest card's right edge at the view's right edge
+    expect(3000 * opened.k + opened.x).toBe(300); // the green card in the middle of the view
     expect(200 * opened.k + opened.y).toBe(200); // the tree is shorter than the view: centred vertically
   });
 
-  it('centres a tall tree on the newest option, without empty space past its top or bottom', () => {
-    const opened = openingView({ content: { width: 6000, height: 3000 }, view, newest: { right: 3000, y: 100 } });
-    expect(opened.y).toBe(0); // near the top: the tree's top edge stays at the view's top
-    expect(3000 * opened.k + opened.x).toBe(600);
+  it("puts a card at the tree's end at the view's edge, never showing empty space past the tree", () => {
+    const atRightEnd = openingView({ content: { width: 6000, height: 400 }, view, focus: { x: 5950, y: 200 } });
+    expect(6000 * atRightEnd.k + atRightEnd.x).toBe(600); // the tree's right end at the view's right edge
+    const nearStart = openingView({ content: { width: 6000, height: 400 }, view, focus: { x: 100, y: 200 } });
+    expect(nearStart.x).toBe(0); // the tree's left end at the view's left edge
+    const tall = openingView({ content: { width: 6000, height: 3000 }, view, focus: { x: 3000, y: 100 } });
+    expect(tall.y).toBe(0); // near the top: the tree's top edge stays at the view's top
   });
 });

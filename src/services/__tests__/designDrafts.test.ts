@@ -4,6 +4,8 @@ import { DesignExplorationService } from '../DesignExplorationService';
 import { modelDiffers } from '../SessionSnapshot';
 import type { BuildingModel } from '../../types/building';
 import { cloneBuildingModel } from '../../utils/buildingModel';
+import { DEFAULT_BUILDING_COLOR } from '../../types/building';
+import { ensureCounterClockwise } from '../../utils/geometry';
 
 /** A 10 × 8 m building with the given floors (and, optionally, another name or a camera-irrelevant creation time). */
 const building = (floors: number, extra: Partial<BuildingModel> = {}): BuildingModel => cloneBuildingModel({
@@ -20,6 +22,18 @@ describe('modelDiffers', () => {
     expect(modelDiffers([building(3)], [building(3, { name: 'Block B' })])).toBe(true);
     expect(modelDiffers([building(3)], [building(3, { window_to_wall_ratio: 0.6 })])).toBe(true);
     expect(modelDiffers([building(3)], [])).toBe(true);
+  });
+
+  it('does not count what the scene fills in and tidies when it loads a building', () => {
+    // As from a file or a preset: no colour, no description, no overhang settings, the outline clockwise.
+    const asFromAFile = building(3, { color: undefined, description: undefined, window_overhang: undefined, window_overhang_depth: undefined,
+      points: [...building(3).points].reverse() });
+    // As the scene keeps it: the default colour, an empty description, no overhang, the outline counter-clockwise.
+    const asInTheScene = building(3, { color: DEFAULT_BUILDING_COLOR, description: '', window_overhang: false, window_overhang_depth: 0,
+      points: ensureCounterClockwise(asFromAFile.points) });
+    expect(modelDiffers([asFromAFile], [asInTheScene])).toBe(false);
+    expect(modelDiffers([asFromAFile], [{ ...asInTheScene, color: 0x112233 }])).toBe(true);
+    expect(modelDiffers([asFromAFile], [{ ...asInTheScene, window_overhang: true }])).toBe(true);
   });
 });
 
@@ -65,6 +79,15 @@ describe('DesignExplorationService drafts', () => {
     // Opening the draft takes it out of the kept drafts.
     expect(service.takeDraft(option.id)?.buildings[0].floors).toBe(6);
     expect(service.getGraph().drafts).toEqual([]);
+  });
+
+  it('discards a kept draft', () => {
+    const service = new DesignExplorationService();
+    service.updateNodeSnapshot('baseline', { buildings: [building(3)] });
+    service.leaveBranch([building(5)]);
+    expect(service.discardDraft('baseline')).toBe(true);
+    expect(service.getGraph().drafts).toEqual([]);
+    expect(service.discardDraft('baseline')).toBe(false);
   });
 
   it('keeps drafts when the whole history is replaced, as long as their option is in it', () => {

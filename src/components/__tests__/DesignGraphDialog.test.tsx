@@ -51,4 +51,26 @@ describe('DesignGraphDialog energy cards', () => {
     expect(screen.queryByRole('button', { name: /Open Draft/ })).toBeNull();
     expect(screen.getByText(/This is what you see now/)).toBeInTheDocument();
   });
+
+  it('discards a draft after asking, from the button or the Delete key, without the key reaching the workspace', () => {
+    designExplorationService.setGraph({ nodes: [
+      { id: 'one', name: 'One', timestamp: new Date(), buildings: [building('a', 'Building A')], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 } },
+    ], edges: [], currentNodeId: 'one', drafts: [{ optionId: 'one', buildings: [building('a', 'Building A')], updatedAt: new Date() }] });
+    const onDiscardDraft = vi.fn();
+    const workspaceDelete = vi.fn();
+    window.addEventListener('keydown', workspaceDelete);
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} onDiscardDraft={onDiscardDraft} />);
+    fireEvent.click(screen.getByText('Draft'));
+
+    fireEvent.click(screen.getByRole('button', { name: /Discard Draft/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+    expect(onDiscardDraft).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(window, { key: 'Delete' });
+    expect(screen.getByRole('alertdialog')).toHaveTextContent("Its changes can't be brought back");
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(onDiscardDraft).toHaveBeenCalledWith('one');
+    expect(workspaceDelete).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', workspaceDelete);
+  });
 });

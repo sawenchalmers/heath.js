@@ -1,7 +1,7 @@
 // Turning what's open into a session (a snapshot), and a session back into what heath.js opens.
 import type { BuildingModel } from '../types/building';
 import type { DesignDraft, DesignExplorationGraph, DesignNode } from '../types/designExploration';
-import { cloneBuildingModel } from '../utils/buildingModel';
+import { asLoadedBuilding, cloneBuildingModel } from '../utils/buildingModel';
 import type { Point3D } from '../types/building';
 import { planToScene, sceneToPlan, sceneToZUp, zUpToScene } from '../utils/planCoordinates';
 import {
@@ -23,12 +23,14 @@ export const buildingToSession = (building: BuildingModel): SessionBuilding => {
   return out;
 };
 
+
 /**
  * Whether two sets of buildings differ as a model: outlines, floors, heights, the building panel's settings and names.
- * Anything a snapshot doesn't store (meshes, the time it was created) doesn't count.
+ * Anything a snapshot doesn't store (meshes, the time it was created) doesn't count, nor what the scene fills in and
+ * tidies when it loads a building (see asLoadedBuilding), so an option and the scene it was loaded into never differ.
  */
 export const modelDiffers = (a: readonly BuildingModel[], b: readonly BuildingModel[]) =>
-  JSON.stringify(a.map(buildingToSession)) !== JSON.stringify(b.map(buildingToSession));
+  JSON.stringify(a.map(asLoadedBuilding).map(buildingToSession)) !== JSON.stringify(b.map(asLoadedBuilding).map(buildingToSession));
 
 /** A session's building as heath.js's model; settings it doesn't have take `defaults`. */
 export const sessionToBuilding = (building: SessionBuilding, defaults: Partial<BuildingModel>): BuildingModel =>

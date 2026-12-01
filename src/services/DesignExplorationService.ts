@@ -203,6 +203,11 @@ export class DesignExplorationService {
     return { kept: result.kept, replaced: result.replaced };
   }
 
+  /** Discard an option's kept draft, if it has one; says whether it had one. */
+  discardDraft(optionId: string): boolean {
+    return this.takeDraft(optionId) !== null;
+  }
+
   /** Take an option's draft out of the kept drafts, to open it (it becomes the scene); null if it has none. */
   takeDraft(optionId: string): DesignDraft | null {
     const result = takeDraft(this.graph.drafts ?? [], optionId);

@@ -12,7 +12,7 @@ import { logger } from '../utils/logger';
 import { disposeObject3D, firstMaterialOf } from '../utils/disposeObject3D';
 import { clampWwr, DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
 import { calculateBuildingMetrics, validateFootprint } from '../utils/buildingMetrics';
-import { buildingConfigFromModel, cloneBuildingModels } from '../utils/buildingModel';
+import { buildingConfigFromModel, cloneBuildingModels, loadedBuildingSettings } from '../utils/buildingModel';
 
 interface BuildingStats {
   count: number;
@@ -254,13 +254,10 @@ export const useBuildingManager = (
       floorHeight: config.floorHeight,
       createdAt: new Date(),
       name: config.name ?? mesh.userData?.name ?? `Building ${buildingIdCounter.current}`,
-      description: config.description ?? mesh.userData?.description ?? '',
       color: config.color ?? (mesh.material as THREE.MeshStandardMaterial).color.getHex(),
       footprintOutline: null,
       floorLines: null,
-      window_to_wall_ratio: clampWwr(config.window_to_wall_ratio),
-      window_overhang: config.window_overhang ?? false,
-      window_overhang_depth: config.window_overhang_depth ?? 0,
+      ...loadedBuildingSettings({ ...config, description: config.description ?? mesh.userData?.description }),
       wall_construction: config.wall_construction,
       floor_construction: config.floor_construction,
       roof_construction: config.roof_construction,
