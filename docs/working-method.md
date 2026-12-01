@@ -4,14 +4,27 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 9** (30 November 2026). History at the end.
+**Version 10** (1 December 2026). History at the end.
+
+## The core
+
+The rules that matter most, and that have slipped before. The sections below give the details.
+
+1. **Questions are answered, not acted on.** Changes need a direct instruction.
+2. **A go-ahead covers what it names.** Anything beyond it is asked about first.
+3. **Stop uncommitted.** Every commit waits for the developer's diff check and, where behaviour changes, an app check.
+4. **The handover is short:** the changed files, one line each, plus test steps. Explanations only when asked.
+5. **The full test suite, the type check and the linter run before every handover.**
+6. **An independent review before every pull request,** and a short further review of its fixes when they are fixed again.
+7. **A manual test of the whole branch before the pull request,** rerun after the review's fixes.
+8. **The pull request's text is shown and approved before anything is pushed or opened.**
 
 ## Working together
 
 - **Questions are questions.** A question ("can we…", "is there…", "how does…") gets an answer and, where useful, a proposal. Files, commits, config and remotes change only on a direct instruction. Read-only checks to answer a question are fine.
 - **Explain before doing.** Describe the plan in a line or two and ask.
 - **A go-ahead names its scope.** "Shall I do steps 1–3?" covers steps 1–3 and nothing more. Anything new that comes up on the way is asked about first, not reported afterwards. Answering clarifying questions is not a go-ahead.
-- **Stop uncommitted.** The developer reviews and tests each change before it's committed (see "Reviewing a change before committing"). "Do b" means implement b, not commit it. A delegated decision ("fix as you see fit") covers the choices, not the commit, and work done while the developer is away stops uncommitted.
+- **Stop uncommitted.** "Do b" means implement b, not commit it. A delegated decision ("fix as you see fit") covers the choices, not the commit, and work done while the developer is away stops uncommitted. How the review works: "Reviewing a change before committing".
 - **The simplest thing that works.** No helper, script or abstraction unless it earns its place. When a change looks over-engineered, say so and simplify. When fixes keep patching the same kind of hole, stop and ask whether the structure is the problem, and record it as an issue.
 - **Look up current versions** before pinning any action, image, package or tool; never pin from memory.
 - **Explain in plain words when something is unclear,** before going on, and especially for back-end and infrastructure work (servers, proxies, certificates, containers), where the developer is less at home: an everyday picture (e.g. a request as a letter passing several receptions, a certificate as an ID card with a stamp), or an explainer page when there are several moving parts.
@@ -53,7 +66,8 @@ Each kind of information has one home; the others link to it.
 
 ## Reviews
 
-- **Independent review before a pull request:** a separate agent, without the conversation, reviews the whole branch diff. Every finding is verified, then the confirmed ones are put to the developer one at a time, each with options and a recommendation; the answer is a fix in this pull request, an issue or comment, or nothing. The developer may instead delegate the decisions ("fix as you see fit"); the assistant then reports what it fixed, and what it didn't and why. The fixes can then be reviewed together in one round, in the diff, listing the ones that change behaviour with test steps; each fix still gets its own commit.
+- **Independent review before a pull request:** a separate agent, without the conversation, reviews the whole branch diff. Every finding is verified, then the confirmed ones are put to the developer one at a time, each with options and a recommendation; the answer is a fix in this pull request, an issue or comment, or nothing. The developer may instead delegate the decisions ("fix as you see fit"); the assistant then reports what it fixed, and what it didn't and why. The fixes can then be reviewed together in one round, in the diff, listing the ones that change behaviour with test steps; each fix still gets its own commit, except fixes that can't be separated, which share one commit whose message lists each.
+- **A short further review when fixes are fixed again:** if the developer's check or the second review below changes a fix, a fresh agent looks at just that change before the pull request.
 - **A second review of the fixes, when they touch security, deployment or data safety** (certificates, keys, timeouts, anything that runs on a server; anything that could lose a user's work or put results in the wrong place): a fresh agent checks just the fixes before the pull request, since they are new code nobody independent has seen. Ordinary changes need only the one review.
 - **A proportion review** when the developer doubts a change's size: is it over-engineered for what it does?
 - **Plans get an independent review too:** consistency between the planning layers, dependencies and order, feasibility, gaps. Bookkeeping fixes are made directly; decisions go to the developer one by one.
@@ -65,6 +79,7 @@ Each kind of information has one home; the others link to it.
 - An issue first: summary, how it works today, requirements as checkboxes, related issues.
 - For anything that runs somewhere else (a server, CI, another service), inspect the target environment early, with read-only checks, before designing what depends on it.
 - Changes on a server are made by the developer, one step at a time: the assistant gives each step's commands with what they do and why, starting with a backup and naming the way back, and checks the output before giving the next step.
+- Anything installed on a server by hand gets its lasting version in a pull request to the server's set-up repository right away, merged before that repository is next deployed; otherwise the deploy removes it.
 
 **Branch**
 - One short-lived branch per pull request, from the latest `main`, named after the issue (e.g. `40-deploy`). `main` only changes through pull requests.
@@ -75,17 +90,17 @@ Each kind of information has one home; the others link to it.
 - Descriptive names, and a one-line comment on each function.
 
 **Reviewing a change before committing**
-1. **The handover:** the assistant stops with the change uncommitted and gives a short list of the changed files, as links to the changed places, plus test steps where the change affects behaviour. No pasted diffs, and no explanations unless asked.
+1. **The handover:** the assistant stops with the change uncommitted and gives a short list of the changed files, one line each, as links to the changed places, plus test steps where the change affects behaviour. No pasted diffs, and no explanations unless asked. Before it: the full test suite, the type check and the linter.
 2. **The review:** in VS Code's Source Control panel, clicking a changed file opens the red/green diff against the last commit. It's set to show inline rather than side by side (`"diffEditor.renderSideBySide": false`). Questions about a change are asked in the chat, pointing at the line.
 3. **The test:** in the app, following the given steps.
 4. **The go-ahead:** the developer says when to commit, and whether the assistant may choose the split. When part of an uncommitted change was already reviewed, it can be committed first, so the rest shows on its own.
 
 **No review comments in the code** (dropped in version 9): versions 5 to 8 put a temporary `// REVIEW:` comment above each change of a larger diff, saying what changed and why, and removed them all before committing. In practice the diff and the handover's list carried most of that, while the comments cost work on every change: stripping them before each commit, rewriting the ones that ran over several lines so no half sentence was left, and edits failing because the text they were anchored to had just been stripped. Small changes, which are most of them, gained little. A comment that explains the code for good is written as an ordinary comment instead.
 
-**Tests while working:** at most the one affected test file after an edit; the full suite, the type check and the linter before a commit or a handover.
+**Tests while working:** the tests an edit affects. The full suite, the type check and the linter before every handover and every commit.
 
 **Commits**
-- Only on the developer's word; one commit per item; Conventional Commits (`type(scope): summary`, imperative, lowercase, no trailing period).
+- Only on the developer's word (see the go-ahead above); one commit per item; Conventional Commits (`type(scope): summary`, imperative, lowercase, no trailing period).
 - The developer may delegate the split ("commit as you see fit"). Check what's staged before each commit.
 
 **Before the pull request**
@@ -116,9 +131,11 @@ Each kind of information has one home; the others link to it.
 
 ## Keeping this file up to date
 
-After each pull request, and after a planning session that changes the method, compare how it went against this file. If something changed (a step added, dropped, reordered, or done differently and kept), write a new version: update the text, add a line to the history below, and say so. If nothing changed, say that.
+After each pull request, and after a planning session that changes the method, compare how it went against this file, with two questions: **what was new** (a step added, dropped, reordered, or done differently and kept), and **which rules weren't followed**, and why. New practice becomes a new version: update the text, add a line to the history below, and say so. A rule that keeps being skipped is either moved into the core list or dropped, rather than restated. If nothing changed, say that.
 
 ## History
+
+- **Version 10** (1 December 2026, after PR #147, draft nodes, #125, and the engine warning, #148): a short core list at the top; fixes that can't be separated share a commit listing each; a short further review when fixes are fixed again; the full test suite before every handover; a handover of one line per file; the comparison after a pull request also asks which rules weren't followed; something installed on a server by hand gets its lasting pull request right away. Repeated rules merged.
 
 - **Version 9** (30 November 2026, after PR #144, snapshots, #85): a delegated decision doesn't cover the commit, and work done while the developer is away stops uncommitted; the developer may delegate the review's findings; a second review also for data-safety fixes; an already-reviewed part may be committed first; tests while working; deferred parts get their own issue before "Closes #n"; recurring patches prompt a look at the structure (#141); the refactor and review labels. Temporary `// REVIEW:` comments dropped (1 December 2026, during #125): they cost more than they gave, see "No review comments in the code".
 - **Version 8** (24 November 2026, after PR #115): notes from the developer's own testing go to their issues, not into the pull request in progress, and say nothing about priority.
