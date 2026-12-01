@@ -52,35 +52,25 @@ describe('DesignGraphDialog energy cards', () => {
     expect(screen.getByText(/This is what you see now/)).toBeInTheDocument();
   });
 
-  it('discards a draft after asking, from the button or the Delete key, without the key reaching the workspace', () => {
-    designExplorationService.setGraph({ nodes: [
+  it('discards a draft from the button or the Delete key, without the key reaching the workspace', () => {
+    const graph = { nodes: [
       { id: 'one', name: 'One', timestamp: new Date(), buildings: [building('a', 'Building A')], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 } },
-    ], edges: [], currentNodeId: 'one', drafts: [{ optionId: 'one', buildings: [building('a', 'Building A')], updatedAt: new Date() }] });
+    ], edges: [], currentNodeId: 'one', drafts: [{ optionId: 'one', buildings: [building('a', 'Building A')], updatedAt: new Date() }] };
+    designExplorationService.setGraph(graph);
     const onDiscardDraft = vi.fn();
     const workspaceDelete = vi.fn();
     window.addEventListener('keydown', workspaceDelete);
     render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} onDiscardDraft={onDiscardDraft} />);
+
     fireEvent.click(screen.getByText('Draft'));
-
     fireEvent.click(screen.getByRole('button', { name: /Discard Draft/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
-    expect(onDiscardDraft).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(window, { key: 'Delete' });
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('Undo (Ctrl+Z) brings it back, as long as you stay on the current option.');
-    fireEvent.keyDown(window, { key: 'Enter' });
     expect(onDiscardDraft).toHaveBeenCalledWith('one');
+
+    fireEvent.click(screen.getByText('Draft'));
+    fireEvent.keyDown(window, { key: 'Delete' });
+    expect(onDiscardDraft).toHaveBeenCalledTimes(2);
     expect(workspaceDelete).not.toHaveBeenCalled();
     window.removeEventListener('keydown', workspaceDelete);
   });
 
-  it("warns that discarding the draft you're on can't be undone", () => {
-    designExplorationService.setGraph({ nodes: [
-      { id: 'one', name: 'One', timestamp: new Date(), buildings: [building('a', 'Building A')], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 } },
-    ], edges: [], currentNodeId: 'one' });
-    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} onDiscardDraft={vi.fn()} liveDraftOf="one" />);
-    fireEvent.click(screen.getByText('Draft'));
-    fireEvent.click(screen.getByRole('button', { name: /Discard Draft/ }));
-    expect(screen.getByRole('alertdialog')).toHaveTextContent("You go back to the option, and the changes can't be brought back.");
-  });
 });

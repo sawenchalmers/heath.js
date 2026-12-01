@@ -12,7 +12,6 @@ import { BuildingEditPanel } from './BuildingEditPanel';
 import { SunController } from './SunController';
 import { DesignGraphDialog } from './DesignGraphDialog';
 import { SaveConfigurationDialog } from './dialogs/SaveConfigurationDialog';
-import { ReplaceDraftDialog } from './dialogs/ReplaceDraftDialog';
 import { ImportConfigDialog } from './dialogs/ImportConfigDialog';
 import { DaylightResultsDialog } from './dialogs/DaylightResultsDialog';
 import { Tabs, TabContent } from './ui/Tabs';
@@ -76,8 +75,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   const [isSaveAndRunInProgress, setIsSaveAndRunInProgress] = useState(false);
   /** Set when "Run studies" found no engine; a new value remounts the notice, restarting its timer. Null hides it. */
   const [engineUnavailableNoticeKey, setEngineUnavailableNoticeKey] = useState<number | null>(null);
-  /** What happened to the changes on the option you left (#125); a new key shows it again. */
-  const [draftNotice, setDraftNotice] = useState<{ key: number; message: string } | null>(null);
+  /** What happened to a draft (#125), and whether undo brings it back; a new key shows it again. */
+  const [draftNotice, setDraftNotice] = useState<{ key: number; message: string; undo?: boolean } | null>(null);
   const [simulationProgress, setSimulationProgress] = useState<{ daylight: SimulationTaskState; energy: SimulationTaskState } | null>(null);
   const [daylightResultsByBuildingId, setDaylightResultsByBuildingId] = useState<Record<string, DaylightRunSummary>>({});
   const analysisCacheRef = useRef(new Map<string, { id: string; result: DaylightRunSummary }>());
@@ -284,36 +283,21 @@ export const SimpleBuildingCreator: React.FC = () => {
     () => (currentOption && optionHasRun(currentOption) && modelDiffers(buildings, currentOption.buildings) ? currentOption.id : undefined),
     [buildings, currentOption],
   );
-  // One draft per option (#125): the change that starts a new draft on an option that already has one asks first.
-  // Replace discards the earlier draft; Cancel undoes the change, back on the option with the earlier draft kept.
-  const [replaceDraftOf, setReplaceDraftOf] = useState<{ id: string; name: string } | null>(null);
+  // One draft per option (#125): the change that starts a new draft on an option that already has one replaces the
+  // earlier draft. A notice says so, with Undo: undoing the change brings the earlier draft back (and redo replaces it
+  // again), as long as you stay on this option; switching options clears the undo history.
   useEffect(() => {
-    if (liveDraftOf && designExplorationService.hasDraft(liveDraftOf)) {
-      setReplaceDraftOf({ id: liveDraftOf, name: designExplorationService.getCurrentNode()?.name ?? '' });
-    }
+    if (!liveDraftOf) return;
+    const earlierDraft = designExplorationService.takeDraft(liveDraftOf);
+    if (!earlierDraft) return;
+    const optionId = liveDraftOf;
+    editor.attachToLastStep({
+      undo: () => designExplorationService.restoreDraft(earlierDraft),
+      redo: () => { designExplorationService.discardDraft(optionId); },
+    });
+    setDraftNotice({ key: Date.now(), message: `This change replaced the earlier draft of “${designExplorationService.getCurrentNode()?.name ?? ''}”.`, undo: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a new draft starts, not when the editor changes
   }, [liveDraftOf]);
-  /**
-   * Keep the change: the earlier draft is discarded. Undoing the change brings it back (and redo discards it again),
-   * as long as you stay on this option; switching options clears the undo history.
-   */
-  const handleReplaceDraft = () => {
-    if (replaceDraftOf) {
-      const optionId = replaceDraftOf.id;
-      const earlierDraft = designExplorationService.takeDraft(optionId);
-      if (earlierDraft) {
-        editor.attachToLastStep({
-          undo: () => designExplorationService.restoreDraft(earlierDraft),
-          redo: () => { designExplorationService.discardDraft(optionId); },
-        });
-      }
-    }
-    setReplaceDraftOf(null);
-  };
-  /** Undo the change that would have replaced the draft. */
-  const handleKeepEarlierDraft = () => {
-    setReplaceDraftOf(null);
-    editor.undo();
-  };
 
   // An option that hasn't run is edited directly: the scene's changes go into the option itself, so no draft appears.
   useEffect(() => {
@@ -672,23 +656,21 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   /**
    * Make `optionId` the current option, showing the option itself or its draft (if it has none, the option). The
-   * changes on the previous option are kept as its draft, or discarded (Discard Draft).
+   * changes on the previous option are kept as its draft.
    */
-  const switchCurrentOption = (optionId: string, show: 'option' | 'draft' = 'option', changesOnPreviousOption: 'keep' | 'discard' = 'keep') => {
+  const switchCurrentOption = (optionId: string, show: 'option' | 'draft' = 'option') => {
     runTracker.cancelCurrentRun();
     energyAbortControllerRef.current?.abort();
 
     // The draft is taken out first, so opening the draft of the option you're on swaps it with your changes.
     const draft = show === 'draft' ? designExplorationService.takeDraft(optionId) : null;
-    if (changesOnPreviousOption === 'keep') {
-      const previousOptionName = designExplorationService.getCurrentNode()?.name;
-      const draftOutcome = designExplorationService.leaveBranch(captureSnapshot());
-      // Say what happened to the changes, so a replaced draft never disappears silently.
-      if (draftOutcome.kept && previousOptionName) {
-        setDraftNotice({ key: Date.now(), message: draftOutcome.replaced
-          ? `Your changes to “${previousOptionName}” replaced its earlier draft.`
-          : `Your changes to “${previousOptionName}” are kept as a draft.` });
-      }
+    const previousOptionName = designExplorationService.getCurrentNode()?.name;
+    const draftOutcome = designExplorationService.leaveBranch(captureSnapshot());
+    // Say what happened to the changes, so a replaced draft never disappears silently.
+    if (draftOutcome.kept && previousOptionName) {
+      setDraftNotice({ key: Date.now(), message: draftOutcome.replaced
+        ? `Your changes to “${previousOptionName}” replaced its earlier draft.`
+        : `Your changes to “${previousOptionName}” are kept as a draft.` });
     }
     const node = designExplorationService.reinstateConfiguration(optionId);
 
@@ -739,11 +721,13 @@ export const SimpleBuildingCreator: React.FC = () => {
    */
   const handleDiscardDraft = (optionId: string) => {
     if (optionId === liveDraftOf) {
-      // The draft you're on: back to the option, which clears the undo history, so this can't be undone.
-      designExplorationService.discardDraft(optionId);
-      switchCurrentOption(optionId, 'option', 'discard');
-      // Switching closes the design history, as Reinstate and Open Draft should; after a discard, it stays open.
-      setShowDesignGraphDialog(true);
+      // The draft you're on: the scene goes back to the option's own buildings, as one undo step. You stay on the
+      // option, so the undo history stays, and undo brings the draft back.
+      const option = designExplorationService.getCurrentNode();
+      if (option) {
+        editor.replaceAll(option.buildings, 'Discard draft');
+        setDraftNotice({ key: Date.now(), message: `Draft of “${option.name}” discarded.`, undo: true });
+      }
       return;
     }
     // A kept draft: discarded as an undo step of its own, so undo brings it back.
@@ -753,6 +737,8 @@ export const SimpleBuildingCreator: React.FC = () => {
         undo: () => designExplorationService.restoreDraft(discarded),
         redo: () => { designExplorationService.discardDraft(optionId); },
       });
+      const optionName = designExplorationService.getGraph().nodes.find(node => node.id === optionId)?.name ?? '';
+      setDraftNotice({ key: Date.now(), message: `Draft of “${optionName}” discarded.`, undo: true });
     }
   };
 
@@ -1111,7 +1097,8 @@ export const SimpleBuildingCreator: React.FC = () => {
             {!drawingState.isDrawing && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} liveDraftOf={liveDraftOf} />}
 
             {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
-            {draftNotice && engineUnavailableNoticeKey === null && !simulationProgress && <DraftNotice key={draftNotice.key} message={draftNotice.message} onDismiss={() => setDraftNotice(null)} />}
+            {draftNotice && engineUnavailableNoticeKey === null && !simulationProgress && <DraftNotice key={draftNotice.key} message={draftNotice.message}
+              onDismiss={() => setDraftNotice(null)} onUndo={draftNotice.undo ? () => { setDraftNotice(null); editor.undo(); } : undefined} />}
 
             {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} onDismiss={handleDismissProgress} onRetry={() => void handleSaveConfigurationConfirm(lastRunNameRef.current)} />}
 
@@ -1147,8 +1134,6 @@ export const SimpleBuildingCreator: React.FC = () => {
           </div>
         </div>
       )}
-
-      {replaceDraftOf && <ReplaceDraftDialog optionName={replaceDraftOf.name} onReplace={handleReplaceDraft} onCancel={handleKeepEarlierDraft} />}
 
       {/* Save Configuration Dialog */}
       <SaveConfigurationDialog

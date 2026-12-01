@@ -44,20 +44,16 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const selectedCard = cards.find(card => card.id === selectedCardId) ?? null;
   const selectedNode: DesignNode | null = selectedCard?.kind === 'option' ? selectedCard.node : null;
   const selectedDraft = selectedCard?.kind === 'draft' ? selectedCard : null;
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  useEffect(() => setConfirmingDiscard(false), [selectedCardId]);
+  // Delete discards the selected draft (undo brings it back). Caught before the workspace's own Delete, which would
+  // delete the selected building behind the dialog.
   useEffect(() => {
     if (!isOpen || !selectedDraft) return;
-    // Caught before the workspace's own Delete (which deletes the selected building behind the dialog).
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.matches?.('input, textarea')) return;
-      if (event.key === 'Delete' || (event.key === 'Enter' && confirmingDiscard)) {
+      if (event.key === 'Delete') {
         event.preventDefault(); event.stopImmediatePropagation();
-        if (confirmingDiscard) discardSelectedDraft(); else setConfirmingDiscard(true);
-      } else if (event.key === 'Escape' && confirmingDiscard) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        setConfirmingDiscard(false);
+        discardSelectedDraft();
       }
     };
     window.addEventListener('keydown', key, true);
@@ -241,12 +237,11 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
     }
   };
 
-  /** Discard the selected draft (#125), once confirmed. */
+  /** Discard the selected draft (#125); undo brings it back. */
   const discardSelectedDraft = () => {
     if (!selectedDraft) return;
     onDiscardDraft?.(selectedDraft.node.id);
     setSelectedCardId(null);
-    setConfirmingDiscard(false);
   };
 
   /** Open the selected draft (#125). */
@@ -316,28 +311,14 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     <span>Open Draft</span>
                   </button>
                 )}
-                {confirmingDiscard ? (
-                  <div role="alertdialog" aria-label="Discard this draft?" className="space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-3">
-                    <p className="text-[11px] text-rose-800">
-                      {selectedDraft.isCurrent
-                        ? "Discard this draft? You go back to the option, and the changes can't be brought back."
-                        : 'Discard this draft? Undo (Ctrl+Z) brings it back, as long as you stay on the current option.'}
-                    </p>
-                    <div className="flex gap-2">
-                      <button onClick={discardSelectedDraft} className="h-8 flex-1 rounded-md bg-rose-600 px-3 text-[11px] font-semibold text-white hover:bg-rose-700">Discard</button>
-                      <button onClick={() => setConfirmingDiscard(false)} className="h-8 flex-1 rounded-md border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Keep</button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setConfirmingDiscard(true)}
-                    title="Discard Draft (Delete)"
-                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-rose-200 bg-white px-4 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span>Discard Draft</span>
-                  </button>
-                )}
+                <button
+                  onClick={discardSelectedDraft}
+                  title="Discard Draft (Delete)"
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Discard Draft</span>
+                </button>
               </div>
             ) : selectedNode ? (
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
