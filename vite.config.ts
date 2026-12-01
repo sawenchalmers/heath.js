@@ -25,6 +25,13 @@ export default defineConfig(({ mode }) => {
       return [path, { target: targets[service], changeOrigin: true, rewrite: (url: string) => url.slice(path.length), ...timeouts }];
     }),
   );
+  // Heath's own backend (backend/, `npm run backend`): `<base>api/x` → `/api/x`, as the front page's Apache forwards it,
+  // with a made-up logged-in user in the header Apache sets on the server. Without the backend running, runs say they weren't saved.
+  forwards[`${basePath}api`] = {
+    target: env.VITE_BACKEND_PROXY_TARGET || 'http://127.0.0.1:8787',
+    rewrite: (url: string) => url.slice(basePath.length - 1),
+    headers: { 'X-Ace-User': env.VITE_DEV_USER || 'dev' },
+  };
 
   return {
     plugins: [react(), buildInfoPlugin()],

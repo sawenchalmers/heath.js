@@ -18,10 +18,12 @@ interface DesignGraphDialogProps {
   onDiscardDraft?: (optionId: string) => void;
   /** The current option, while the scene differs from it: its draft is where you are (#125). */
   liveDraftOf?: string;
-  /** The latest draft notice (#125), shown in the footer while the dialog covers the notice column. */
+  /** The latest draft or project notice (#125, #56), shown in the footer while the dialog covers the notice column. */
   notice?: string;
   onRunEnergySimulation?: (nodeId: string) => void;
   energySimAvailable?: boolean;
+  /** Why Run is unavailable for now, e.g. while the saved project's Continue offer is open. */
+  runBlockedReason?: string;
 }
 
 export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
@@ -34,6 +36,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   notice,
   onRunEnergySimulation,
   energySimAvailable = false,
+  runBlockedReason,
 }) => {
   const GRAPH_WIDTH = 600;
   const GRAPH_HEIGHT = 400;
@@ -357,10 +360,10 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   const studies = [earlier.daylight && 'daylight', earlier.energy && 'energy'].filter(Boolean).join(' and ');
                   return (
                     <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3" role="note">
-                      <h4 className="text-[12px] font-semibold text-amber-900">Ran before this snapshot</h4>
+                      <h4 className="text-[12px] font-semibold text-amber-900">Ran before it was saved</h4>
                       <p className="text-[11px] text-amber-900">
                         This option ran {studies || 'its studies'} on {formatRunTime(earlier.ranAt)}{earlier.daylight?.quality ? ` (${earlier.daylight.quality} daylight)` : ''}.
-                        Snapshots don't keep results: reinstate it and run studies to see them again.
+                        Saved work doesn't keep results: reinstate it and run studies to see them again.
                       </p>
                     </div>
                   );
@@ -455,9 +458,9 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     {(!selectedNode.energyRun || selectedNode.energyRun.status === 'idle' || selectedNode.energyRun.status === 'failed') && (
                       <button
                         onClick={() => onRunEnergySimulation?.(selectedNode.id)}
-                        disabled={!energySimAvailable}
+                        disabled={!energySimAvailable || Boolean(runBlockedReason)}
                         className="flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-500"
-                        title={energySimAvailable ? 'Run EnergyPlus via EPSM' : 'Energy simulation backend not yet available'}
+                        title={runBlockedReason ?? (energySimAvailable ? 'Run EnergyPlus via EPSM' : 'Energy simulation backend not yet available')}
                       >
                         <Zap className="h-3.5 w-3.5" />
                         <span>Run</span>

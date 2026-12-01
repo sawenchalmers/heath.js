@@ -114,7 +114,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
               : resultsChangedSince !== undefined
               ? <p className="editor-results-hint" role="status">The design has changed since the run “{resultsChangedSince}”, so its results are hidden. Undo your changes to see them again, or run studies to update them.</p>
               : ranBeforeSnapshotAt !== undefined
-                ? <p className="editor-results-hint" role="status">{ranBeforeSnapshotStudies ? `This option's ${ranBeforeSnapshotStudies} ran` : 'This option ran'} on {ranBeforeSnapshotAt}, before it was saved in a snapshot. Snapshots don't keep results: run studies to see them again.</p>
+                ? <p className="editor-results-hint" role="status">{ranBeforeSnapshotStudies ? `This option's ${ranBeforeSnapshotStudies} ran` : 'This option ran'} on {ranBeforeSnapshotAt}, before it was saved. Saved work doesn't keep results: run studies to see them again.</p>
                 : <p className="editor-results-hint">No current results. Run studies to view analysis.</p>)}
           </>}
           {editor && <GeometryInspector editor={editor} draft={draft} />}

@@ -37,7 +37,7 @@ describe('SaveConfigurationDialog', () => {
 
   it('says when an option opened from a snapshot was simulated, and that its results are not kept', () => {
     render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={vi.fn(() => Promise.resolve())} rerunOf={{ name: '5 floors', ran: { at: '1 Dec, 10:20', beforeSnapshot: true } }} />);
-    expect(screen.getByText(/Simulated on 1 Dec, 10:20, before this snapshot was saved; snapshots don't keep results/)).toBeInTheDocument();
+    expect(screen.getByText(/Simulated on 1 Dec, 10:20, before it was saved; saved work doesn't keep results/)).toBeInTheDocument();
   });
 
   it('says "Run" rather than "again" for an option that never ran, so the baseline can be renamed on its first run', () => {

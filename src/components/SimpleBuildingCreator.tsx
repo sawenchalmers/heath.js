@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useThreeJS } from '../hooks/useThreeJS';
 import { useWorkspaceEditor } from '../hooks/useWorkspaceEditor';
@@ -47,6 +47,9 @@ import { DaylightLegend } from './model/DaylightLegend';
 import { DesignGraphOverviewCard } from './model/DesignGraphOverviewCard';
 import { EngineUnavailableNotice, SIMULATIONS_UNAVAILABLE_MESSAGE } from './model/EngineUnavailableNotice';
 import { DraftNotice } from './model/DraftNotice';
+import { ContinueProjectNotice, ProjectNotice } from './model/ProjectNotices';
+import { createProjectClient, type SavedProject } from '../services/projectClient';
+import { createSavedProject, type ProjectSaveState } from '../services/savedProject';
 import type { EnergyRunMetadata } from '../types/designExploration';
 import { simulationCoordinator } from '../services/SimulationCoordinator';
 
@@ -90,7 +93,19 @@ export const SimpleBuildingCreator: React.FC = () => {
   const [engineUnavailableNoticeKey, setEngineUnavailableNoticeKey] = useState<number | null>(null);
   /** What happened to a draft (#125), and whether undo brings it back; a new key shows it again. */
   const [draftNotice, setDraftNotice] = useState<{ key: number; message: string } | null>(null);
-  const [simulationProgress, setSimulationProgress] = useState<{ daylight: SimulationTaskState; energy: SimulationTaskState } | null>(null);
+  /** The saved project offered when the app opens (#56), until the user continues it or starts new. */
+  const [projectOffer, setProjectOffer] = useState<SavedProject | null>(null);
+  /** A save, a save that failed, or a saved project that couldn't be opened; a new key shows it again. */
+  const [projectNotice, setProjectNotice] = useState<{ key: number; tone: 'saved' | 'problem'; message: string } | null>(null);
+  const [simulationProgress, setSimulationProgress] = useState<{ daylight: SimulationTaskState; energy: SimulationTaskState; projectSave?: ProjectSaveState } | null>(null);
+  /** The progress card's state as last rendered, so a save that finishes knows whether the card is still there. */
+  const simulationProgressRef = useRef(simulationProgress);
+  simulationProgressRef.current = simulationProgress;
+  /** Close the progress card, at once for a save answering before the next render (it then goes to a notice). */
+  const closeProgressCard = () => {
+    simulationProgressRef.current = null;
+    setSimulationProgress(null);
+  };
   const [daylightResultsByBuildingId, setDaylightResultsByBuildingId] = useState<Record<string, DaylightRunSummary>>({});
   const analysisCacheRef = useRef(new Map<string, { id: string; result: DaylightRunSummary }>());
   const [daylightLegend, setDaylightLegend] = useState<DaylightLegendState | null>(null);
@@ -107,13 +122,19 @@ export const SimpleBuildingCreator: React.FC = () => {
     setDaylightLegend(points.length > 0 ? { mode, isVisible } : null);
   }, []);
 
+  // The progress card closes by itself once its studies are done and the project is saved (a failure keeps it open):
+  // it stays 3 seconds, then fades out quickly.
+  const [progressFading, setProgressFading] = useState(false);
   useEffect(() => {
+    setProgressFading(false);
     if (!simulationProgress) return;
     const settled = [simulationProgress.daylight.status, simulationProgress.energy.status]
-      .every(status => status === 'complete' || status === 'skipped');
+      .every(status => status === 'complete' || status === 'skipped')
+      && (!simulationProgress.projectSave || simulationProgress.projectSave === 'saved');
     if (!settled) return;
-    const timer = window.setTimeout(() => setSimulationProgress(null), 2000);
-    return () => window.clearTimeout(timer);
+    const fade = window.setTimeout(() => setProgressFading(true), 3000);
+    const close = window.setTimeout(closeProgressCard, 3200);
+    return () => { window.clearTimeout(fade); window.clearTimeout(close); };
   }, [simulationProgress]);
 
   const [buildingConfig] = useState<BuildingConfig>({
@@ -272,7 +293,7 @@ export const SimpleBuildingCreator: React.FC = () => {
   };
 
   const handleSaveConfiguration = () => {
-    if (isSaveAndRunInProgress) {
+    if (isSaveAndRunInProgress || runBlockedReason) {
       return;
     }
 
@@ -322,7 +343,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   // Snapshots, heath.js's own files.
   /** Open a snapshot (its parsed JSON) as one undo step: its design history, buildings and view replace what's open. */
-  const handleOpenSnapshot = (data: unknown) => {
+  const handleOpenSnapshot = (data: unknown, label = 'Open snapshot') => {
     const opened = openSession(readSession(data), buildingConfig);
     // Undo and redo swap the history with the one open at that moment, so work done in between isn't lost.
     const swapHistory = createHistorySwap(designExplorationService, opened.graph);
@@ -330,12 +351,12 @@ export const SimpleBuildingCreator: React.FC = () => {
       runTracker.cancelCurrentRun();
       energyAbortControllerRef.current?.abort();
       // The run just cancelled has nothing left to retry in the history that comes back.
-      setSimulationProgress(null);
+      closeProgressCard();
       swapHistory();
     };
-    editor.replaceAll(opened.sceneBuildings, 'Open snapshot', { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
+    editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
     // The run just cancelled has nothing left to retry in the opened history.
-    setSimulationProgress(null);
+    closeProgressCard();
     setSceneAppearanceMode({ kind: 'normal' });
     if (scene) daylightVisualizationService.clear(scene);
     setDaylightLegend(null); setDaylightResultsByBuildingId({});
@@ -364,6 +385,56 @@ export const SimpleBuildingCreator: React.FC = () => {
       setSnapshotProblem(`This snapshot was downloaded, but heath.js couldn't open it again: ${problem instanceof Error ? problem.message : String(problem)} Fix that and download again.`);
     }
     downloadJson(session, snapshotFileName(designExplorationService.getCurrentNode()?.name));
+  };
+
+  // The saved project (#56): one per user, on heath-backend, saved when a run starts and when it finishes. When a save
+  // may go out, and the Continue offer, are savedProject.ts's; here they're only shown.
+  const projectClient = useMemo(() => createProjectClient(), []);
+  /** Show how a save is going: in the progress card's bottom line while the card is open (a run), otherwise as a notice. */
+  const showProjectSave = (projectSave: ProjectSaveState) => {
+    if (simulationProgressRef.current) {
+      setSimulationProgress(previous => previous ? { ...previous, projectSave } : previous);
+    } else if (projectSave === 'saved' || projectSave === 'failed') {
+      setProjectNotice(projectSave === 'failed'
+        ? { key: Date.now(), tone: 'problem', message: "Your project wasn't saved. Download a snapshot to save your progress." }
+        : { key: Date.now(), tone: 'saved', message: 'Project saved.' });
+    }
+  };
+  // Made once: showProjectSave reads only a ref and state setters, so the first one keeps working.
+  const savedProject = useMemo(() => createSavedProject(projectClient, readSession, { onOffer: setProjectOffer, onSave: showProjectSave }), [projectClient]);
+
+  /** Save what's open as the user's project, as a snapshot would hold it (without results). */
+  const saveProject = () => savedProject.save(
+    writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION }));
+
+  // When the app is ready, look up the saved project, to offer it. Until the lookup has worked, runs wait: their saves
+  // could otherwise replace a project the user hasn't seen. The backend is next to the app, so it rarely fails.
+  const [projectLookup, setProjectLookup] = useState<'pending' | 'done' | 'failed'>('pending');
+  const projectLookupStartedRef = useRef(false);
+  useEffect(() => {
+    if (!isInitialized || projectLookupStartedRef.current) return;
+    projectLookupStartedRef.current = true;
+    savedProject.lookUp().then(() => setProjectLookup('done'), error => {
+      console.warn('The saved project could not be looked up:', error);
+      setProjectLookup('failed');
+      setProjectNotice({ key: Date.now(), tone: 'problem', message: "Your project can't be loaded or saved right now. Reload the page to try again." });
+    });
+  }, [isInitialized, savedProject]);
+
+  /** Why runs can't start yet: the lookup isn't done, or the Continue offer hasn't been answered. */
+  const runBlockedReason = projectLookup === 'pending' ? 'Looking for your saved project'
+    : projectLookup === 'failed' ? "Your project can't be loaded or saved right now: reload the page"
+      : projectOffer ? 'Continue your saved project or start new first' : undefined;
+
+  /** "Continue": open the saved project like a snapshot, as one undo step. */
+  const handleContinueProject = () => {
+    const saved = savedProject.takeOffer();
+    if (!saved) return;
+    try {
+      handleOpenSnapshot(saved.session, 'Continue project');
+    } catch (problem) {
+      setProjectNotice({ key: Date.now(), tone: 'problem', message: `Your saved project couldn't be opened: ${problem instanceof Error ? problem.message : String(problem)} Your next run replaces it.` });
+    }
   };
 
   // Always one undo step, named by `label`; every building passes the snapshot's own checks first, so it can be
@@ -555,7 +626,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     // Check the engine before the run's node is created, so no failed node is left behind. Confirming the
     // name and Retry both start here. An earlier run's progress card is closed so the notice is visible.
     if (await daylightApiService.checkEngineStatus() === 'unavailable') {
-      setSimulationProgress(null);
+      closeProgressCard();
       setEngineUnavailableNoticeKey(Date.now());
       endRun();
       return;
@@ -605,6 +676,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     const runNodeIsOpen = () => Boolean(runNodeId) && designExplorationService.graphGeneration === runGeneration;
     const energyStage = `Simulating ${targetBuilding.name || 'the building'}`;
     if (runNodeId) designExplorationService.updateNode(runNodeId, { energyRun: { status: 'queued', buildingId: targetBuilding.id, stage: energyStage } });
+    // Saved as the run starts, so the design is kept even if the tab closes before the run ends (#56).
+    saveProject();
     const energyPromise = (async () => {
       setSimulationProgress(previous => previous ? { ...previous, energy: { status: 'queued', message: 'Sending energy study…' } } : previous);
       return simulationCoordinator.runEnergyStudy({
@@ -634,6 +707,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       if (runNodeId && runNodeIsOpen() && runNode?.energyRun?.status === 'queued' && runNode.energyRun.stage === energyStage) {
         designExplorationService.updateNode(runNodeId, { energyRun: wholeEnergyRecord(earlierEnergyRun ?? { status: 'idle' }) });
       }
+      saveProject();
       return;
     }
     const node = runNodeIsOpen() ? designExplorationService.getGraph().nodes.find(n => n.id === runNodeId) : undefined;
@@ -661,6 +735,8 @@ export const SimpleBuildingCreator: React.FC = () => {
           : { status: 'failed', buildingId: targetBuilding.id, stage: undefined, error: energySettled.reason instanceof Error ? energySettled.reason.message : 'Energy simulation failed.' },
       });
     }
+    // Saved again as the run ends, with how its studies went (#56).
+    saveProject();
   };
 
   /** The progress card's ✕: while a study is on its way it cancels the run (both requests); afterwards it only closes the card. */
@@ -672,7 +748,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       // The daylight study fails with "Daylight run cancelled" (also on its design node); the energy study is dropped.
       runTracker.cancelCurrentRun();
     }
-    setSimulationProgress(null);
+    closeProgressCard();
   };
 
   const handleOpenDesignGraph = () => {
@@ -690,7 +766,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     // The draft is taken out first, so opening the draft of the option you're on swaps it with your changes.
     const draft = show === 'draft' ? designExplorationService.takeDraft(optionId) : null;
     // The run just cancelled has nothing left to retry here: its card would offer Retry on this option.
-    setSimulationProgress(null);
+    closeProgressCard();
     const previousOptionName = designExplorationService.getCurrentNode()?.name;
     const draftOutcome = designExplorationService.leaveBranch(captureSnapshot());
     // Say what happened to the changes, so a replaced draft never disappears silently.
@@ -1038,6 +1114,7 @@ export const SimpleBuildingCreator: React.FC = () => {
               onClearAll={editor.remove}
               onSaveConfiguration={handleSaveConfiguration}
               isRunning={isSaveAndRunInProgress}
+              runBlockedReason={runBlockedReason}
               onImportConfiguration={handleImportConfiguration}
               onToggleSunController={() => setShowSunController(!showSunController)}
               onOpenDevPresets={import.meta.env.DEV ? () => setShowDevPresets(open => !open) : undefined}
@@ -1121,16 +1198,19 @@ export const SimpleBuildingCreator: React.FC = () => {
 
             {daylightLegend && <DaylightLegend {...daylightLegend} onToggle={handleToggleDaylightVisibility} />}
 
-            {!drawingState.isDrawing && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} liveDraftOf={liveDraftOf} />}
+            {/* Hidden while the editing status strip shows (drawing, or reshaping, moving or rotating a building), which sits in its place. */}
+            {!drawingState.isDrawing && !(buildingEdit.draft && editor.state.tool !== 'select') && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} liveDraftOf={liveDraftOf} />}
 
             {/* The notice column, top right of the view (left of the building panel while it's open): the run's progress,
                 the engine notice and draft notices stack here instead of covering each other. Below dialogs; the design
                 history shows the latest draft notice in its own footer. */}
-            {(simulationProgress || engineUnavailableNoticeKey !== null || draftNotice) && (
+            {(simulationProgress || engineUnavailableNoticeKey !== null || draftNotice || projectOffer || projectNotice) && (
               <div className="model-notice-column absolute z-40 flex w-[296px] flex-col gap-2">
-                {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} onDismiss={handleDismissProgress} onRetry={() => void handleSaveConfigurationConfirm(lastRunNameRef.current)} />}
+                {projectOffer && <ContinueProjectNotice savedAt={projectOffer.savedAt} onContinue={handleContinueProject} onStartNew={savedProject.dismissOffer} />}
+                {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} projectSave={simulationProgress.projectSave} fading={progressFading} onDismiss={handleDismissProgress} onRetry={runBlockedReason ? undefined : () => void handleSaveConfigurationConfirm(lastRunNameRef.current)} />}
                 {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
                 {draftNotice && <DraftNotice key={draftNotice.key} message={draftNotice.message} onDismiss={() => setDraftNotice(null)} />}
+                {projectNotice && <ProjectNotice key={projectNotice.key} tone={projectNotice.tone} message={projectNotice.message} onDismiss={() => setProjectNotice(null)} />}
               </div>
             )}
 
@@ -1204,8 +1284,10 @@ export const SimpleBuildingCreator: React.FC = () => {
         onOpenDraft={handleOpenDraft}
         onDiscardDraft={handleDiscardDraft}
         liveDraftOf={liveDraftOf}
-        notice={draftNotice?.message}
+        // The newest of the draft and project notices (their keys are when they were shown): the dialog covers the column.
+        notice={(projectNotice && (!draftNotice || projectNotice.key > draftNotice.key) ? projectNotice : draftNotice)?.message}
         energySimAvailable={true}
+        runBlockedReason={runBlockedReason}
         onRunEnergySimulation={async (nodeId) => {
           const node = designExplorationService.getGraph().nodes.find(n => n.id === nodeId);
           if (!node || node.buildings.length === 0) return;
@@ -1234,6 +1316,7 @@ export const SimpleBuildingCreator: React.FC = () => {
           writeRerunNode({
             energyRun: { status: 'queued', buildingId: building.id, stage: 'Sending…' }
           });
+          saveProject();
 
           try {
             // The same energy flow as Save and run: the coordinator resolves the EPSM constructions and runs the study.
@@ -1269,6 +1352,7 @@ export const SimpleBuildingCreator: React.FC = () => {
               energyRun: energyRunAfterRerunError(err, rerunAbortController.signal.aborted)
             });
           }
+          saveProject();
         }}
       />
 

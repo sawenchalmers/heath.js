@@ -95,8 +95,10 @@ npm install
 ### Run the development version
 
 ```bash
-npm run dev
+npm run fullstack
 ```
+
+This starts the app's dev server and heath-backend, which keeps each user's project (`backend/`; locally in `backend/heath.db`, as the user `dev`). Ctrl+C stops both. Runs need the backend: without it, Run studies stays disabled. `npm run dev` starts the app alone, e.g. to work on the interface, and `npm run backend` the backend alone.
 
 The application will normally be available at:
 
