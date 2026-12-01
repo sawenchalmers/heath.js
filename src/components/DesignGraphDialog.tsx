@@ -1,19 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
-import { X, RotateCcw, Zap, Loader2 } from 'lucide-react';
+import { X, RotateCcw, Zap, Loader2, Trash2 } from 'lucide-react';
 import { DesignExplorationGraph, DesignNode } from '../types/designExploration';
-
-/** A design option as d3's force layout sees it: the node plus the position the layout gives it. */
-type GraphNode = DesignNode & d3.SimulationNodeDatum;
-/** An edge between two options; the layout replaces the ids in source and target with the nodes. */
-type GraphLink = d3.SimulationLinkDatum<GraphNode>;
 import { designExplorationService } from '../services/DesignExplorationService';
+import { designTreeCards, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
+import { useDesignTreeSettings } from './model/designTreeSettings';
+import { branchConnector } from './model/designGraphOverview';
 import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
 
 interface DesignGraphDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onReinstateConfiguration: (nodeId: string) => void;
+  /** Open an option's draft (#125). */
+  onOpenDraft?: (optionId: string) => void;
+  /** Discard an option's draft (#125). */
+  onDiscardDraft?: (optionId: string) => void;
+  /** The current option, while the scene differs from it: its draft is where you are (#125). */
+  liveDraftOf?: string;
+  /** The latest draft notice (#125), shown in the footer while the dialog covers the notice column. */
+  notice?: string;
   onRunEnergySimulation?: (nodeId: string) => void;
   energySimAvailable?: boolean;
 }
@@ -22,6 +28,10 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   isOpen,
   onClose,
   onReinstateConfiguration,
+  onOpenDraft,
+  onDiscardDraft,
+  liveDraftOf,
+  notice,
   onRunEnergySimulation,
   energySimAvailable = false,
 }) => {
@@ -29,8 +39,29 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const GRAPH_HEIGHT = 400;
 
   const svgRef = useRef<SVGSVGElement>(null);
+  const viewRef = useRef<d3.ZoomTransform | null>(null);
+  const treeSettings = useDesignTreeSettings();
   const [graph, setGraph] = useState<DesignExplorationGraph>(designExplorationService.getGraph());
-  const [selectedNode, setSelectedNode] = useState<DesignNode | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const cards = designTreeCards(graph, liveDraftOf);
+  const selectedCard = cards.find(card => card.id === selectedCardId) ?? null;
+  const selectedNode: DesignNode | null = selectedCard?.kind === 'option' ? selectedCard.node : null;
+  const selectedDraft = selectedCard?.kind === 'draft' ? selectedCard : null;
+  // Delete discards the selected draft (undo brings it back). Caught before the workspace's own Delete, which would
+  // delete the selected building behind the dialog.
+  useEffect(() => {
+    if (!isOpen || !selectedDraft) return;
+    const key = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.matches?.('input, textarea')) return;
+      if (event.key === 'Delete') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        discardSelectedDraft();
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  });
 
   useEffect(() => {
     const handleGraphUpdate = (updatedGraph: DesignExplorationGraph) => {
@@ -45,66 +76,80 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!isOpen) viewRef.current = null;
     if (!isOpen || !svgRef.current || graph.nodes.length === 0) return;
 
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
 
-    const width = GRAPH_WIDTH;
-    const height = GRAPH_HEIGHT;
+    // The view's real size; the fixed size is the fallback where nothing is laid out (e.g. in tests).
+    const width = svgRef.current.clientWidth || GRAPH_WIDTH;
+    const height = svgRef.current.clientHeight || GRAPH_HEIGHT;
 
     // Card dimensions
     const CW = 148; // card width
     const CH = 86;  // card height (name row + 3 stacked metric rows)
     const CHW = CW / 2;
     const CHH = CH / 2;
-    // Collision radius ≈ half-diagonal + padding
-    const collisionR = Math.sqrt(CHW * CHW + CHH * CHH) + 12;
 
     const fmt = (v: number | undefined, digits = 0) =>
       v != null ? v.toFixed(digits) : '—';
 
-    // Transform edges to D3 link format
-    const linkData: GraphLink[] = graph.edges.map(edge => ({
-      source: edge.from,
-      target: edge.to
+    // A tree, left to right: one column per run, branches on other rows, edges from a card's right side to its child's left.
+    const COLUMN = CW + 40;
+    const ROW = CH + 26;
+    const PAD = 24;
+    const layout = layoutDesignTree(cards, treeSettings.branches);
+    const connector = branchConnector(treeSettings.connectors);
+    const cardCentres = new Map(cards.map(card => {
+      const p = layout.get(card.id) ?? { column: 0, row: 0 };
+      return [card.id, { x: PAD + CHW + p.column * COLUMN, y: PAD + CHH + p.row * ROW }];
     }));
+    const cardCentre = (id: string) => cardCentres.get(id) ?? { x: 0, y: 0 };
 
-    // Create force simulation
-    const simulation = d3.forceSimulation<GraphNode>(graph.nodes as GraphNode[])
-      .force("link", d3.forceLink<GraphNode, GraphLink>(linkData).id(d => d.id).distance(200))
-      .force("charge", d3.forceManyBody().strength(-500))
-      .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide(collisionR));
-
-    // Add zoom behavior
+    // Pan and zoom; it opens as openingView says: the whole tree centred if it fits readably, otherwise the newest option
+    // (the last one created) at the right edge.
+    const container = svg.append("g");
     const zoom = d3.zoom<SVGSVGElement, unknown>()
+      .extent([[0, 0], [width, height]])
       .scaleExtent([0.3, 3])
       .on("zoom", (event) => {
         container.attr("transform", event.transform);
+        viewRef.current = event.transform;
       });
-
+    // Both mouse buttons pan (d3's default is the left only), without the right button's context menu; Ctrl is left to
+    // the browser's zoom except on the wheel.
+    zoom.filter(event => (!event.ctrlKey || event.type === 'wheel') && (!event.button || event.button === 2));
     svg.call(zoom);
+    svg.on("contextmenu", event => event.preventDefault());
+    const contentWidth = Math.max(...[...cardCentres.values()].map(p => p.x)) + CHW + PAD;
+    const contentHeight = Math.max(...[...cardCentres.values()].map(p => p.y)) + CHH + PAD;
+    const greenCard = cards.find(card => card.isCurrent) ?? cards[0];
+    const opening = openingView({ content: { width: contentWidth, height: contentHeight }, view: { width, height },
+      focus: cardCentre(greenCard.id) });
+    const initial = d3.zoomIdentity.translate(opening.x, opening.y).scale(opening.k);
+    svg.call(zoom.transform, viewRef.current ?? initial);
 
-    // Create container for zoomable content
-    const container = svg.append("g");
-
-    // Draw edges
-    const linkElements = container.append("g")
-      .selectAll("line")
-      .data(linkData)
-      .enter().append("line")
+    // Draw edges; the edge to a draft is dashed.
+    container.append("g")
+      .selectAll("path")
+      .data(cards.filter(card => card.parentId && cardCentres.has(card.parentId)))
+      .enter().append("path")
+      .attr("d", card => connector({ x: cardCentre(card.parentId!).x + CHW, y: cardCentre(card.parentId!).y }, { x: cardCentre(card.id).x - CHW, y: cardCentre(card.id).y }))
+      .attr("fill", "none")
       .attr("stroke", "#334155")
       .attr("stroke-width", 1.5)
+      .attr("stroke-dasharray", card => (card.kind === 'draft' ? "5 4" : null))
       .attr("opacity", 0.7);
 
-    // Draw nodes
+    // Draw the cards: options, and drafts (lighter, dashed, "Draft"); green marks where you are, blue the selection.
     const nodeElements = container.append("g")
       .selectAll("g")
-      .data(graph.nodes)
+      .data(cards)
       .enter().append("g")
+      .attr("transform", (d: DesignTreeCard) => `translate(${cardCentre(d.id).x},${cardCentre(d.id).y})`)
       .style("cursor", "pointer")
-      .on("click", (_event, d: DesignNode) => setSelectedNode(d));
+      .on("click", (_event, d: DesignTreeCard) => setSelectedCardId(d.id));
 
     // Card background rect (re-selectable stroke for selected/current state)
     nodeElements.append("rect")
@@ -113,22 +158,27 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       .attr("width", CW)
       .attr("height", CH)
       .attr("rx", 8)
-      .attr("fill", (d: DesignNode) =>
-        d.id === graph.currentNodeId ? "#dcfce7" : "#ffffff")
-      .attr("stroke", (d: DesignNode) =>
-        d.id === selectedNode?.id ? "#3b82f6"
-        : d.id === graph.currentNodeId ? "#22c55e"
+      .attr("fill", (d: DesignTreeCard) =>
+        d.isCurrent ? "#dcfce7" : d.kind === 'draft' ? "#f8fafc" : "#ffffff")
+      .attr("stroke", (d: DesignTreeCard) =>
+        d.id === selectedCardId ? "#3b82f6"
+        : d.isCurrent ? "#22c55e"
+        : d.kind === 'draft' ? "#94a3b8"
         : "#cbd5e1")
-      .attr("stroke-width", (d: DesignNode) =>
-        d.id === selectedNode?.id || d.id === graph.currentNodeId ? 2 : 1);
+      .attr("stroke-width", (d: DesignTreeCard) =>
+        d.id === selectedCardId || d.isCurrent ? 2 : 1)
+      .attr("stroke-dasharray", (d: DesignTreeCard) => (d.kind === 'draft' ? "5 4" : null));
 
     // Name row
     nodeElements.append("text")
-      .text((d: DesignNode) => d.name.length > 18 ? d.name.slice(0, 17) + '…' : d.name)
+      .text((d: DesignTreeCard) => {
+        const name = d.kind === 'draft' ? 'Draft' : d.node.name;
+        return name.length > 18 ? name.slice(0, 17) + '…' : name;
+      })
       .attr("x", 0)
       .attr("y", -CHH + 16)
       .attr("text-anchor", "middle")
-      .attr("fill", (d: DesignNode) => d.id === graph.currentNodeId ? "#166534" : "#0f172a")
+      .attr("fill", (d: DesignTreeCard) => d.isCurrent ? "#166534" : d.kind === 'draft' ? "#475569" : "#0f172a")
       .attr("font-size", "11px")
       .attr("font-weight", "600")
       .style("pointer-events", "none");
@@ -140,7 +190,8 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       .attr("stroke", "#e2e8f0").attr("stroke-width", 1);
 
     // Metric badges via foreignObject
-    nodeElements.each(function(d: DesignNode) {
+    nodeElements.each(function(card: DesignTreeCard) {
+      const d = card.node;
       const g = d3.select(this);
       const fo = g.append("foreignObject")
         .attr("x", -CHW + 4)
@@ -152,11 +203,12 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       const enrg  = d.metrics.totalEnergy;
       const gwp   = d.metrics.globalWarmingPotential;
 
-      // An option that ran before its snapshot shows "rerun" instead of a dash.
-      const empty = runBeforeSnapshot(d) ? 'rerun' : '—';
-      const sdaStr  = sda  > 0 ? `${sda}%`              : empty;
-      const enrgStr = enrg != null ? `${fmt(enrg)} kWh`  : empty;
-      const gwpStr  = gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
+      // An option that ran before its snapshot shows "rerun" instead of a dash; a draft has no results.
+      const isDraft = card.kind === 'draft';
+      const empty = !isDraft && runBeforeSnapshot(d) ? 'rerun' : '—';
+      const sdaStr  = !isDraft && sda  > 0 ? `${sda}%`              : empty;
+      const enrgStr = !isDraft && enrg != null ? `${fmt(enrg)} kWh`  : empty;
+      const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
 
       fo.append("xhtml:div")
         .style("display", "flex")
@@ -176,27 +228,30 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
         `);
     });
 
-    // Update positions on simulation tick
-    simulation.on("tick", () => {
-      linkElements
-        .attr("x1", d => (d.source as GraphNode).x ?? 0)
-        .attr("y1", d => (d.source as GraphNode).y ?? 0)
-        .attr("x2", d => (d.target as GraphNode).x ?? 0)
-        .attr("y2", d => (d.target as GraphNode).y ?? 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cards are derived from graph and liveDraftOf
+  }, [isOpen, graph, liveDraftOf, selectedCardId, treeSettings]);
 
-      nodeElements.attr("transform", d => `translate(${(d as GraphNode).x},${(d as GraphNode).y})`);
-    });
-
-    return () => {
-      simulation.stop();
-    };
-
-  }, [isOpen, graph, selectedNode]);
-
+  // The current option can be reinstated too while you're on its draft: that goes back to the option, and the
+  // changes stay as its draft.
   const handleReinstateConfiguration = () => {
-    if (selectedNode && selectedNode.id !== graph.currentNodeId) {
+    if (selectedNode && (selectedNode.id !== graph.currentNodeId || liveDraftOf === selectedNode.id)) {
       onReinstateConfiguration(selectedNode.id);
-      setSelectedNode(null);
+      setSelectedCardId(null);
+    }
+  };
+
+  /** Discard the selected draft (#125); undo brings it back. */
+  const discardSelectedDraft = () => {
+    if (!selectedDraft) return;
+    onDiscardDraft?.(selectedDraft.node.id);
+    setSelectedCardId(null);
+  };
+
+  /** Open the selected draft (#125). */
+  const handleOpenDraft = () => {
+    if (selectedDraft && !selectedDraft.isCurrent) {
+      onOpenDraft?.(selectedDraft.node.id);
+      setSelectedCardId(null);
     }
   };
 
@@ -227,25 +282,74 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
               className="h-full w-full bg-slate-50"
             />
             <div className="absolute left-4 top-4 rounded-md border border-slate-200 bg-white/90 px-2.5 py-1 text-[11px] text-slate-500 shadow-sm">
-              Use mouse wheel to zoom • Drag to pan • Click nodes to select
+              Mouse wheel to zoom • Drag (left or right button) to pan • Click an option to select it
             </div>
           </div>
 
           {/* Node Details Panel */}
           <div className="flex min-w-0 w-[340px] shrink-0 flex-col border-l border-slate-200 bg-slate-50/60">
-            {selectedNode ? (
+            
+            {selectedDraft ? (
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+                <div className="space-y-2">
+                  <h3 className="break-words text-[14px] font-semibold leading-tight text-slate-900">Draft of “{selectedDraft.node.name}”</h3>
+                  {selectedDraft.isCurrent && (
+                    <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      Current Design
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  Changes to this option that haven't run yet, so there are no results.{' '}
+                  {selectedDraft.isCurrent
+                    ? 'This is what you see now: run studies to make it a new option, or reinstate the option to go back to it.'
+                    : 'Open it to go on from where you left this branch.'}
+                </p>
+                {!selectedDraft.isCurrent && (
+                  <button
+                    onClick={handleOpenDraft}
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Open Draft</span>
+                  </button>
+                )}
+                <button
+                  onClick={discardSelectedDraft}
+                  title="Discard Draft (Delete)"
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Discard Draft</span>
+                </button>
+              </div>
+            ) : selectedNode ? (
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
                 <div className="space-y-2">
                   <h3 className="break-words text-[14px] font-semibold leading-tight text-slate-900">{selectedNode.name}</h3>
                   <p className="text-[11px] text-slate-500">
                     {selectedNode.timestamp.toLocaleDateString()} at {selectedNode.timestamp.toLocaleTimeString()}
                   </p>
-                  {selectedNode.id === graph.currentNodeId && (
+                  {selectedNode.id === graph.currentNodeId && liveDraftOf !== selectedNode.id && (
                     <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                       Current Design
                     </span>
                   )}
+                  {liveDraftOf === selectedNode.id && (
+                    <p className="text-[11px] text-slate-600">Your changes to this option are in its draft. Reinstating the option goes back to it; the changes stay in the draft.</p>
+                  )}
                 </div>
+
+                {/* At the top, where it's seen without scrolling (first test feedback, #101 finding 9). */}
+                {(selectedNode.id !== graph.currentNodeId || liveDraftOf === selectedNode.id) && (
+                  <button
+                    onClick={handleReinstateConfiguration}
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Reinstate Configuration</span>
+                  </button>
+                )}
 
                 {(() => {
                   const earlier = runBeforeSnapshot(selectedNode);
@@ -395,16 +499,6 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     <span className="font-semibold text-slate-800">{selectedNode.buildings.length}</span>
                   </div>
                 </div>
-
-                {selectedNode.id !== graph.currentNodeId && (
-                  <button
-                    onClick={handleReinstateConfiguration}
-                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    <span>Reinstate Configuration</span>
-                  </button>
-                )}
               </div>
             ) : (
               <div className="mt-16 px-5 text-center text-slate-500">
@@ -418,7 +512,11 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
         {/* Footer */}
         <div className="border-t border-slate-200 bg-slate-50/80 px-5 py-3">
           <div className="flex items-center justify-between text-[11px] text-slate-500">
-            <span>{graph.nodes.length} {graph.nodes.length === 1 ? 'design option' : 'design options'} saved</span>
+            {notice ? (
+              <span role="status" className="text-slate-700">{notice}</span>
+            ) : (
+              <span>{graph.nodes.length} {graph.nodes.length === 1 ? 'design option' : 'design options'} saved</span>
+            )}
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
                 <div className="h-3 w-4 rounded border border-emerald-500 bg-emerald-100"></div>

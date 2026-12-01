@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEV_PRESETS, PRESET_BUILDING_SETTINGS } from '../presets';
+import { DEV_PRESETS, DEV_SNAPSHOT_PRESETS, PRESET_BUILDING_SETTINGS } from '../presets';
+import { readSession } from '../../services/SessionFormat';
 import { validateFootprint } from '../../utils/buildingMetrics';
 import { buildSimulationFootprint, sharedFloorsByEdge } from '../../services/SimulationFootprint';
 
@@ -61,5 +62,12 @@ describe('dev presets', () => {
     expect(floorsShared(sharedWalls('shared-lower')['shared-lower-tall'])).toEqual([1, 2]);
     expect((sharedWalls('shared-row')['shared-row-middle'] ?? []).filter(edge => edge.length > 0)).toHaveLength(2);
     expect((sharedWalls('shared-l-neighbour')['shared-l-neighbour-corner'] ?? []).filter(edge => edge.length > 0)).toHaveLength(2);
+  });
+  it('include design histories that open as snapshots, each with a name and a description', () => {
+    expect(DEV_SNAPSHOT_PRESETS.map(p => p.id).sort()).toEqual(['branching-tree', 'drafts-on-branches', 'many-options']);
+    for (const preset of DEV_SNAPSHOT_PRESETS) {
+      expect(preset.name && preset.description, preset.id).toBeTruthy();
+      expect(() => readSession(preset.snapshot), preset.id).not.toThrow();
+    }
   });
 });

@@ -1,5 +1,27 @@
 import { DEFAULT_BUILDING_COLOR, type BuildingConfig, type BuildingModel } from '../types/building';
 import { calculateBuildingMetrics } from './buildingMetrics';
+import { clampWwr } from '../services/FacadeGeometry';
+import { ensureCounterClockwise } from './geometry';
+
+/** The settings a building gets in the scene when it doesn't have them: no description, no overhang, a valid WWR. */
+export const loadedBuildingSettings = (config: Pick<BuildingConfig, 'description' | 'window_to_wall_ratio' | 'window_overhang' | 'window_overhang_depth'>) => ({
+  description: config.description ?? '',
+  window_to_wall_ratio: clampWwr(config.window_to_wall_ratio),
+  window_overhang: config.window_overhang ?? false,
+  window_overhang_depth: config.window_overhang_depth ?? 0,
+});
+
+/**
+ * A building's model as the scene keeps it once it's loaded: the default colour if it has none, its outline
+ * counter-clockwise, and the settings loadedBuildingSettings fills in. An option and the scene it was loaded into are
+ * then the same.
+ */
+export const asLoadedBuilding = (building: BuildingModel): BuildingModel => ({
+  ...building,
+  color: building.color ?? DEFAULT_BUILDING_COLOR,
+  points: ensureCounterClockwise(building.points),
+  ...loadedBuildingSettings(building),
+});
 
 export const cloneBuildingModel = (building: BuildingModel): BuildingModel => {
   const points = building.points.map(point => ({ ...point }));

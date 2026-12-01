@@ -1,0 +1,439 @@
+{
+  "name": "Branching design history",
+  "description": "Snapshot: a main line of four runs and three branches, for the design history's tree (no results).",
+  "format": "heath-session",
+  "version": 1,
+  "savedAt": "2026-11-30T10:30:00Z",
+  "app": {
+    "name": "heath.js",
+    "version": "0.2.17"
+  },
+  "history": {
+    "currentNodeId": "less-1",
+    "nodes": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "createdAt": "2026-11-30T09:00:00Z",
+        "parentId": null,
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 3,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.4
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:00:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-1",
+        "name": "4 floors",
+        "createdAt": "2026-11-30T09:10:00Z",
+        "parentId": "baseline",
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 4,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.4
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:10:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-2",
+        "name": "5 floors",
+        "createdAt": "2026-11-30T09:20:00Z",
+        "parentId": "main-1",
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 5,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.4
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:20:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-3",
+        "name": "6 floors",
+        "createdAt": "2026-11-30T09:30:00Z",
+        "parentId": "main-2",
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 6,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.4
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:30:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "main-4",
+        "name": "7 floors",
+        "createdAt": "2026-11-30T09:40:00Z",
+        "parentId": "main-3",
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 7,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.4
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:40:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "glass-1",
+        "name": "4 floors, more glass",
+        "createdAt": "2026-11-30T09:50:00Z",
+        "parentId": "main-1",
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 4,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.6
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T09:50:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "glass-2",
+        "name": "4 floors, most glass",
+        "createdAt": "2026-11-30T10:00:00Z",
+        "parentId": "glass-1",
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 4,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.8
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:00:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "less-1",
+        "name": "6 floors, less glass",
+        "createdAt": "2026-11-30T10:10:00Z",
+        "parentId": "main-3",
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 6,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.25
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:10:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      },
+      {
+        "id": "base-alt",
+        "name": "3 floors, more glass",
+        "createdAt": "2026-11-30T10:20:00Z",
+        "parentId": "baseline",
+        "buildings": [
+          {
+            "id": "branching-tree-a",
+            "name": "Block A",
+            "points": [
+              {
+                "x": 0,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 0
+              },
+              {
+                "x": 20,
+                "y": 12
+              },
+              {
+                "x": 0,
+                "y": 12
+              }
+            ],
+            "floors": 3,
+            "floorHeight": 3.5,
+            "window_to_wall_ratio": 0.6
+          }
+        ],
+        "run": {
+          "ranAt": "2026-11-30T10:20:00Z",
+          "daylight": {
+            "status": "complete",
+            "quality": "preview"
+          },
+          "energy": {
+            "status": "complete",
+            "buildingId": "branching-tree-a"
+          },
+          "app": {
+            "version": "0.2.17"
+          }
+        }
+      }
+    ]
+  }
+}

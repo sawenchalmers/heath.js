@@ -27,6 +27,21 @@ export class WorkspaceHistory {
     this.future = [];
     return true;
   }
+  /**
+   * Add what else the last step changed, found out after it was recorded (e.g. confirming that a change replaces a
+   * draft, #125). Undo reverses these before the step's own side effects, redo applies them after. False if there's
+   * no step to add them to.
+   */
+  attachToLast(sideEffects: WorkspaceSideEffects) {
+    const last = this.past[this.past.length - 1];
+    if (!last) return false;
+    const earlier = last.sideEffects;
+    last.sideEffects = {
+      undo: () => { sideEffects.undo(); earlier?.undo(); },
+      redo: () => { earlier?.redo(); sideEffects.redo(); },
+    };
+    return true;
+  }
   undo() {
     const command = this.past.pop();
     if (!command) return null;

@@ -56,16 +56,21 @@ export interface DesignNode {
   /** The run this option had when it was saved in a snapshot (its results aren't in snapshots). */
   previousRun?: SessionRun;
   parentId?: string;
-  position?: { x: number; y: number }; // For graph layout
+}
+
+/** A branch's changes that haven't run yet, kept while you're on another branch: at most one per option. */
+export interface DesignDraft {
+  /** The option the changes start from. */
+  optionId: string;
+  buildings: BuildingModel[];
+  /** When the branch was left with these changes. */
+  updatedAt: Date;
 }
 
 export interface DesignExplorationGraph {
   nodes: DesignNode[];
   edges: { from: string; to: string }[];
   currentNodeId?: string;
-}
-
-export interface GraphPosition {
-  x: number;
-  y: number;
+  /** Drafts of the branches you're not on (#125). */
+  drafts?: DesignDraft[];
 }

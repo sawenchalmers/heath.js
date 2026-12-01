@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHistorySwap, importedBuildings, openSession, writeSession } from '../SessionSnapshot';
+import { createHistorySwap, importedBuildings, modelDiffers, openSession, writeSession } from '../SessionSnapshot';
 import { readSession } from '../SessionFormat';
 import type { BuildingModel } from '../../types/building';
 import type { DesignExplorationGraph, DesignNode } from '../../types/designExploration';
@@ -88,6 +88,30 @@ describe('openSession', () => {
   });
 });
 
+describe('drafts of other branches', () => {
+  const kept = { optionId: 'baseline', buildings: [building('a', 0, 7)], updatedAt: new Date('2026-12-08T14:30:00Z') };
+
+  it("writes and opens every branch's draft: the scene's on the current option, the kept ones on theirs", () => {
+    const edited = [building('a', 0, 6), run.buildings[1]];
+    const session = readSession(writeSession({ graph: { ...graph, drafts: [kept] }, sceneBuildings: edited, appVersion: '0.3.0' }));
+    expect(session.history.nodes.filter(n => n.draft).map(n => [n.parentId, n.buildings[0].floors])).toEqual([['baseline', 7], ['node_2', 6]]);
+    const opened = openSession(session, defaults);
+    expect(opened.sceneBuildings[0].floors).toBe(6);
+    expect(opened.graph.currentNodeId).toBe('node_2');
+    expect(opened.graph.drafts?.map(d => [d.optionId, d.buildings[0].floors, d.updatedAt.toISOString()]))
+      .toEqual([['baseline', 7, '2026-12-08T14:30:00.000Z']]);
+  });
+
+  it("writes the current option's kept draft only while the scene has no changes of its own", () => {
+    const onBaseline = { ...graph, currentNodeId: 'baseline', drafts: [kept] };
+    const unchanged = readSession(writeSession({ graph: onBaseline, sceneBuildings: baseline.buildings, appVersion: '0.3.0' }));
+    expect(unchanged.history.nodes.filter(n => n.draft).map(n => n.buildings[0].floors)).toEqual([7]);
+    expect(unchanged.history.currentNodeId).toBe('baseline');
+    const changed = readSession(writeSession({ graph: onBaseline, sceneBuildings: [building('a', 0, 9)], appVersion: '0.3.0' }));
+    expect(changed.history.nodes.filter(n => n.draft).map(n => n.buildings[0].floors)).toEqual([9]);
+  });
+});
+
 describe('run records and undo of opening', () => {
   it("keeps an opened option's daylight record after an energy-only rerun", () => {
     const opened = openSession(readSession(writeSession({ graph, sceneBuildings: run.buildings, appVersion: '0.3.0' })), defaults);
@@ -148,3 +172,23 @@ describe('importedBuildings', () => {
   });
 });
 
+describe('nameless buildings', () => {
+  it('get the same name in an option and in the scene opened from it, so no draft appears', () => {
+    const nameless = { ...building('a', 0), name: '' } as BuildingModel;
+    const onlyOption: DesignExplorationGraph = { nodes: [{ ...baseline, buildings: [nameless] }], edges: [], currentNodeId: 'baseline' };
+    const opened = openSession(readSession(writeSession({ graph: onlyOption, sceneBuildings: [nameless], appVersion: '0.3.0' })), defaults);
+    expect(opened.sceneBuildings[0].name).toBe('Building 1');
+    expect(opened.graph.nodes[0].buildings[0].name).toBe('Building 1');
+    expect(modelDiffers(opened.sceneBuildings, opened.graph.nodes[0].buildings)).toBe(false);
+  });
+
+  it('name each nameless building once, by id, across options and drafts, skipping names already used', () => {
+    const named = (id: string, x0: number, name?: string) => ({ ...building(id, x0), name } as BuildingModel);
+    const option: DesignNode = { ...baseline, buildings: [named('a', 0, ''), named('b', 10, ''), named('c', 20, 'Building 1')] };
+    // The scene (a draft) deleted building a: b must keep its name, not move up to a's.
+    const opened = openSession(readSession(writeSession({ graph: { nodes: [option], edges: [], currentNodeId: 'baseline' },
+      sceneBuildings: [option.buildings[1], option.buildings[2]], appVersion: '0.3.0' })), defaults);
+    expect(opened.graph.nodes[0].buildings.map(b => b.name)).toEqual(['Building 2', 'Building 3', 'Building 1']);
+    expect(opened.sceneBuildings.map(b => b.name)).toEqual(['Building 3', 'Building 1']);
+  });
+});

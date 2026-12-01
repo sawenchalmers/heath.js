@@ -22,17 +22,18 @@ import type { CameraType, CameraView } from '../core/ThreeJSCore';
 import type { SunPosition } from '../utils/sunPosition';
 import { BuildingService } from '../services/BuildingService';
 import { addSampleBuilding } from '../utils/addSampleBuilding';
-import { designExplorationService } from '../services/DesignExplorationService';
+import { designExplorationService, nextDesignName } from '../services/DesignExplorationService';
 import { daylightApiService } from '../services/DaylightApiService';
 import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForResults } from '../services/DaylightVisualizationService';
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
-import { createHistorySwap, importedBuildings as buildingsFromFile, openSession, writeSession } from '../services/SessionSnapshot';
+import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
+import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -45,6 +46,8 @@ import { RunTracker, type Run } from '../utils/runTracker';
 import { DaylightLegend } from './model/DaylightLegend';
 import { DesignGraphOverviewCard } from './model/DesignGraphOverviewCard';
 import { EngineUnavailableNotice, SIMULATIONS_UNAVAILABLE_MESSAGE } from './model/EngineUnavailableNotice';
+import { DraftNotice } from './model/DraftNotice';
+import type { EnergyRunMetadata } from '../types/designExploration';
 import { simulationCoordinator } from '../services/SimulationCoordinator';
 
 type DaylightLegendState = {
@@ -52,6 +55,18 @@ type DaylightLegendState = {
   isVisible: boolean;
 };
 
+
+/**
+ * A run record to put back after a rerun: one of a study that was on its way (queued or running) becomes idle, since it
+ * isn't any more, keeping the rest (e.g. which building it was for), as settleUnfinishedRuns does.
+ */
+const settledRecord = <T extends { status: string; stage?: string }>(record: T | undefined): T | undefined =>
+  record && (record.status === 'queued' || record.status === 'running') ? { ...record, status: 'idle', stage: undefined } : record;
+
+/** An energy record that replaces the one on the option completely (updateNode merges, which would keep the queued run's fields). */
+const wholeEnergyRecord = (record: Partial<EnergyRunMetadata> & { status: EnergyRunMetadata['status'] }): EnergyRunMetadata => ({
+  buildingId: undefined, inputFingerprint: undefined, stage: undefined, error: undefined, monthlyHeatBalance: undefined, ...record,
+});
 
 export const SimpleBuildingCreator: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -73,6 +88,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   const [isSaveAndRunInProgress, setIsSaveAndRunInProgress] = useState(false);
   /** Set when "Run studies" found no engine; a new value remounts the notice, restarting its timer. Null hides it. */
   const [engineUnavailableNoticeKey, setEngineUnavailableNoticeKey] = useState<number | null>(null);
+  /** What happened to a draft (#125), and whether undo brings it back; a new key shows it again. */
+  const [draftNotice, setDraftNotice] = useState<{ key: number; message: string } | null>(null);
   const [simulationProgress, setSimulationProgress] = useState<{ daylight: SimulationTaskState; energy: SimulationTaskState } | null>(null);
   const [daylightResultsByBuildingId, setDaylightResultsByBuildingId] = useState<Record<string, DaylightRunSummary>>({});
   const analysisCacheRef = useRef(new Map<string, { id: string; result: DaylightRunSummary }>());
@@ -266,6 +283,43 @@ export const SimpleBuildingCreator: React.FC = () => {
     setShowImportConfigDialog(true);
   };
 
+  // Whether the scene has changes on the current option, i.e. whether you're on its draft (#125); recomputed when the
+  // buildings or the current option change.
+  const [currentOption, setCurrentOption] = useState(() => designExplorationService.getCurrentNode());
+  useEffect(() => {
+    const updateCurrentOption = () => setCurrentOption(designExplorationService.getCurrentNode());
+    designExplorationService.addListener(updateCurrentOption);
+    return () => designExplorationService.removeListener(updateCurrentOption);
+  }, []);
+  /** The current option while the scene differs from it (its draft is where you are), otherwise undefined. */
+  const liveDraftOf = React.useMemo(
+    () => (currentOption && optionHasRun(currentOption) && modelDiffers(buildings, currentOption.buildings) ? currentOption.id : undefined),
+    [buildings, currentOption],
+  );
+  // One draft per option (#125): the change that starts a new draft on an option that already has one replaces the
+  // earlier draft. A notice says so, with Undo: undoing the change brings the earlier draft back (and redo replaces it
+  // again), as long as you stay on this option; switching options clears the undo history.
+  useEffect(() => {
+    if (!liveDraftOf) return;
+    const earlierDraft = designExplorationService.takeDraft(liveDraftOf);
+    if (!earlierDraft) return;
+    const optionId = liveDraftOf;
+    const undoable = editor.attachToLastStep({
+      undo: () => designExplorationService.restoreDraft(earlierDraft),
+      redo: () => { designExplorationService.discardDraft(optionId); },
+    });
+    // Undo is the app's own (Ctrl+Z, or the toolbar's Undo): right after this change, it takes back exactly this step.
+    setDraftNotice({ key: Date.now(), message: `This change replaced the earlier draft of “${designExplorationService.getCurrentNode()?.name ?? ''}”.${undoable ? ' Ctrl+Z to undo.' : ''}` });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a new draft starts, not when the editor changes
+  }, [liveDraftOf]);
+
+  // An option that hasn't run is edited directly: the scene's changes go into the option itself, so no draft appears.
+  useEffect(() => {
+    if (currentOption && !optionHasRun(currentOption) && modelDiffers(buildings, currentOption.buildings)) {
+      designExplorationService.updateNodeSnapshot(currentOption.id, { buildings });
+    }
+  }, [buildings, currentOption]);
+
   // Snapshots, heath.js's own files.
   /** Open a snapshot (its parsed JSON) as one undo step: its design history, buildings and view replace what's open. */
   const handleOpenSnapshot = (data: unknown) => {
@@ -275,9 +329,13 @@ export const SimpleBuildingCreator: React.FC = () => {
     const stopRunsAndSwapHistory = () => {
       runTracker.cancelCurrentRun();
       energyAbortControllerRef.current?.abort();
+      // The run just cancelled has nothing left to retry in the history that comes back.
+      setSimulationProgress(null);
       swapHistory();
     };
     editor.replaceAll(opened.sceneBuildings, 'Open snapshot', { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
+    // The run just cancelled has nothing left to retry in the opened history.
+    setSimulationProgress(null);
     setSceneAppearanceMode({ kind: 'normal' });
     if (scene) daylightVisualizationService.clear(scene);
     setDaylightLegend(null); setDaylightResultsByBuildingId({});
@@ -334,7 +392,11 @@ export const SimpleBuildingCreator: React.FC = () => {
     configurationName: string,
     run: Run,
     buildingsForSnapshot?: BuildingModel[],
-    options?: { recordInGraph?: boolean; useGhosting?: boolean }
+    options?: {
+      recordInGraph?: boolean; useGhosting?: boolean;
+      /** The option to run again in place, when the scene has no changes on it (#125); otherwise a new option. */
+      rerunNodeId?: string;
+    }
   ) => {
     const snapshotBuildings = buildingsForSnapshot && buildingsForSnapshot.length > 0
       ? buildingsForSnapshot
@@ -349,24 +411,6 @@ export const SimpleBuildingCreator: React.FC = () => {
     const useGhosting = options?.useGhosting !== false;
 
     const graph = designExplorationService.getGraph();
-    const baselineNode = graph.nodes.find(node => node.id === 'baseline');
-    const baselineHasDaylight = Boolean(
-      baselineNode?.daylightRun && baselineNode.daylightRun.status !== 'idle'
-    );
-    const baselineHasResults = Boolean(
-      baselineNode?.daylightResultsByBuildingId &&
-      Object.keys(baselineNode.daylightResultsByBuildingId).length > 0
-    );
-    const shouldStoreFirstRunOnBaseline = Boolean(
-      shouldRecordInGraph &&
-      baselineNode &&
-      graph.nodes.length === 1 &&
-      graph.currentNodeId === 'baseline' &&
-      !baselineHasDaylight &&
-      !baselineHasResults &&
-      // An option opened from a snapshot keeps its buildings and name.
-      !baselineNode.previousRun
-    );
 
     const initialMetrics = {
       spatialDaylightAutonomy: 0,
@@ -383,19 +427,20 @@ export const SimpleBuildingCreator: React.FC = () => {
     };
 
     let pendingNodeId: string | null = null;
-    if (shouldStoreFirstRunOnBaseline) {
-      designExplorationService.updateNodeSnapshot('baseline', {
-        // The baseline takes the first run's name, so messages name the run (to review when the baseline is redefined, #43).
+    const rerunNode = options?.rerunNodeId ? graph.nodes.find(node => node.id === options.rerunNodeId) : undefined;
+    // A rerun that doesn't complete puts the option's earlier daylight record back (its results stay until replaced).
+    const earlierDaylightRun = shouldRecordInGraph && rerunNode ? settledRecord(rerunNode.daylightRun) : undefined;
+    if (shouldRecordInGraph && rerunNode) {
+      // The option runs again in place. Its earlier results and energy figures stay until the new ones arrive, so a
+      // cancelled or failed rerun doesn't lose them.
+      designExplorationService.updateNodeSnapshot(rerunNode.id, {
+        // The name given in the run dialog (the option's own unless changed there), and the buildings as run: the same,
+        // or for an option that hadn't run, the changes made on it.
         name: configurationName,
         buildings: snapshotBuildings,
-        metrics: initialMetrics,
-        daylightRun: {
-          status: 'queued',
-          updatedAt: now
-        },
-        daylightResultsByBuildingId
+        daylightRun: { status: 'queued', updatedAt: now },
       });
-      pendingNodeId = 'baseline';
+      pendingNodeId = rerunNode.id;
     } else if (shouldRecordInGraph) {
       const pendingNode = designExplorationService.saveConfiguration(
         snapshotBuildings,
@@ -487,7 +532,8 @@ export const SimpleBuildingCreator: React.FC = () => {
       const message = error instanceof Error ? error.message : 'Unknown daylight simulation error';
       setSimulationProgress(previous => previous ? { ...previous, daylight: { status: 'failed', message } } : previous);
 
-      writeRunNode({ daylightRun: { status: 'failed', error: message, updatedAt: new Date().toISOString() } });
+      // A rerun that didn't complete leaves the option as it was (the progress card shows the failure); a new option shows it.
+      writeRunNode({ daylightRun: rerunNode ? (earlierDaylightRun ?? { status: 'idle' }) : { status: 'failed', error: message, updatedAt: new Date().toISOString() } });
 
       daylightVisualizationService.clear(scene);
       setSceneAppearanceMode({ kind: 'normal' });
@@ -521,6 +567,10 @@ export const SimpleBuildingCreator: React.FC = () => {
     setEngineUnavailableNoticeKey(null);
 
     const runSnapshot = captureSnapshot();
+    // No changes on the current option: its studies run again in place (#125); with changes, the draft becomes a new option.
+    const optionToRerun = designExplorationService.getCurrentNode();
+    const rerunNodeId = optionToRerun && (!optionHasRun(optionToRerun) || !modelDiffers(runSnapshot, optionToRerun.buildings))
+      ? optionToRerun.id : undefined;
     const targetBuilding = runSnapshot.find(building => building.id === selectedBuildingRef.current?.id)
       ?? runSnapshot[0];
     if (!targetBuilding) {
@@ -545,10 +595,12 @@ export const SimpleBuildingCreator: React.FC = () => {
     const energyAbortController = run.energy;
     energyAbortControllerRef.current = energyAbortController;
 
-    const daylightPromise = runDaylightSimulation(targetBuilding, name, run, runSnapshot);
+    const daylightPromise = runDaylightSimulation(targetBuilding, name, run, runSnapshot, { rerunNodeId });
     // The run's node says its energy study is on its way, and for which building; otherwise the design history offers Run on
     // the node, which would abort this study. runDaylightSimulation creates the node before its first await.
     const runNodeId = designExplorationService.getCurrentNode()?.id;
+    // A rerun that doesn't complete puts the option's earlier energy record back.
+    const earlierEnergyRun = rerunNodeId ? settledRecord(designExplorationService.getCurrentNode()?.energyRun) : undefined;
     const runGeneration = designExplorationService.graphGeneration;
     const runNodeIsOpen = () => Boolean(runNodeId) && designExplorationService.graphGeneration === runGeneration;
     const energyStage = `Simulating ${targetBuilding.name || 'the building'}`;
@@ -580,7 +632,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       // A cancelled run leaves no study "on its way" behind, unless an energy rerun has taken the node over.
       const runNode = designExplorationService.getGraph().nodes.find(node => node.id === runNodeId);
       if (runNodeId && runNodeIsOpen() && runNode?.energyRun?.status === 'queued' && runNode.energyRun.stage === energyStage) {
-        designExplorationService.updateNode(runNodeId, { energyRun: { status: 'idle', stage: undefined } });
+        designExplorationService.updateNode(runNodeId, { energyRun: wholeEnergyRecord(earlierEnergyRun ?? { status: 'idle' }) });
       }
       return;
     }
@@ -603,7 +655,10 @@ export const SimpleBuildingCreator: React.FC = () => {
       });
     } else if (node && energySettled.status === 'rejected') {
       designExplorationService.updateNode(node.id, {
-        energyRun: { status: 'failed', buildingId: targetBuilding.id, stage: undefined, error: energySettled.reason instanceof Error ? energySettled.reason.message : 'Energy simulation failed.' },
+        // A rerun that failed leaves the option's earlier record (the progress card shows the failure).
+        energyRun: rerunNodeId
+          ? wholeEnergyRecord(earlierEnergyRun ?? { status: 'idle' })
+          : { status: 'failed', buildingId: targetBuilding.id, stage: undefined, error: energySettled.reason instanceof Error ? energySettled.reason.message : 'Energy simulation failed.' },
       });
     }
   };
@@ -624,11 +679,27 @@ export const SimpleBuildingCreator: React.FC = () => {
     setShowDesignGraphDialog(true);
   };
 
-  const handleReinstateConfiguration = (nodeId: string) => {
+  /**
+   * Make `optionId` the current option, showing the option itself or its draft (if it has none, the option). The
+   * changes on the previous option are kept as its draft.
+   */
+  const switchCurrentOption = (optionId: string, show: 'option' | 'draft' = 'option') => {
     runTracker.cancelCurrentRun();
     energyAbortControllerRef.current?.abort();
 
-    const node = designExplorationService.reinstateConfiguration(nodeId);
+    // The draft is taken out first, so opening the draft of the option you're on swaps it with your changes.
+    const draft = show === 'draft' ? designExplorationService.takeDraft(optionId) : null;
+    // The run just cancelled has nothing left to retry here: its card would offer Retry on this option.
+    setSimulationProgress(null);
+    const previousOptionName = designExplorationService.getCurrentNode()?.name;
+    const draftOutcome = designExplorationService.leaveBranch(captureSnapshot());
+    // Say what happened to the changes, so a replaced draft never disappears silently.
+    if (draftOutcome.kept && previousOptionName) {
+      setDraftNotice({ key: Date.now(), message: draftOutcome.replaced
+        ? `Your changes to “${previousOptionName}” replaced its earlier draft.`
+        : `Your changes to “${previousOptionName}” are kept as a draft.` });
+    }
+    const node = designExplorationService.reinstateConfiguration(optionId);
 
     editor.reset();
     analysisCacheRef.current.clear();
@@ -646,7 +717,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     setActiveResultsBuildingId(null);
     setDaylightLegend(null);
     if (node && scene) {
-      const restoredBuildings = replaceWorkspace(node.buildings);
+      const restoredBuildings = replaceWorkspace(draft?.buildings ?? node.buildings);
       const restoredMeshes = restoredBuildings.map(building => building.mesh);
       if (restoredMeshes.length > 0) {
         fitShadowsToObjects(restoredMeshes);
@@ -663,6 +734,39 @@ export const SimpleBuildingCreator: React.FC = () => {
       console.log('Configuration reinstated:', node.name, `(${node.buildings.length} buildings)`);
     }
     setShowDesignGraphDialog(false);
+  };
+
+  /** Reinstate an option: the option itself, with the option you leave keeping its changes as a draft. */
+  const handleReinstateConfiguration = (optionId: string) => switchCurrentOption(optionId);
+
+  /** Open an option's draft: its changes become the scene again, and the option you leave keeps its changes as a draft. */
+  const handleOpenDraft = (optionId: string) => switchCurrentOption(optionId, 'draft');
+
+  /**
+   * Discard an option's draft. A kept draft is just removed; the draft you're on is replaced by the option itself in
+   * the scene (and a kept draft of the same option goes too, so it doesn't reappear).
+   */
+  const handleDiscardDraft = (optionId: string) => {
+    if (optionId === liveDraftOf) {
+      // The draft you're on: the scene goes back to the option's own buildings, as one undo step. You stay on the
+      // option, so the undo history stays, and undo brings the draft back.
+      const option = designExplorationService.getCurrentNode();
+      if (option) {
+        editor.replaceAll(option.buildings, 'Discard draft');
+        setDraftNotice({ key: Date.now(), message: `Draft of “${option.name}” discarded. Ctrl+Z to undo.` });
+      }
+      return;
+    }
+    // A kept draft: discarded as an undo step of its own, so undo brings it back.
+    const discarded = designExplorationService.takeDraft(optionId);
+    if (discarded) {
+      editor.recordStep('Discard draft', {
+        undo: () => designExplorationService.restoreDraft(discarded),
+        redo: () => { designExplorationService.discardDraft(optionId); },
+      });
+      const optionName = designExplorationService.getGraph().nodes.find(node => node.id === optionId)?.name ?? '';
+      setDraftNotice({ key: Date.now(), message: `Draft of “${optionName}” discarded. Ctrl+Z to undo.` });
+    }
   };
 
   const handleSelectBuildingResult = (buildingId: string) => {
@@ -940,7 +1044,14 @@ export const SimpleBuildingCreator: React.FC = () => {
             />
             {DevPresetMenu && showDevPresets && (
               <React.Suspense fallback={null}>
-                <DevPresetMenu error={devPresetError} onClose={() => { setShowDevPresets(false); setDevPresetError(null); }} onPick={preset => {
+                <DevPresetMenu error={devPresetError} onClose={() => { setShowDevPresets(false); setDevPresetError(null); }} onPickSnapshot={preset => {
+                  try {
+                    handleOpenSnapshot(preset.snapshot);
+                    setShowDevPresets(false); setDevPresetError(null);
+                  } catch (error) {
+                    setDevPresetError(`Couldn't open "${preset.name}": ${error instanceof Error ? error.message : String(error)}`);
+                  }
+                }} onPick={preset => {
                   try {
                     handleImportConfigConfirm(preset);
                     setShowDevPresets(false); setDevPresetError(null);
@@ -985,6 +1096,7 @@ export const SimpleBuildingCreator: React.FC = () => {
                 editor={editor}
                 hasResults={Boolean(buildingEdit.buildingId && matchingDaylightResults[buildingEdit.buildingId])}
                 resultsChangedSince={resultsChangedSinceRun(designExplorationService.getCurrentNode(), buildingEdit.buildingId, matchingDaylightResults)}
+                draftOf={liveDraftOf && currentOption ? currentOption.name : undefined}
                 ranBeforeSnapshotAt={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? formatRunTime(earlier.ranAt) : undefined; })()}
                 ranBeforeSnapshotStudies={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? studiesBeforeSnapshot(earlier) : undefined; })()}
                 onViewResults={() => {
@@ -1009,11 +1121,18 @@ export const SimpleBuildingCreator: React.FC = () => {
 
             {daylightLegend && <DaylightLegend {...daylightLegend} onToggle={handleToggleDaylightVisibility} />}
 
-            {!buildingEdit.draft && !drawingState.isDrawing && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} />}
+            {!drawingState.isDrawing && <DesignGraphOverviewCard onOpenGraph={handleOpenDesignGraph} liveDraftOf={liveDraftOf} />}
 
-            {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
-
-            {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} onDismiss={handleDismissProgress} onRetry={() => void handleSaveConfigurationConfirm(lastRunNameRef.current)} />}
+            {/* The notice column, top right of the view (left of the building panel while it's open): the run's progress,
+                the engine notice and draft notices stack here instead of covering each other. Below dialogs; the design
+                history shows the latest draft notice in its own footer. */}
+            {(simulationProgress || engineUnavailableNoticeKey !== null || draftNotice) && (
+              <div className="model-notice-column absolute z-40 flex w-[296px] flex-col gap-2">
+                {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} onDismiss={handleDismissProgress} onRetry={() => void handleSaveConfigurationConfirm(lastRunNameRef.current)} />}
+                {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
+                {draftNotice && <DraftNotice key={draftNotice.key} message={draftNotice.message} onDismiss={() => setDraftNotice(null)} />}
+              </div>
+            )}
 
           </>
         )}
@@ -1053,6 +1172,8 @@ export const SimpleBuildingCreator: React.FC = () => {
         isOpen={showSaveConfigDialog}
         onClose={() => setShowSaveConfigDialog(false)}
         onSave={handleSaveConfigurationConfirm}
+        rerunOf={!liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption) } : undefined}
+        defaultName={showSaveConfigDialog ? nextDesignName(designExplorationService.getGraph().nodes.map(node => node.name)) : ''}
       />
 
       {/* Import Configuration Dialog */}
@@ -1080,6 +1201,10 @@ export const SimpleBuildingCreator: React.FC = () => {
         isOpen={showDesignGraphDialog}
         onClose={() => setShowDesignGraphDialog(false)}
         onReinstateConfiguration={handleReinstateConfiguration}
+        onOpenDraft={handleOpenDraft}
+        onDiscardDraft={handleDiscardDraft}
+        liveDraftOf={liveDraftOf}
+        notice={draftNotice?.message}
         energySimAvailable={true}
         onRunEnergySimulation={async (nodeId) => {
           const node = designExplorationService.getGraph().nodes.find(n => n.id === nodeId);
