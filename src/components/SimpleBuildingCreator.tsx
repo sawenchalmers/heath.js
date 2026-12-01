@@ -32,7 +32,7 @@ import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -348,7 +348,11 @@ export const SimpleBuildingCreator: React.FC = () => {
     configurationName: string,
     run: Run,
     buildingsForSnapshot?: BuildingModel[],
-    options?: { recordInGraph?: boolean; useGhosting?: boolean }
+    options?: {
+      recordInGraph?: boolean; useGhosting?: boolean;
+      /** The option to run again in place, when the scene has no changes on it (#125); otherwise a new option. */
+      rerunNodeId?: string;
+    }
   ) => {
     const snapshotBuildings = buildingsForSnapshot && buildingsForSnapshot.length > 0
       ? buildingsForSnapshot
@@ -397,7 +401,16 @@ export const SimpleBuildingCreator: React.FC = () => {
     };
 
     let pendingNodeId: string | null = null;
-    if (shouldStoreFirstRunOnBaseline) {
+    const rerunNode = options?.rerunNodeId ? graph.nodes.find(node => node.id === options.rerunNodeId) : undefined;
+    if (shouldRecordInGraph && rerunNode) {
+      // The option runs again in place: its earlier results and energy figures go, so a failed rerun leaves no stale numbers.
+      designExplorationService.updateNodeSnapshot(rerunNode.id, {
+        metrics: { ...initialMetrics, heatingDemand: undefined, coolingDemand: undefined, totalEnergy: undefined, embodiedCarbonBreakdown: undefined },
+        daylightRun: { status: 'queued', updatedAt: now },
+        daylightResultsByBuildingId: {},
+      });
+      pendingNodeId = rerunNode.id;
+    } else if (shouldStoreFirstRunOnBaseline) {
       designExplorationService.updateNodeSnapshot('baseline', {
         // The baseline takes the first run's name, so messages name the run (to review when the baseline is redefined, #43).
         name: configurationName,
@@ -535,6 +548,9 @@ export const SimpleBuildingCreator: React.FC = () => {
     setEngineUnavailableNoticeKey(null);
 
     const runSnapshot = captureSnapshot();
+    // No changes on the current option: its studies run again in place (#125); with changes, the draft becomes a new option.
+    const optionToRerun = designExplorationService.getCurrentNode();
+    const rerunNodeId = optionToRerun && !modelDiffers(runSnapshot, optionToRerun.buildings) ? optionToRerun.id : undefined;
     const targetBuilding = runSnapshot.find(building => building.id === selectedBuildingRef.current?.id)
       ?? runSnapshot[0];
     if (!targetBuilding) {
@@ -559,7 +575,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const energyAbortController = run.energy;
     energyAbortControllerRef.current = energyAbortController;
 
-    const daylightPromise = runDaylightSimulation(targetBuilding, name, run, runSnapshot);
+    const daylightPromise = runDaylightSimulation(targetBuilding, name, run, runSnapshot, { rerunNodeId });
     // The run's node says its energy study is on its way, and for which building; otherwise the design history offers Run on
     // the node, which would abort this study. runDaylightSimulation creates the node before its first await.
     const runNodeId = designExplorationService.getCurrentNode()?.id;
@@ -1100,6 +1116,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         isOpen={showSaveConfigDialog}
         onClose={() => setShowSaveConfigDialog(false)}
         onSave={handleSaveConfigurationConfirm}
+        rerunOf={!liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption) } : undefined}
       />
 
       {/* Import Configuration Dialog */}

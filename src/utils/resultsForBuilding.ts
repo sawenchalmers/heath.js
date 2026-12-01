@@ -82,6 +82,17 @@ export const runBeforeSnapshot = (node: DesignNode | null | undefined) => {
 export const studiesBeforeSnapshot = (earlier: { daylight?: unknown; energy?: unknown }) =>
   earlier.daylight && earlier.energy ? 'daylight and energy studies' : earlier.daylight ? 'daylight study' : 'energy study';
 
+/**
+ * When an option was last simulated, as people read it, and whether that was before the snapshot it was opened from
+ * (whose results aren't kept); undefined if it never was. A run in this session counts once its daylight study started.
+ */
+export const lastSimulated = (node: DesignNode): { at: string; beforeSnapshot: boolean } | undefined => {
+  if (node.daylightRun && node.daylightRun.status !== 'idle' && node.daylightRun.updatedAt) {
+    return { at: formatRunTime(node.daylightRun.updatedAt), beforeSnapshot: false };
+  }
+  return node.previousRun ? { at: formatRunTime(node.previousRun.ranAt), beforeSnapshot: true } : undefined;
+};
+
 /** When a run happened, as people read it, e.g. "8 Dec, 14:10". */
 export const formatRunTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

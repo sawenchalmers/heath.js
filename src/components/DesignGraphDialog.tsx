@@ -347,11 +347,21 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                       Current Design
                     </span>
                   )}
-                  
                   {liveDraftOf === selectedNode.id && (
                     <p className="text-[11px] text-slate-600">Your changes to this option are in its draft. Reinstating the option goes back to it; the changes stay in the draft.</p>
                   )}
                 </div>
+
+                {/* At the top, where it's seen without scrolling (first test feedback, #101 finding 9). */}
+                {(selectedNode.id !== graph.currentNodeId || liveDraftOf === selectedNode.id) && (
+                  <button
+                    onClick={handleReinstateConfiguration}
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Reinstate Configuration</span>
+                  </button>
+                )}
 
                 {(() => {
                   const earlier = runBeforeSnapshot(selectedNode);
@@ -501,16 +511,6 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     <span className="font-semibold text-slate-800">{selectedNode.buildings.length}</span>
                   </div>
                 </div>
-
-                {(selectedNode.id !== graph.currentNodeId || liveDraftOf === selectedNode.id) && (
-                  <button
-                    onClick={handleReinstateConfiguration}
-                    className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    <span>Reinstate Configuration</span>
-                  </button>
-                )}
               </div>
             ) : (
               <div className="mt-16 px-5 text-center text-slate-500">
