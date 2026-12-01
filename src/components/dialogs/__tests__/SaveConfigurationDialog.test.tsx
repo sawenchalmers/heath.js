@@ -49,4 +49,12 @@ describe('SaveConfigurationDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
     expect(onSave).toHaveBeenCalledWith('Existing block');
   });
+
+  it('keeps a typed name while it is open, even if the default changes meanwhile', () => {
+    const onSave = vi.fn(() => Promise.resolve());
+    const { rerender } = render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} defaultName="Design 03" />);
+    fireEvent.change(screen.getByLabelText('Design name'), { target: { value: 'Taller' } });
+    rerender(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} defaultName="Design 04" />);
+    expect(screen.getByLabelText('Design name')).toHaveValue('Taller');
+  });
 });

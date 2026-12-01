@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Play, Save, X } from 'lucide-react';
 
 interface SaveConfigurationDialogProps {
@@ -25,9 +25,11 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
 }) => {
   const fallbackName = rerunOf ? rerunOf.name : defaultName;
   const [configName, setConfigName] = useState(fallbackName);
-  // Filled in each time the dialog opens: the option's name for a rerun, otherwise the next default name.
+  // Filled in each time the dialog opens (not while it's open): the option's name for a rerun, otherwise the next default.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (isOpen) setConfigName(fallbackName);
+    if (isOpen && !wasOpen.current) setConfigName(fallbackName);
+    wasOpen.current = isOpen;
   }, [isOpen, fallbackName]);
 
   /** Start the run with the name given, or the filled-in one if the field was emptied. */
