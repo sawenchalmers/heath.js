@@ -18,7 +18,11 @@ export type ApiResponse = { status: number; body: unknown };
 
 const error = (status: number, reason: string): ApiResponse => ({ status, body: { error: reason } });
 
-/** The CID as one spelling (trimmed, lowercase, as the front page's admin page does), or undefined if missing. */
+/**
+ * The CID as one spelling (trimmed, lowercase, as the front page's admin page does), or undefined if missing. The header
+ * is trusted because the front page's Apache *replaces* it (`RequestHeader set`) with the logged-in user; a request
+ * repeating it would otherwise arrive as one joined value ("abcde, fghij").
+ */
 export const userOf = (header: string | undefined): string | undefined => header?.trim().toLowerCase() || undefined;
 
 /** Whether a value has a session's outline; heath.js's reader checks the rest when it opens the project. */

@@ -15,7 +15,7 @@ COPY package.json api.ts projects.ts server.ts main.ts ./
 # /data belongs to the image's ordinary user, so a new, empty volume mounted there is writable by it.
 RUN mkdir /data && chown node:node /data
 USER node
-ENV NODE_ENV=production HEATH_DB=/data/heath.db PORT=8080
+ENV NODE_ENV=production HEATH_DB=/data/heath.db PORT=8080 HOST=0.0.0.0
 EXPOSE 8080
 VOLUME /data
 
