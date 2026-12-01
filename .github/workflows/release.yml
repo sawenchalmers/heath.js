@@ -3,8 +3,10 @@
 #   Pull request to main:  test → version check → build the image (not published)
 #   Push to main (merge):  test → version check → build and publish the image → tag vX.Y.Z
 #
+# Two images: the app (heath.js) and heath-backend, which saves projects (backend/, #56).
 # Publishing uses the run's own GITHUB_TOKEN, so no secrets are needed. The server pulls
-# ghcr.io/sawenchalmers/heath.js:latest by itself; GitHub never connects to it.
+# ghcr.io/sawenchalmers/heath.js:latest and heath-backend:latest by itself; GitHub never
+# connects to it.
 
 name: Release
 
@@ -28,6 +30,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/sawenchalmers/heath.js
+  BACKEND_IMAGE: ghcr.io/sawenchalmers/heath-backend
 
 jobs:
   test:
@@ -113,6 +116,22 @@ jobs:
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # heath-backend, with the same version; its build context is only backend/.
+      - name: Build the backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.BACKEND_IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
       - name: Tag the release
         if: github.event_name == 'push'
