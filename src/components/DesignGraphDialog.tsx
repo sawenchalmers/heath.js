@@ -18,7 +18,7 @@ interface DesignGraphDialogProps {
   onDiscardDraft?: (optionId: string) => void;
   /** The current option, while the scene differs from it: its draft is where you are (#125). */
   liveDraftOf?: string;
-  /** The latest draft notice (#125), shown in the footer while the dialog covers the notice column. */
+  /** The latest draft or project notice (#125, #56), shown in the footer while the dialog covers the notice column. */
   notice?: string;
   onRunEnergySimulation?: (nodeId: string) => void;
   energySimAvailable?: boolean;

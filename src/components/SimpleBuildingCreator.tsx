@@ -1284,7 +1284,8 @@ export const SimpleBuildingCreator: React.FC = () => {
         onOpenDraft={handleOpenDraft}
         onDiscardDraft={handleDiscardDraft}
         liveDraftOf={liveDraftOf}
-        notice={draftNotice?.message}
+        // The newest of the draft and project notices (their keys are when they were shown): the dialog covers the column.
+        notice={(projectNotice && (!draftNotice || projectNotice.key > draftNotice.key) ? projectNotice : draftNotice)?.message}
         energySimAvailable={true}
         runBlockedReason={runBlockedReason}
         onRunEnergySimulation={async (nodeId) => {
