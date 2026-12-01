@@ -461,8 +461,6 @@ export function useWorkspaceEditor(options: Options) {
       history.current.record(label, snapshot, snapshot, selectedId.current, sideEffects);
       refreshHistory(n => n + 1);
     },
-    /** How many steps undo can take back now (read live, e.g. to tell whether a newer step was recorded since). */
-    undoStepCount: () => history.current.size,
     /** Add what else the last undo step changed, found out after it was recorded; false if there's none. */
     attachToLastStep: (sideEffects: WorkspaceSideEffects) => history.current.attachToLast(sideEffects),
     /** Replace every building with `models` as one undoable step called `label`. */

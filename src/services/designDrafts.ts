@@ -14,8 +14,10 @@ export const optionHasRun = (option: Pick<DesignNode, 'daylightRun' | 'energyRun
   const ran = (status?: string) => status === 'complete' || status === 'queued' || status === 'running';
   return ran(option.daylightRun?.status) || ran(option.energyRun?.status)
     || option.previousRun?.daylight?.status === 'complete' || option.previousRun?.energy?.status === 'complete'
-    // Results it still has count too, e.g. after a rerun that was cancelled.
-    || Object.keys(option.daylightResultsByBuildingId ?? {}).length > 0 || option.metrics?.totalEnergy !== undefined;
+    // Results it still has count too, e.g. after a rerun that was cancelled; daylight results only while its daylight
+    // run hasn't failed, since a new option starts with its parent's results copied in.
+    || (option.daylightRun?.status !== 'failed' && Object.keys(option.daylightResultsByBuildingId ?? {}).length > 0)
+    || option.metrics?.totalEnergy !== undefined;
 };
 
 /**

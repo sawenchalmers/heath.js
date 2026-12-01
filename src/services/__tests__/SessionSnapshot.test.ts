@@ -170,6 +170,7 @@ describe('importedBuildings', () => {
     expect(() => importedBuildings(withChange({ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 8 }] }), defaults))
       .toThrow(/Building 1: point 1 has no z\. Import geometry reads x, y and z/);
   });
+});
 
 describe('nameless buildings', () => {
   it('get the same name in an option and in the scene opened from it, so no draft appears', () => {
@@ -180,5 +181,14 @@ describe('nameless buildings', () => {
     expect(opened.graph.nodes[0].buildings[0].name).toBe('Building 1');
     expect(modelDiffers(opened.sceneBuildings, opened.graph.nodes[0].buildings)).toBe(false);
   });
-});
+
+  it('name each nameless building once, by id, across options and drafts, skipping names already used', () => {
+    const named = (id: string, x0: number, name?: string) => ({ ...building(id, x0), name } as BuildingModel);
+    const option: DesignNode = { ...baseline, buildings: [named('a', 0, ''), named('b', 10, ''), named('c', 20, 'Building 1')] };
+    // The scene (a draft) deleted building a: b must keep its name, not move up to a's.
+    const opened = openSession(readSession(writeSession({ graph: { nodes: [option], edges: [], currentNodeId: 'baseline' },
+      sceneBuildings: [option.buildings[1], option.buildings[2]], appVersion: '0.3.0' })), defaults);
+    expect(opened.graph.nodes[0].buildings.map(b => b.name)).toEqual(['Building 2', 'Building 3', 'Building 1']);
+    expect(opened.sceneBuildings.map(b => b.name)).toEqual(['Building 3', 'Building 1']);
+  });
 });

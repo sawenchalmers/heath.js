@@ -57,7 +57,9 @@ describe('optionHasRun', () => {
     expect(optionHasRun({ previousRun: { ranAt: '2026-12-01T10:20:00Z', daylight: { status: 'complete' } } })).toBe(true);
     expect(optionHasRun({ previousRun: { ranAt: '2026-12-01T10:20:00Z', daylight: { status: 'failed' } } })).toBe(false);
     // Results it still has count too, e.g. after a rerun that was cancelled.
-    expect(optionHasRun({ daylightRun: { status: 'failed' }, daylightResultsByBuildingId: { a: {} as never } })).toBe(true);
+    expect(optionHasRun({ daylightRun: { status: 'idle' }, daylightResultsByBuildingId: { a: {} as never } })).toBe(true);
+    // A new option starts with its parent's results copied in: they don't count once its own daylight run failed.
+    expect(optionHasRun({ daylightRun: { status: 'failed' }, daylightResultsByBuildingId: { a: {} as never } })).toBe(false);
     expect(optionHasRun({ energyRun: { status: 'idle' }, metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0, totalEnergy: 80 } })).toBe(true);
   });
 });

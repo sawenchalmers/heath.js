@@ -74,12 +74,10 @@ describe('DesignGraphDialog energy cards', () => {
   });
 
 
-  it('shows the latest draft notice in its footer, with Undo while it applies', () => {
-    const onUndo = vi.fn();
+  it('shows the latest draft notice in its footer', () => {
     render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined}
-      notice={{ message: 'Draft of “One” discarded.', onUndo }} />);
-    expect(screen.getByText('Draft of “One” discarded.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(onUndo).toHaveBeenCalledOnce();
+      notice="Draft of “One” discarded. Ctrl+Z to undo." />);
+    expect(screen.getByText('Draft of “One” discarded. Ctrl+Z to undo.')).toBeInTheDocument();
+    expect(screen.queryByText(/design options? saved/)).toBeNull();
   });
 });

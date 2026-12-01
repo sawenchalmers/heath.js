@@ -47,6 +47,7 @@ import { DaylightLegend } from './model/DaylightLegend';
 import { DesignGraphOverviewCard } from './model/DesignGraphOverviewCard';
 import { EngineUnavailableNotice, SIMULATIONS_UNAVAILABLE_MESSAGE } from './model/EngineUnavailableNotice';
 import { DraftNotice } from './model/DraftNotice';
+import type { EnergyRunMetadata } from '../types/designExploration';
 import { simulationCoordinator } from '../services/SimulationCoordinator';
 
 type DaylightLegendState = {
@@ -54,6 +55,18 @@ type DaylightLegendState = {
   isVisible: boolean;
 };
 
+
+/**
+ * A run record to put back after a rerun: one of a study that was on its way (queued or running) becomes idle, since it
+ * isn't any more, keeping the rest (e.g. which building it was for), as settleUnfinishedRuns does.
+ */
+const settledRecord = <T extends { status: string; stage?: string }>(record: T | undefined): T | undefined =>
+  record && (record.status === 'queued' || record.status === 'running') ? { ...record, status: 'idle', stage: undefined } : record;
+
+/** An energy record that replaces the one on the option completely (updateNode merges, which would keep the queued run's fields). */
+const wholeEnergyRecord = (record: Partial<EnergyRunMetadata> & { status: EnergyRunMetadata['status'] }): EnergyRunMetadata => ({
+  buildingId: undefined, inputFingerprint: undefined, stage: undefined, error: undefined, monthlyHeatBalance: undefined, ...record,
+});
 
 export const SimpleBuildingCreator: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -76,8 +89,7 @@ export const SimpleBuildingCreator: React.FC = () => {
   /** Set when "Run studies" found no engine; a new value remounts the notice, restarting its timer. Null hides it. */
   const [engineUnavailableNoticeKey, setEngineUnavailableNoticeKey] = useState<number | null>(null);
   /** What happened to a draft (#125), and whether undo brings it back; a new key shows it again. */
-  // `undoAt` is the number of undo steps when the notice was shown: its Undo is offered only while that's still so.
-  const [draftNotice, setDraftNotice] = useState<{ key: number; message: string; undoAt?: number } | null>(null);
+  const [draftNotice, setDraftNotice] = useState<{ key: number; message: string } | null>(null);
   const [simulationProgress, setSimulationProgress] = useState<{ daylight: SimulationTaskState; energy: SimulationTaskState } | null>(null);
   const [daylightResultsByBuildingId, setDaylightResultsByBuildingId] = useState<Record<string, DaylightRunSummary>>({});
   const analysisCacheRef = useRef(new Map<string, { id: string; result: DaylightRunSummary }>());
@@ -296,15 +308,10 @@ export const SimpleBuildingCreator: React.FC = () => {
       undo: () => designExplorationService.restoreDraft(earlierDraft),
       redo: () => { designExplorationService.discardDraft(optionId); },
     });
-    setDraftNotice({ key: Date.now(), message: `This change replaced the earlier draft of “${designExplorationService.getCurrentNode()?.name ?? ''}”.`,
-      ...(undoable ? { undoAt: editor.undoStepCount() } : {}) });
+    // Undo is the app's own (Ctrl+Z, or the toolbar's Undo): right after this change, it takes back exactly this step.
+    setDraftNotice({ key: Date.now(), message: `This change replaced the earlier draft of “${designExplorationService.getCurrentNode()?.name ?? ''}”.${undoable ? ' Ctrl+Z to undo.' : ''}` });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when a new draft starts, not when the editor changes
   }, [liveDraftOf]);
-
-  /** The draft notice's Undo: only while no newer step was recorded since, so it undoes exactly what the notice is about. */
-  const undoFromDraftNotice = draftNotice?.undoAt !== undefined && draftNotice.undoAt === editor.undoStepCount()
-    ? () => { setDraftNotice(null); editor.undo(); }
-    : undefined;
 
   // An option that hasn't run is edited directly: the scene's changes go into the option itself, so no draft appears.
   useEffect(() => {
@@ -322,6 +329,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     const stopRunsAndSwapHistory = () => {
       runTracker.cancelCurrentRun();
       energyAbortControllerRef.current?.abort();
+      // The run just cancelled has nothing left to retry in the history that comes back.
+      setSimulationProgress(null);
       swapHistory();
     };
     editor.replaceAll(opened.sceneBuildings, 'Open snapshot', { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
@@ -420,7 +429,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     let pendingNodeId: string | null = null;
     const rerunNode = options?.rerunNodeId ? graph.nodes.find(node => node.id === options.rerunNodeId) : undefined;
     // A rerun that doesn't complete puts the option's earlier daylight record back (its results stay until replaced).
-    const earlierDaylightRun = shouldRecordInGraph && rerunNode ? rerunNode.daylightRun : undefined;
+    const earlierDaylightRun = shouldRecordInGraph && rerunNode ? settledRecord(rerunNode.daylightRun) : undefined;
     if (shouldRecordInGraph && rerunNode) {
       // The option runs again in place. Its earlier results and energy figures stay until the new ones arrive, so a
       // cancelled or failed rerun doesn't lose them.
@@ -591,7 +600,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     // the node, which would abort this study. runDaylightSimulation creates the node before its first await.
     const runNodeId = designExplorationService.getCurrentNode()?.id;
     // A rerun that doesn't complete puts the option's earlier energy record back.
-    const earlierEnergyRun = rerunNodeId ? designExplorationService.getCurrentNode()?.energyRun : undefined;
+    const earlierEnergyRun = rerunNodeId ? settledRecord(designExplorationService.getCurrentNode()?.energyRun) : undefined;
     const runGeneration = designExplorationService.graphGeneration;
     const runNodeIsOpen = () => Boolean(runNodeId) && designExplorationService.graphGeneration === runGeneration;
     const energyStage = `Simulating ${targetBuilding.name || 'the building'}`;
@@ -623,7 +632,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       // A cancelled run leaves no study "on its way" behind, unless an energy rerun has taken the node over.
       const runNode = designExplorationService.getGraph().nodes.find(node => node.id === runNodeId);
       if (runNodeId && runNodeIsOpen() && runNode?.energyRun?.status === 'queued' && runNode.energyRun.stage === energyStage) {
-        designExplorationService.updateNode(runNodeId, { energyRun: earlierEnergyRun ?? { status: 'idle', stage: undefined } });
+        designExplorationService.updateNode(runNodeId, { energyRun: wholeEnergyRecord(earlierEnergyRun ?? { status: 'idle' }) });
       }
       return;
     }
@@ -647,7 +656,9 @@ export const SimpleBuildingCreator: React.FC = () => {
     } else if (node && energySettled.status === 'rejected') {
       designExplorationService.updateNode(node.id, {
         // A rerun that failed leaves the option's earlier record (the progress card shows the failure).
-        energyRun: earlierEnergyRun ?? { status: 'failed', buildingId: targetBuilding.id, stage: undefined, error: energySettled.reason instanceof Error ? energySettled.reason.message : 'Energy simulation failed.' },
+        energyRun: rerunNodeId
+          ? wholeEnergyRecord(earlierEnergyRun ?? { status: 'idle' })
+          : { status: 'failed', buildingId: targetBuilding.id, stage: undefined, error: energySettled.reason instanceof Error ? energySettled.reason.message : 'Energy simulation failed.' },
       });
     }
   };
@@ -742,7 +753,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       const option = designExplorationService.getCurrentNode();
       if (option) {
         editor.replaceAll(option.buildings, 'Discard draft');
-        setDraftNotice({ key: Date.now(), message: `Draft of “${option.name}” discarded.`, undoAt: editor.undoStepCount() });
+        setDraftNotice({ key: Date.now(), message: `Draft of “${option.name}” discarded. Ctrl+Z to undo.` });
       }
       return;
     }
@@ -754,7 +765,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         redo: () => { designExplorationService.discardDraft(optionId); },
       });
       const optionName = designExplorationService.getGraph().nodes.find(node => node.id === optionId)?.name ?? '';
-      setDraftNotice({ key: Date.now(), message: `Draft of “${optionName}” discarded.`, undoAt: editor.undoStepCount() });
+      setDraftNotice({ key: Date.now(), message: `Draft of “${optionName}” discarded. Ctrl+Z to undo.` });
     }
   };
 
@@ -1119,7 +1130,7 @@ export const SimpleBuildingCreator: React.FC = () => {
               <div className="model-notice-column absolute z-40 flex w-[296px] flex-col gap-2">
                 {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} onDismiss={handleDismissProgress} onRetry={() => void handleSaveConfigurationConfirm(lastRunNameRef.current)} />}
                 {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
-                {draftNotice && <DraftNotice key={draftNotice.key} message={draftNotice.message} onDismiss={() => setDraftNotice(null)} onUndo={undoFromDraftNotice} />}
+                {draftNotice && <DraftNotice key={draftNotice.key} message={draftNotice.message} onDismiss={() => setDraftNotice(null)} />}
               </div>
             )}
 
@@ -1193,7 +1204,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         onOpenDraft={handleOpenDraft}
         onDiscardDraft={handleDiscardDraft}
         liveDraftOf={liveDraftOf}
-        notice={draftNotice ? { message: draftNotice.message, onUndo: undoFromDraftNotice } : undefined}
+        notice={draftNotice?.message}
         energySimAvailable={true}
         onRunEnergySimulation={async (nodeId) => {
           const node = designExplorationService.getGraph().nodes.find(n => n.id === nodeId);

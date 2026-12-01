@@ -155,11 +155,22 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
   const current = all.find(node => node.id === session.history.currentNodeId)!;
   const options = all.filter(node => !node.draft);
   /**
-   * A node's buildings as heath.js's models. A building without a name gets one by its place ("Building 1", ...), so an
-   * option and the scene opened from it name it the same (the scene would otherwise make up a name of its own).
+   * A name for each building without one ("Building 1", ...), the same for its id in every option and draft, so an
+   * option and the scene opened from it name it the same (the scene would otherwise make up a name of its own). Numbered
+   * in order of first appearance, skipping names other buildings already have.
    */
+  const namesForNameless = new Map<string, string>();
+  const usedNames = new Set(all.flatMap(node => node.buildings.map(b => b.name).filter((name): name is string => Boolean(name))));
+  let nextNumber = 1;
+  for (const b of all.flatMap(node => node.buildings)) {
+    if (b.name || namesForNameless.has(b.id)) continue;
+    while (usedNames.has(`Building ${nextNumber}`)) nextNumber += 1;
+    namesForNameless.set(b.id, `Building ${nextNumber}`);
+    usedNames.add(`Building ${nextNumber}`);
+  }
+  /** A node's buildings as heath.js's models, nameless ones named as above. */
   const toBuildings = (buildings: SessionBuilding[]) =>
-    buildings.map((b, index) => sessionToBuilding(b.name ? b : { ...b, name: `Building ${index + 1}` }, defaults));
+    buildings.map(b => sessionToBuilding(b.name ? b : { ...b, name: namesForNameless.get(b.id) }, defaults));
   const toNode = (node: SessionNode): DesignNode => ({
     id: node.id, name: node.name ?? 'Design option', timestamp: new Date(node.createdAt ?? session.savedAt),
     buildings: toBuildings(node.buildings),

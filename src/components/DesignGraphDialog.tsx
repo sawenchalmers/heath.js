@@ -18,8 +18,8 @@ interface DesignGraphDialogProps {
   onDiscardDraft?: (optionId: string) => void;
   /** The current option, while the scene differs from it: its draft is where you are (#125). */
   liveDraftOf?: string;
-  /** The latest draft notice (#125), shown in the footer while the dialog covers the notice column, with Undo if it still applies. */
-  notice?: { message: string; onUndo?: () => void };
+  /** The latest draft notice (#125), shown in the footer while the dialog covers the notice column. */
+  notice?: string;
   onRunEnergySimulation?: (nodeId: string) => void;
   energySimAvailable?: boolean;
 }
@@ -513,10 +513,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
         <div className="border-t border-slate-200 bg-slate-50/80 px-5 py-3">
           <div className="flex items-center justify-between text-[11px] text-slate-500">
             {notice ? (
-              <span role="status" className="flex items-center gap-2 text-slate-700">
-                {notice.message}
-                {notice.onUndo && <button type="button" onClick={notice.onUndo} className="font-semibold text-blue-700 hover:underline">Undo</button>}
-              </span>
+              <span role="status" className="text-slate-700">{notice}</span>
             ) : (
               <span>{graph.nodes.length} {graph.nodes.length === 1 ? 'design option' : 'design options'} saved</span>
             )}
