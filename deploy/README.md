@@ -7,16 +7,17 @@ How the deployed heath.js is set up and maintained. Server details (host names, 
 ```
 browser ─▶ front page ─┬─ /heath/…      ─▶ heath-frontend ─▶ heath.js image: serves the app, and forwards
                        │                                     /heath/proxy/… to EPSM, the climate site and the engine
-                       └─ /heath/api/…  ─▶ heath-backend  ─▶ reserved for Heath's own server side (placeholder for now)
+                       └─ /heath/api/…  ─▶ heath-backend  ─▶ heath-backend image: saves each user's project (#56),
+                                                             in a SQLite file on the volume heath-data
 
-GitHub ─ every merge to main ─▶ ghcr.io/sawenchalmers/heath.js:<version> and :latest
-VM     ─ podman auto-update  ─▶ pulls a new :latest and restarts heath-frontend
+GitHub ─ every merge to main ─▶ ghcr.io/sawenchalmers/heath.js and heath-backend, :<version> and :latest
+VM     ─ podman auto-update  ─▶ pulls a new :latest and restarts heath-frontend or heath-backend
 ```
 
 - **The front page** handles HTTPS, login and access, and forwards requests to the two services below. It is maintained separately and not described here. Who may use Heath is managed on the front page.
 - **Two Podman Quadlet services** are set up for Heath: `heath-frontend` and `heath-backend`. Their unit files (`.container`) are in `/etc/containers/systemd/`, but they are managed by the front page's set-up (`SB-Chalmers/ace-apps`), which overwrites the VM's copies: make lasting changes there. An edit on the VM only lasts until the next set-up run. They are hardened: each runs in its own user namespace with all capabilities dropped and no new privileges, and only listens on the VM itself.
 - **`heath-frontend` runs the heath.js image.** It serves the app and forwards everything under `/proxy/` to outside services: EPSM, the climate site and the simulation engine (heath-engine, on its own machine; see [Connecting the engine](#connecting-the-engine)).
-- **`heath-backend` is reserved for Heath's own server-side parts,** such as the database for saving projects (#56). Until those exist it runs a placeholder; nothing in the app calls `/heath/api/…`.
+- **`heath-backend` runs the heath-backend image** (`backend/` in this repository): it saves each user's project (#56), see [heath-backend](#heath-backend).
 - **GitHub never connects to the VM.** The VM pulls the public image itself.
 
 ### What the image must do (and does)
@@ -47,16 +48,15 @@ Done once (it starts out with an nginx placeholder). As an administrator on the 
    ```
 4. Open Heath through the front page and check the version badge.
 
-### heath-backend's placeholder
+### heath-backend
 
-`heath-backend` should run its placeholder image until Heath has server-side parts. If it still points at heath.js (as in the first set-up, before the forwarding moved to `heath-frontend`), switch it back, **after** a heath.js version that uses `/proxy/` (0.2.5 or later) is live:
+`heath-backend` saves each user's project: one per user, named by the CID in the `X-Ace-User` header that the front page sets after the login. The calls and the decisions behind them are on [#56](https://github.com/sawenchalmers/heath.js/issues/56). It is published like the app, as `ghcr.io/sawenchalmers/heath-backend`, with the same version, and the VM updates it the same way.
 
-1. In `/etc/containers/systemd/heath-backend.container`, set:
-   ```ini
-   Image=docker.io/nginxinc/nginx-unprivileged:stable-alpine
-   ```
-2. `sudo systemctl daemon-reload && sudo systemctl restart heath-backend.service`
-3. Check: `sudo podman ps --format "{{.Names}}  {{.Image}}"` shows the placeholder for `heath-backend`, and Heath's weather and construction choices still work through the front page.
+- **The data** is one SQLite file, `heath.db`, in the named volume `heath-data` (mounted at `/data`; `sudo podman volume inspect heath-data` shows where it is on the VM). It holds each user's CID and their design, no results. The volume outlives every new image; **removing it deletes every project**, and so does `podman system prune --volumes`.
+- **The unit file** (in `ace-apps`) mounts the volume with `:U`, which hands it to the container's user at each start: `UserNS=auto` can give a recreated container different user IDs, which would otherwise leave the file unwritable.
+- **After a deploy or an update,** `sudo journalctl -u heath-backend -f` shows one line per call (no CIDs), e.g. `PUT /api/project 200 4 ms` when a run is saved. Through the front page, `/heath/api/me` shows the logged-in CID.
+- **Backups** use SQLite's own backup command while the backend runs, not a plain copy: recent saves can still be in `heath.db-wal` next to it. Backups and a tested restore are needed before students store work (#56).
+- **The first switch** from the placeholder (an nginx image) to this image happens through `ace-apps`, after a heath.js release that publishes heath-backend: its unit file gets the image and the volume. Don't switch it back to the placeholder: the app would stop saving.
 
 ## Connecting the engine
 
