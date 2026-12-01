@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertCircle, Check, Cloud, CloudOff, Loader2, X } from 'lucide-react';
 import { isSimulationInProgress } from '../../utils/simulationProgress';
+import type { ProjectSaveState } from '../../services/savedProject';
 
 export type SimulationTaskStatus = 'preparing' | 'queued' | 'running' | 'complete' | 'failed' | 'skipped';
 
@@ -9,8 +10,6 @@ export interface SimulationTaskState {
   message?: string;
 }
 
-/** Saving the run to the user's project (#56). */
-export type ProjectSaveState = 'saving' | 'saved' | 'failed';
 
 interface SimulationProgressCardProps {
   daylight: SimulationTaskState;
@@ -48,6 +47,7 @@ const ProjectSaveLine = ({ state }: { state: ProjectSaveState }) => (
     {state === 'saving' && <><Loader2 className="h-3 w-3 shrink-0 animate-spin" />Saving to your project…</>}
     {state === 'saved' && <><Cloud className="h-3 w-3 shrink-0 text-emerald-600" />Saved to your project</>}
     {state === 'failed' && <><CloudOff className="h-3 w-3 shrink-0 text-rose-600" />Not saved · download a snapshot to keep your progress</>}
+    {state === 'kept' && <><Cloud className="h-3 w-3 shrink-0" />Not saved · you have a saved project, which was kept</>}
   </p>
 );
 

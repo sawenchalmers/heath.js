@@ -22,6 +22,8 @@ interface DesignGraphDialogProps {
   notice?: string;
   onRunEnergySimulation?: (nodeId: string) => void;
   energySimAvailable?: boolean;
+  /** Why Run is unavailable for now, e.g. while the saved project's Continue offer is open. */
+  runBlockedReason?: string;
 }
 
 export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
@@ -34,6 +36,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   notice,
   onRunEnergySimulation,
   energySimAvailable = false,
+  runBlockedReason,
 }) => {
   const GRAPH_WIDTH = 600;
   const GRAPH_HEIGHT = 400;
@@ -455,9 +458,9 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     {(!selectedNode.energyRun || selectedNode.energyRun.status === 'idle' || selectedNode.energyRun.status === 'failed') && (
                       <button
                         onClick={() => onRunEnergySimulation?.(selectedNode.id)}
-                        disabled={!energySimAvailable}
+                        disabled={!energySimAvailable || Boolean(runBlockedReason)}
                         className="flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-500"
-                        title={energySimAvailable ? 'Run EnergyPlus via EPSM' : 'Energy simulation backend not yet available'}
+                        title={runBlockedReason ?? (energySimAvailable ? 'Run EnergyPlus via EPSM' : 'Energy simulation backend not yet available')}
                       >
                         <Zap className="h-3.5 w-3.5" />
                         <span>Run</span>

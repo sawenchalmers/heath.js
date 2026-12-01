@@ -40,6 +40,27 @@ describe('createProjectClient', () => {
     await expect(createProjectClient('/', vi.fn().mockResolvedValue(json(404, { error: 'no such call' }))).me()).rejects.toMatchObject({ status: 404 });
   });
 
+  it("refuses a successful answer that isn't the backend's", async () => {
+    const page = new Response('<html>Log in</html>', { status: 200 });
+    await expect(createProjectClient('/', vi.fn().mockResolvedValue(page)).save(session('a'))).rejects.toBeInstanceOf(ProjectClientError);
+    await expect(createProjectClient('/', vi.fn().mockResolvedValue(json(200, { ok: true }))).save(session('a'))).rejects.toBeInstanceOf(ProjectClientError);
+    await expect(createProjectClient('/', vi.fn().mockResolvedValue(json(200, { savedAt: 't' }))).read()).rejects.toBeInstanceOf(ProjectClientError);
+  });
+
+  it(`takes only the backend's own 404 for "nothing saved"`, async () => {
+    const page404 = new Response('<html>Not Found</html>', { status: 404 });
+    await expect(createProjectClient('/', vi.fn().mockResolvedValue(page404)).read()).rejects.toMatchObject({ status: 404, fromBackend: false });
+    expect(await createProjectClient('/', vi.fn().mockResolvedValue(json(404, { error: 'no project saved yet' }))).read()).toBeNull();
+  });
+
+  it('gives up on a backend that takes too long', async () => {
+    // A fetch that never answers, but stops when its signal does.
+    const hanging = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+    }));
+    await expect(createProjectClient('/', hanging, 20).read()).rejects.toMatchObject({ status: 0 });
+  });
+
   it('turns an unreachable backend or a non-JSON answer into an error', async () => {
     await expect(createProjectClient('/', vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))).read())
       .rejects.toMatchObject({ status: 0 });
@@ -70,12 +91,23 @@ describe('createProjectSaver', () => {
     expect(pending.map(p => p.session.savedAt)).toEqual(['1', '3']);
     pending[1].finish();
     await flush();
-    expect(results).toEqual([{ savedAt: '1' }, { savedAt: '3' }]);
+    // Only the newest save's outcome: 1's answer came while 3 was waiting.
+    expect(results).toEqual([{ savedAt: '3' }]);
     saver.save(session('4'));
     expect(pending.map(p => p.session.savedAt)).toEqual(['1', '3', '4']);
   });
 
-  it('reports a failed save and goes on with the next', async () => {
+  it('reports a failed save when nothing else is waiting', async () => {
+    const { save, pending } = controlledSave();
+    const results: unknown[] = [];
+    const saver = createProjectSaver(save, outcome => results.push(outcome));
+    saver.save(session('1'));
+    pending[0].fail();
+    await flush();
+    expect(results).toEqual([{ error: new Error('down') }]);
+  });
+
+  it('goes on with the next after a failed save, and reports only the newest', async () => {
     const { save, pending } = controlledSave();
     const results: unknown[] = [];
     const saver = createProjectSaver(save, outcome => results.push(outcome));
@@ -85,6 +117,6 @@ describe('createProjectSaver', () => {
     await flush();
     pending[1].finish();
     await flush();
-    expect(results).toEqual([{ error: new Error('down') }, { savedAt: '2' }]);
+    expect(results).toEqual([{ savedAt: '2' }]);
   });
 });
