@@ -7,10 +7,12 @@ import { openProjectStore, type ProjectStore } from './projects.ts';
 let store: ProjectStore;
 let server: Server;
 let base: string;
+let logged: string[];
 
 beforeEach(async () => {
   store = openProjectStore(':memory:');
-  server = createBackendServer(store);
+  logged = [];
+  server = createBackendServer(store, line => logged.push(line));
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -47,6 +49,15 @@ describe('the backend over HTTP', () => {
     } as RequestInit);
     expect(streamed.status).toBe(413);
     expect((await fetch(`${base}/api/project`, { headers: { 'X-Ace-User': 'abcde' } })).status).toBe(404);
+  });
+
+  it('logs each call without the user or the query string', async () => {
+    await fetch(`${base}/api/me?cid=abcde`, { headers: { 'X-Ace-User': 'abcde' } });
+    await fetch(`${base}/api/project`);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(logged).toHaveLength(2);
+    expect(logged[0]).toMatch(/^GET \/api\/me 200 \d+ ms$/);
+    expect(logged[1]).toMatch(/^GET \/api\/project 401 \d+ ms$/);
   });
 
   it('ignores a query string', async () => {

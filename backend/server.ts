@@ -35,12 +35,18 @@ const answer = async (request: IncomingMessage, store: ProjectStore): Promise<Ap
   }, store);
 };
 
-/** The backend's HTTP server, not yet listening. No CORS headers, on purpose (see api.ts). */
-export const createBackendServer = (store: ProjectStore): Server => createServer((request, response) => {
+/**
+ * The backend's HTTP server, not yet listening. No CORS headers, on purpose (see api.ts). Each call is logged as one
+ * line (method, path, status, time taken), without the user: no CIDs in the logs (#55).
+ */
+export const createBackendServer = (store: ProjectStore, log: (line: string) => void = console.log): Server => createServer((request, response) => {
+  const started = performance.now();
+  const path = new URL(request.url ?? '/', 'http://backend').pathname;
+  response.on('finish', () => log(`${request.method} ${path} ${response.statusCode} ${Math.round(performance.now() - started)} ms`));
   answer(request, store)
     .catch(err => {
       // Logged without the user: no CIDs in the logs (#55).
-      console.error(`${request.method} ${request.url} failed:`, err);
+      console.error(`${request.method} ${path} failed:`, err);
       return { status: 500, body: { error: 'internal error' } } as ApiResponse;
     })
     .then(({ status, body }) => {
