@@ -132,14 +132,14 @@ describe('building summary actions', () => {
     const draft = createBuildingEditDraft(makeBuilding());
     const editor = { state: { tool: 'select', vertex: null } } as unknown as WorkspaceEditor;
     render(<BuildingEditPanel draft={draft} baseDraft={draft} editor={editor} onChange={vi.fn()} onReset={vi.fn()} onCommit={vi.fn()} onCancel={vi.fn()} ranBeforeSnapshotAt="8 Dec, 14:10" />);
-    expect(screen.getByRole('status')).toHaveTextContent("This option ran on 8 Dec, 14:10, before it was saved in a snapshot. Snapshots don't keep results");
+    expect(screen.getByRole('status')).toHaveTextContent("This option ran on 8 Dec, 14:10, before it was saved. Saved work doesn't keep results");
   });
 
   it('names the studies that ran before the snapshot, e.g. the daylight study left after an energy rerun', () => {
     const draft = createBuildingEditDraft(makeBuilding());
     const editor = { state: { tool: 'select', vertex: null } } as unknown as WorkspaceEditor;
     render(<BuildingEditPanel draft={draft} baseDraft={draft} editor={editor} onChange={vi.fn()} onReset={vi.fn()} onCommit={vi.fn()} onCancel={vi.fn()} ranBeforeSnapshotAt="8 Dec, 14:10" ranBeforeSnapshotStudies="daylight study" />);
-    expect(screen.getByRole('status')).toHaveTextContent("This option's daylight study ran on 8 Dec, 14:10, before it was saved in a snapshot.");
+    expect(screen.getByRole('status')).toHaveTextContent("This option's daylight study ran on 8 Dec, 14:10, before it was saved.");
   });
 
   it("on a draft, says it has no results yet and how to get the option's results back", () => {

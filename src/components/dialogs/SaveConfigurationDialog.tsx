@@ -57,7 +57,7 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
   const rerunText = !rerunOf ? '' : !rerunOf.ran
     ? 'Not simulated yet. Run to simulate this option, or change the design to make a new option.'
     : rerunOf.ran.beforeSnapshot
-      ? `Simulated on ${rerunOf.ran.at}, before this snapshot was saved; snapshots don't keep results. Run again to bring them back, or change the design to make a new option.`
+      ? `Simulated on ${rerunOf.ran.at}, before it was saved; saved work doesn't keep results. Run again to bring them back, or change the design to make a new option.`
       : `Already simulated on ${rerunOf.ran.at}. Run again to replace its results, or change the design to make a new option.`;
 
   return (

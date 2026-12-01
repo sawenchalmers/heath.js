@@ -357,10 +357,10 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   const studies = [earlier.daylight && 'daylight', earlier.energy && 'energy'].filter(Boolean).join(' and ');
                   return (
                     <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3" role="note">
-                      <h4 className="text-[12px] font-semibold text-amber-900">Ran before this snapshot</h4>
+                      <h4 className="text-[12px] font-semibold text-amber-900">Ran before it was saved</h4>
                       <p className="text-[11px] text-amber-900">
                         This option ran {studies || 'its studies'} on {formatRunTime(earlier.ranAt)}{earlier.daylight?.quality ? ` (${earlier.daylight.quality} daylight)` : ''}.
-                        Snapshots don't keep results: reinstate it and run studies to see them again.
+                        Saved work doesn't keep results: reinstate it and run studies to see them again.
                       </p>
                     </div>
                   );
