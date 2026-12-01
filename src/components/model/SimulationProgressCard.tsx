@@ -39,7 +39,7 @@ export const SimulationProgressCard: React.FC<SimulationProgressCardProps> = ({ 
   const hasFailure = daylight.status === 'failed' || energy.status === 'failed';
   const inProgress = isSimulationInProgress(daylight, energy);
   return (
-    <aside className="model-progress-card absolute z-40 w-[296px] rounded-xl border border-slate-200 bg-white p-3 shadow-lg" aria-live="polite">
+    <aside className="model-progress-card w-full rounded-xl border border-slate-200 bg-white p-3 shadow-lg" aria-live="polite">
       <div className="flex items-center justify-between border-b border-slate-100 pb-2">
         <div>
           <div className="text-[12px] font-semibold text-slate-900">Simulation progress</div>

@@ -56,6 +56,9 @@ describe('optionHasRun', () => {
     expect(optionHasRun({ daylightRun: { status: 'queued' } })).toBe(true);
     expect(optionHasRun({ previousRun: { ranAt: '2026-12-01T10:20:00Z', daylight: { status: 'complete' } } })).toBe(true);
     expect(optionHasRun({ previousRun: { ranAt: '2026-12-01T10:20:00Z', daylight: { status: 'failed' } } })).toBe(false);
+    // Results it still has count too, e.g. after a rerun that was cancelled.
+    expect(optionHasRun({ daylightRun: { status: 'failed' }, daylightResultsByBuildingId: { a: {} as never } })).toBe(true);
+    expect(optionHasRun({ energyRun: { status: 'idle' }, metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0, totalEnergy: 80 } })).toBe(true);
   });
 });
 

@@ -9,8 +9,8 @@ export const DRAFT_NOTICE_WITH_UNDO_DURATION_MS = 8000;
 /**
  * Tells the user what happened to a draft (#125): changes kept as a draft, an earlier draft replaced, a draft
  * discarded. With `onUndo`, it offers the way back while undo still works. It reports one moment, so it dismisses
- * itself after a few seconds; remount it (new `key`) to show another. Placed where the engine notice is; the two don't
- * come up together.
+ * itself after a few seconds; remount it (new `key`) to show another. Shown in the notice column with the run's
+ * progress card and the engine notice.
  */
 export const DraftNotice: React.FC<{ message: string; onDismiss: () => void; onUndo?: () => void }> = ({ message, onDismiss, onUndo }) => {
   // The latest onDismiss, so the parent re-rendering with a new function doesn't restart the timer.
@@ -23,8 +23,7 @@ export const DraftNotice: React.FC<{ message: string; onDismiss: () => void; onU
   }, []);
 
   return (
-    // Above dialogs (z-50), so a draft discarded from the design history shows its notice there.
-    <aside className="model-draft-notice absolute z-[60] w-[296px] rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="status">
+    <aside className="model-draft-notice w-full rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="status">
       <div className="flex items-start gap-2.5">
         <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100">
           <GitBranch className="h-3.5 w-3.5 text-slate-500" />

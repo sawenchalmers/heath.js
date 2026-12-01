@@ -10,10 +10,12 @@ import { modelDiffers } from './SessionSnapshot';
  * queued or running, or a run record from the snapshot it was opened from. An option that never ran, or whose run
  * failed, has no results to protect, so it's edited directly (#125).
  */
-export const optionHasRun = (option: Pick<DesignNode, 'daylightRun' | 'energyRun' | 'previousRun'>): boolean => {
+export const optionHasRun = (option: Pick<DesignNode, 'daylightRun' | 'energyRun' | 'previousRun'> & Partial<Pick<DesignNode, 'daylightResultsByBuildingId' | 'metrics'>>): boolean => {
   const ran = (status?: string) => status === 'complete' || status === 'queued' || status === 'running';
   return ran(option.daylightRun?.status) || ran(option.energyRun?.status)
-    || option.previousRun?.daylight?.status === 'complete' || option.previousRun?.energy?.status === 'complete';
+    || option.previousRun?.daylight?.status === 'complete' || option.previousRun?.energy?.status === 'complete'
+    // Results it still has count too, e.g. after a rerun that was cancelled.
+    || Object.keys(option.daylightResultsByBuildingId ?? {}).length > 0 || option.metrics?.totalEnergy !== undefined;
 };
 
 /**

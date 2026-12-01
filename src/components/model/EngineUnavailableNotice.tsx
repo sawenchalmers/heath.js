@@ -22,7 +22,7 @@ export const EngineUnavailableNotice: React.FC<{ onDismiss: () => void }> = ({ o
   }, []);
 
   return (
-    <aside className="model-engine-notice absolute z-40 w-[296px] rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="status">
+    <aside className="model-engine-notice w-full rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="status">
       <div className="flex items-start gap-2.5">
         <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100">
           <CloudOff className="h-3.5 w-3.5 text-slate-500" />
