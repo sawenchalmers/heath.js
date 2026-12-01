@@ -8,7 +8,7 @@ describe('ReplaceDraftDialog', () => {
     const onCancel = vi.fn();
     render(<ReplaceDraftDialog optionName="5 floors" onReplace={onReplace} onCancel={onCancel} />);
     expect(screen.getByRole('alertdialog')).toHaveTextContent("“5 floors” has a draft from earlier");
-    expect(screen.getByRole('alertdialog')).toHaveTextContent("can't be brought back");
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Undo brings the earlier draft back, as long as you stay on this option');
     fireEvent.click(screen.getByRole('button', { name: 'Replace draft' }));
     expect(onReplace).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

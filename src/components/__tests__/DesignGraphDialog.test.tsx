@@ -67,10 +67,20 @@ describe('DesignGraphDialog energy cards', () => {
     expect(onDiscardDraft).not.toHaveBeenCalled();
 
     fireEvent.keyDown(window, { key: 'Delete' });
-    expect(screen.getByRole('alertdialog')).toHaveTextContent("Its changes can't be brought back");
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Undo (Ctrl+Z) brings it back, as long as you stay on the current option.');
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(onDiscardDraft).toHaveBeenCalledWith('one');
     expect(workspaceDelete).not.toHaveBeenCalled();
     window.removeEventListener('keydown', workspaceDelete);
+  });
+
+  it("warns that discarding the draft you're on can't be undone", () => {
+    designExplorationService.setGraph({ nodes: [
+      { id: 'one', name: 'One', timestamp: new Date(), buildings: [building('a', 'Building A')], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 } },
+    ], edges: [], currentNodeId: 'one' });
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} onDiscardDraft={vi.fn()} liveDraftOf="one" />);
+    fireEvent.click(screen.getByText('Draft'));
+    fireEvent.click(screen.getByRole('button', { name: /Discard Draft/ }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent("You go back to the option, and the changes can't be brought back.");
   });
 });

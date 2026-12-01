@@ -36,5 +36,15 @@ describe('WorkspaceHistory side effects', () => {
     history.redo()?.sideEffect?.();
     expect(sideEffects.redo).toHaveBeenCalledOnce();
   });
-});
 
+  it('adds side effects to the last step after it was recorded: undone first, redone last', () => {
+    const history = new WorkspaceHistory();
+    expect(history.attachToLast({ undo: () => undefined, redo: () => undefined })).toBe(false);
+    const order: string[] = [];
+    history.record('Change', [], [], null, { undo: () => order.push('step undo'), redo: () => order.push('step redo') });
+    expect(history.attachToLast({ undo: () => order.push('added undo'), redo: () => order.push('added redo') })).toBe(true);
+    history.undo()?.sideEffect?.();
+    history.redo()?.sideEffect?.();
+    expect(order).toEqual(['added undo', 'step undo', 'step redo', 'added redo']);
+  });
+});

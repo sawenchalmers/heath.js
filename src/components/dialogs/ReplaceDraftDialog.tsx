@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 interface ReplaceDraftDialogProps {
   /** The option whose earlier draft the change would replace. */
   optionName: string;
-  /** Keep the change: the earlier draft is discarded, for good. */
+  /** Keep the change: the earlier draft is discarded (undoing the change brings it back). */
   onReplace: () => void;
   /** Undo the change: back on the option, with the earlier draft kept. */
   onCancel: () => void;
@@ -12,7 +12,7 @@ interface ReplaceDraftDialogProps {
 
 /**
  * Asks before a change replaces an option's earlier draft (#125, one draft per option): the change that starts a new
- * draft on an option that already has one. Replacing can't be undone.
+ * draft on an option that already has one. Undo brings the earlier draft back while you stay on the option.
  */
 export const ReplaceDraftDialog: React.FC<ReplaceDraftDialogProps> = ({ optionName, onReplace, onCancel }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/15 backdrop-blur-sm"
@@ -23,8 +23,9 @@ export const ReplaceDraftDialog: React.FC<ReplaceDraftDialogProps> = ({ optionNa
         <h2 id="replace-draft-title" className="text-[13px] font-semibold text-slate-900">Replace the draft of “{optionName}”?</h2>
       </div>
       <p className="p-4 text-[11px] leading-4 text-slate-600">
-        “{optionName}” has a draft from earlier. This change starts a new draft and replaces it; the earlier draft can't
-        be brought back. To keep it, cancel and open the draft from the design history instead.
+        “{optionName}” has a draft from earlier. This change starts a new draft and replaces it. Undo brings the earlier
+        draft back, as long as you stay on this option. To keep it, cancel and open the draft from the design history
+        instead.
       </p>
       <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-4 py-3">
         <button onClick={onCancel} autoFocus className="h-8 rounded-md px-3 text-[11px] font-semibold text-slate-600 hover:bg-slate-100">

@@ -318,7 +318,11 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                 )}
                 {confirmingDiscard ? (
                   <div role="alertdialog" aria-label="Discard this draft?" className="space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-3">
-                    <p className="text-[11px] text-rose-800">Discard this draft? Its changes can't be brought back.</p>
+                    <p className="text-[11px] text-rose-800">
+                      {selectedDraft.isCurrent
+                        ? "Discard this draft? You go back to the option, and the changes can't be brought back."
+                        : 'Discard this draft? Undo (Ctrl+Z) brings it back, as long as you stay on the current option.'}
+                    </p>
                     <div className="flex gap-2">
                       <button onClick={discardSelectedDraft} className="h-8 flex-1 rounded-md bg-rose-600 px-3 text-[11px] font-semibold text-white hover:bg-rose-700">Discard</button>
                       <button onClick={() => setConfirmingDiscard(false)} className="h-8 flex-1 rounded-md border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Keep</button>

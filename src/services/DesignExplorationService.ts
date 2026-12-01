@@ -222,6 +222,12 @@ export class DesignExplorationService {
     return { kept: result.kept, replaced: result.replaced };
   }
 
+  /** Put a draft back among the kept drafts (e.g. when undo brings a replaced draft back), in place of any for its option. */
+  restoreDraft(draft: DesignDraft): void {
+    this.graph.drafts = [...(this.graph.drafts ?? []).filter(other => other.optionId !== draft.optionId), this.cloneDraft(draft)];
+    this.notifyListeners();
+  }
+
   /** Whether an option has a kept draft. */
   hasDraft(optionId: string): boolean {
     return (this.graph.drafts ?? []).some(draft => draft.optionId === optionId);

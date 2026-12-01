@@ -292,9 +292,21 @@ export const SimpleBuildingCreator: React.FC = () => {
       setReplaceDraftOf({ id: liveDraftOf, name: designExplorationService.getCurrentNode()?.name ?? '' });
     }
   }, [liveDraftOf]);
-  /** Keep the change: the earlier draft is discarded. */
+  /**
+   * Keep the change: the earlier draft is discarded. Undoing the change brings it back (and redo discards it again),
+   * as long as you stay on this option; switching options clears the undo history.
+   */
   const handleReplaceDraft = () => {
-    if (replaceDraftOf) designExplorationService.discardDraft(replaceDraftOf.id);
+    if (replaceDraftOf) {
+      const optionId = replaceDraftOf.id;
+      const earlierDraft = designExplorationService.takeDraft(optionId);
+      if (earlierDraft) {
+        editor.attachToLastStep({
+          undo: () => designExplorationService.restoreDraft(earlierDraft),
+          redo: () => { designExplorationService.discardDraft(optionId); },
+        });
+      }
+    }
     setReplaceDraftOf(null);
   };
   /** Undo the change that would have replaced the draft. */
@@ -726,11 +738,21 @@ export const SimpleBuildingCreator: React.FC = () => {
    * the scene (and a kept draft of the same option goes too, so it doesn't reappear).
    */
   const handleDiscardDraft = (optionId: string) => {
-    designExplorationService.discardDraft(optionId);
     if (optionId === liveDraftOf) {
+      // The draft you're on: back to the option, which clears the undo history, so this can't be undone.
+      designExplorationService.discardDraft(optionId);
       switchCurrentOption(optionId, 'option', 'discard');
       // Switching closes the design history, as Reinstate and Open Draft should; after a discard, it stays open.
       setShowDesignGraphDialog(true);
+      return;
+    }
+    // A kept draft: discarded as an undo step of its own, so undo brings it back.
+    const discarded = designExplorationService.takeDraft(optionId);
+    if (discarded) {
+      editor.recordStep('Discard draft', {
+        undo: () => designExplorationService.restoreDraft(discarded),
+        redo: () => { designExplorationService.discardDraft(optionId); },
+      });
     }
   };
 

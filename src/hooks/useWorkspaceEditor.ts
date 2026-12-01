@@ -451,6 +451,18 @@ export function useWorkspaceEditor(options: Options) {
     gridStep, setGridStep, historyVersion, canUndo: history.current.canUndo || state.points.length > 0, canRedo: history.current.canRedo || drawingRedo.current.length > 0,
     undo: () => travel(false), redo: () => travel(true),
     reset: () => { select(null); history.current.clear(); refreshHistory(n => n + 1); },
+    /**
+     * Record an undo step that changes no buildings, only `sideEffects` (applied now, e.g. discarding a kept draft,
+     * #125), called `label`.
+     */
+    recordStep: (label: string, sideEffects: WorkspaceSideEffects) => {
+      const snapshot = optionsRef.current.captureSnapshot();
+      sideEffects.redo();
+      history.current.record(label, snapshot, snapshot, selectedId.current, sideEffects);
+      refreshHistory(n => n + 1);
+    },
+    /** Add what else the last undo step changed, found out after it was recorded; false if there's none. */
+    attachToLastStep: (sideEffects: WorkspaceSideEffects) => history.current.attachToLast(sideEffects),
     /** Replace every building with `models` as one undoable step called `label`. */
     // `sideEffects`: what else the step changes, e.g. the design history when a snapshot is opened.
     replaceAll: (models: readonly BuildingModel[], label: string, sideEffects?: WorkspaceSideEffects) => {

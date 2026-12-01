@@ -115,6 +115,17 @@ describe('DesignExplorationService drafts', () => {
     expect(service.discardDraft('baseline')).toBe(false);
   });
 
+  it('puts a draft back, e.g. when undo brings a replaced draft back, in place of any for its option', () => {
+    const service = new DesignExplorationService();
+    service.updateNodeSnapshot('baseline', { buildings: [building(3)], ...ran });
+    service.leaveBranch([building(5)]);
+    const taken = service.takeDraft('baseline')!;
+    expect(service.hasDraft('baseline')).toBe(false);
+    service.restoreDraft(taken);
+    service.restoreDraft(taken);
+    expect(service.getGraph().drafts?.map(d => d.buildings[0].floors)).toEqual([5]);
+  });
+
   it("puts the changes into an option that hasn't run, instead of a draft", () => {
     const service = new DesignExplorationService();
     service.updateNodeSnapshot('baseline', { buildings: [building(3)] });
