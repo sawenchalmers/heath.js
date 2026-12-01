@@ -1,0 +1,11 @@
+{
+  // heath-backend (backend/), which Node runs as TypeScript directly: the app's settings, plus Node's types and the
+  // test globals. DOM stays in lib only because a test imports the app's session format, to check the names match.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["backend/**/*.ts"]
+}

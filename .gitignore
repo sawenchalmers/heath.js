@@ -28,3 +28,6 @@ dist-ssr
 
 # TypeScript build info (tsc -b)
 *.tsbuildinfo
+
+# heath-backend's projects file when run locally (npm run backend), with SQLite's side files
+backend/*.db*

@@ -1,0 +1,6 @@
+{
+  "name": "heath-backend",
+  "private": true,
+  "type": "module",
+  "description": "Saves each user's Heath project (#56). No dependencies: Node 24's own HTTP server and SQLite."
+}
