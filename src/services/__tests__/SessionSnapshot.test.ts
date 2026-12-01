@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHistorySwap, importedBuildings, openSession, writeSession } from '../SessionSnapshot';
+import { createHistorySwap, importedBuildings, modelDiffers, openSession, writeSession } from '../SessionSnapshot';
 import { readSession } from '../SessionFormat';
 import type { BuildingModel } from '../../types/building';
 import type { DesignExplorationGraph, DesignNode } from '../../types/designExploration';
@@ -170,5 +170,15 @@ describe('importedBuildings', () => {
     expect(() => importedBuildings(withChange({ points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 8 }] }), defaults))
       .toThrow(/Building 1: point 1 has no z\. Import geometry reads x, y and z/);
   });
-});
 
+describe('nameless buildings', () => {
+  it('get the same name in an option and in the scene opened from it, so no draft appears', () => {
+    const nameless = { ...building('a', 0), name: '' } as BuildingModel;
+    const onlyOption: DesignExplorationGraph = { nodes: [{ ...baseline, buildings: [nameless] }], edges: [], currentNodeId: 'baseline' };
+    const opened = openSession(readSession(writeSession({ graph: onlyOption, sceneBuildings: [nameless], appVersion: '0.3.0' })), defaults);
+    expect(opened.sceneBuildings[0].name).toBe('Building 1');
+    expect(opened.graph.nodes[0].buildings[0].name).toBe('Building 1');
+    expect(modelDiffers(opened.sceneBuildings, opened.graph.nodes[0].buildings)).toBe(false);
+  });
+});
+});

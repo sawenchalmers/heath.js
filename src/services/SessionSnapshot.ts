@@ -154,9 +154,15 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
   const all = session.history.nodes;
   const current = all.find(node => node.id === session.history.currentNodeId)!;
   const options = all.filter(node => !node.draft);
+  /**
+   * A node's buildings as heath.js's models. A building without a name gets one by its place ("Building 1", ...), so an
+   * option and the scene opened from it name it the same (the scene would otherwise make up a name of its own).
+   */
+  const toBuildings = (buildings: SessionBuilding[]) =>
+    buildings.map((b, index) => sessionToBuilding(b.name ? b : { ...b, name: `Building ${index + 1}` }, defaults));
   const toNode = (node: SessionNode): DesignNode => ({
     id: node.id, name: node.name ?? 'Design option', timestamp: new Date(node.createdAt ?? session.savedAt),
-    buildings: node.buildings.map(b => sessionToBuilding(b, defaults)),
+    buildings: toBuildings(node.buildings),
     metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 },
     ...(node.parentId ? { parentId: node.parentId } : {}),
     ...(node.run ? { previousRun: node.run } : {}),
@@ -173,11 +179,11 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
   }
   const drafts: DesignDraft[] = all
     .filter(node => node.draft && node !== current && node.parentId && nodes.some(option => option.id === node.parentId))
-    .map(node => ({ optionId: node.parentId!, buildings: node.buildings.map(b => sessionToBuilding(b, defaults)), updatedAt: new Date(node.createdAt ?? session.savedAt) }));
+    .map(node => ({ optionId: node.parentId!, buildings: toBuildings(node.buildings), updatedAt: new Date(node.createdAt ?? session.savedAt) }));
   const camera = session.view?.camera;
   return {
     graph: { nodes, edges: nodes.filter(n => n.parentId).map(n => ({ from: n.parentId!, to: n.id })), currentNodeId, drafts },
-    sceneBuildings: current.buildings.map(b => sessionToBuilding(b, defaults)),
+    sceneBuildings: toBuildings(current.buildings),
     ...(camera ? { view: { type: camera.type, position: zUpToScene(camera.position), target: zUpToScene(camera.target) } } : {}),
   };
 };
