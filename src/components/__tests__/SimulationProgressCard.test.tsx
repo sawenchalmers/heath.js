@@ -25,4 +25,13 @@ describe('SimulationProgressCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(dismiss).toHaveBeenCalledOnce();
   });
+
+  it("says in a small line whether the run is saved to the project; a failed save offers no retry of the studies", () => {
+    const { rerender } = render(<SimulationProgressCard daylight={{ status: 'running' }} energy={{ status: 'running' }} projectSave="saving" onDismiss={() => undefined} />);
+    expect(screen.getByText('Saving to your project…')).toBeInTheDocument();
+    rerender(<SimulationProgressCard daylight={{ status: 'complete' }} energy={{ status: 'complete' }} projectSave="failed" onRetry={() => undefined} onDismiss={() => undefined} />);
+    expect(screen.getByText(/Not saved/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+  });
 });

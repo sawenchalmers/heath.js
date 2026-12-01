@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, Check, Loader2, X } from 'lucide-react';
+import { AlertCircle, Check, Cloud, CloudOff, Loader2, X } from 'lucide-react';
 import { isSimulationInProgress } from '../../utils/simulationProgress';
 
 export type SimulationTaskStatus = 'preparing' | 'queued' | 'running' | 'complete' | 'failed' | 'skipped';
@@ -9,9 +9,16 @@ export interface SimulationTaskState {
   message?: string;
 }
 
+/** Saving the run to the user's project (#56). */
+export type ProjectSaveState = 'saving' | 'saved' | 'failed';
+
 interface SimulationProgressCardProps {
   daylight: SimulationTaskState;
   energy: SimulationTaskState;
+  /** Saving the run to the user's project, shown as a small line at the bottom; absent until the first save. */
+  projectSave?: ProjectSaveState;
+  /** Fading out, just before the card closes by itself. */
+  fading?: boolean;
   onRetry?: () => void;
   onDismiss: () => void;
 }
@@ -35,11 +42,20 @@ const TaskRow = ({ label, task }: { label: string; task: SimulationTaskState }) 
   );
 };
 
-export const SimulationProgressCard: React.FC<SimulationProgressCardProps> = ({ daylight, energy, onRetry, onDismiss }) => {
+/** The small line at the bottom of the card saying whether the run is saved to the user's project. */
+const ProjectSaveLine = ({ state }: { state: ProjectSaveState }) => (
+  <p className="mt-1 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-[10px] leading-4 text-slate-500" role="status">
+    {state === 'saving' && <><Loader2 className="h-3 w-3 shrink-0 animate-spin" />Saving to your project…</>}
+    {state === 'saved' && <><Cloud className="h-3 w-3 shrink-0 text-emerald-600" />Saved to your project</>}
+    {state === 'failed' && <><CloudOff className="h-3 w-3 shrink-0 text-rose-600" />Not saved · download a snapshot to keep your progress</>}
+  </p>
+);
+
+export const SimulationProgressCard: React.FC<SimulationProgressCardProps> = ({ daylight, energy, projectSave, fading = false, onRetry, onDismiss }) => {
   const hasFailure = daylight.status === 'failed' || energy.status === 'failed';
   const inProgress = isSimulationInProgress(daylight, energy);
   return (
-    <aside className="model-progress-card w-full rounded-xl border border-slate-200 bg-white p-3 shadow-lg" aria-live="polite">
+    <aside className={`model-progress-card w-full rounded-xl border border-slate-200 bg-white p-3 shadow-lg transition-opacity duration-200 ${fading ? 'opacity-0' : 'opacity-100'}`} aria-live="polite">
       <div className="flex items-center justify-between border-b border-slate-100 pb-2">
         <div>
           <div className="text-[12px] font-semibold text-slate-900">Simulation progress</div>
@@ -54,6 +70,7 @@ export const SimulationProgressCard: React.FC<SimulationProgressCardProps> = ({ 
         <TaskRow label="Energy" task={energy} />
       </div>
       {hasFailure && onRetry && <button type="button" onClick={onRetry} className="mt-1 h-8 w-full rounded-md bg-slate-900 text-[11px] font-semibold text-white hover:bg-slate-700">Retry failed studies</button>}
+      {projectSave && <ProjectSaveLine state={projectSave} />}
     </aside>
   );
 };
