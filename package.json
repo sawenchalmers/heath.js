@@ -12,6 +12,7 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.backend.json",
     "backend": "node backend/main.ts",
+    "fullstack": "node scripts/fullstack.mjs",
     "preview": "vite preview",
     "test": "vitest",
     "test:ui": "vitest --ui",

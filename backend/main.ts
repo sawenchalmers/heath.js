@@ -11,6 +11,11 @@ const host = process.env.HOST ?? '127.0.0.1';
 const store = openProjectStore(process.env.HEATH_DB ?? fileURLToPath(new URL('heath.db', import.meta.url)));
 const server = createBackendServer(store);
 
+server.on('error', error => {
+  const busy = (error as NodeJS.ErrnoException).code === 'EADDRINUSE';
+  console.error(busy ? `Port ${port} is already in use: is heath-backend already running (npm run backend or fullstack)?` : error);
+  process.exit(1);
+});
 server.listen(port, host, () => console.log(`heath-backend listening on ${host}:${port}`));
 
 // Podman stops the container with SIGTERM: finish open requests, close the file, then exit.
