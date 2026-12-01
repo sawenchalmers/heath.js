@@ -22,13 +22,14 @@ import type { CameraType, CameraView } from '../core/ThreeJSCore';
 import type { SunPosition } from '../utils/sunPosition';
 import { BuildingService } from '../services/BuildingService';
 import { addSampleBuilding } from '../utils/addSampleBuilding';
-import { designExplorationService } from '../services/DesignExplorationService';
+import { designExplorationService, nextDesignName } from '../services/DesignExplorationService';
 import { daylightApiService } from '../services/DaylightApiService';
 import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForResults } from '../services/DaylightVisualizationService';
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
 import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
+import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
@@ -276,9 +277,15 @@ export const SimpleBuildingCreator: React.FC = () => {
   }, []);
   /** The current option while the scene differs from it (its draft is where you are), otherwise undefined. */
   const liveDraftOf = React.useMemo(
-    () => (currentOption && modelDiffers(buildings, currentOption.buildings) ? currentOption.id : undefined),
+    () => (currentOption && optionHasRun(currentOption) && modelDiffers(buildings, currentOption.buildings) ? currentOption.id : undefined),
     [buildings, currentOption],
   );
+  // An option that hasn't run is edited directly: the scene's changes go into the option itself, so no draft appears.
+  useEffect(() => {
+    if (currentOption && !optionHasRun(currentOption) && modelDiffers(buildings, currentOption.buildings)) {
+      designExplorationService.updateNodeSnapshot(currentOption.id, { buildings });
+    }
+  }, [buildings, currentOption]);
 
   // Snapshots, heath.js's own files.
   /** Open a snapshot (its parsed JSON) as one undo step: its design history, buildings and view replace what's open. */
@@ -367,24 +374,6 @@ export const SimpleBuildingCreator: React.FC = () => {
     const useGhosting = options?.useGhosting !== false;
 
     const graph = designExplorationService.getGraph();
-    const baselineNode = graph.nodes.find(node => node.id === 'baseline');
-    const baselineHasDaylight = Boolean(
-      baselineNode?.daylightRun && baselineNode.daylightRun.status !== 'idle'
-    );
-    const baselineHasResults = Boolean(
-      baselineNode?.daylightResultsByBuildingId &&
-      Object.keys(baselineNode.daylightResultsByBuildingId).length > 0
-    );
-    const shouldStoreFirstRunOnBaseline = Boolean(
-      shouldRecordInGraph &&
-      baselineNode &&
-      graph.nodes.length === 1 &&
-      graph.currentNodeId === 'baseline' &&
-      !baselineHasDaylight &&
-      !baselineHasResults &&
-      // An option opened from a snapshot keeps its buildings and name.
-      !baselineNode.previousRun
-    );
 
     const initialMetrics = {
       spatialDaylightAutonomy: 0,
@@ -405,24 +394,15 @@ export const SimpleBuildingCreator: React.FC = () => {
     if (shouldRecordInGraph && rerunNode) {
       // The option runs again in place: its earlier results and energy figures go, so a failed rerun leaves no stale numbers.
       designExplorationService.updateNodeSnapshot(rerunNode.id, {
+        // The name given in the run dialog (the option's own unless changed there), and the buildings as run: the same,
+        // or for an option that hadn't run, the changes made on it.
+        name: configurationName,
+        buildings: snapshotBuildings,
         metrics: { ...initialMetrics, heatingDemand: undefined, coolingDemand: undefined, totalEnergy: undefined, embodiedCarbonBreakdown: undefined },
         daylightRun: { status: 'queued', updatedAt: now },
         daylightResultsByBuildingId: {},
       });
       pendingNodeId = rerunNode.id;
-    } else if (shouldStoreFirstRunOnBaseline) {
-      designExplorationService.updateNodeSnapshot('baseline', {
-        // The baseline takes the first run's name, so messages name the run (to review when the baseline is redefined, #43).
-        name: configurationName,
-        buildings: snapshotBuildings,
-        metrics: initialMetrics,
-        daylightRun: {
-          status: 'queued',
-          updatedAt: now
-        },
-        daylightResultsByBuildingId
-      });
-      pendingNodeId = 'baseline';
     } else if (shouldRecordInGraph) {
       const pendingNode = designExplorationService.saveConfiguration(
         snapshotBuildings,
@@ -550,7 +530,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     const runSnapshot = captureSnapshot();
     // No changes on the current option: its studies run again in place (#125); with changes, the draft becomes a new option.
     const optionToRerun = designExplorationService.getCurrentNode();
-    const rerunNodeId = optionToRerun && !modelDiffers(runSnapshot, optionToRerun.buildings) ? optionToRerun.id : undefined;
+    const rerunNodeId = optionToRerun && (!optionHasRun(optionToRerun) || !modelDiffers(runSnapshot, optionToRerun.buildings))
+      ? optionToRerun.id : undefined;
     const targetBuilding = runSnapshot.find(building => building.id === selectedBuildingRef.current?.id)
       ?? runSnapshot[0];
     if (!targetBuilding) {
@@ -1117,6 +1098,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         onClose={() => setShowSaveConfigDialog(false)}
         onSave={handleSaveConfigurationConfirm}
         rerunOf={!liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption) } : undefined}
+        defaultName={showSaveConfigDialog ? nextDesignName(designExplorationService.getGraph().nodes.map(node => node.name)) : ''}
       />
 
       {/* Import Configuration Dialog */}

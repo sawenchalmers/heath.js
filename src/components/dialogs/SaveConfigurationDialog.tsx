@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play, Save, X } from 'lucide-react';
 
 interface SaveConfigurationDialogProps {
@@ -6,27 +6,34 @@ interface SaveConfigurationDialogProps {
   onClose: () => void;
   onSave: (name: string) => Promise<void>;
   /**
-   * The current option, when the scene has no changes on it: its studies then run again on the option itself, so no
-   * name is asked for (#125). `ran` says when it was last simulated (as people read it, e.g. "1 Dec, 10:20"), and
-   * whether that was before a snapshot it was opened from, whose results aren't kept.
+   * The current option, when the scene has no changes on it: its studies then run again on the option itself (#125).
+   * `ran` says when it was last simulated (as people read it, e.g. "1 Dec, 10:20"), and whether that was before a
+   * snapshot it was opened from, whose results aren't kept. Its name can be changed here.
    */
   rerunOf?: { name: string; ran?: { at: string; beforeSnapshot: boolean } };
+  /** The name a new option gets if none is typed, e.g. "Design 03". */
+  defaultName?: string;
 }
 
-/** Run studies: a new design option named here, or, with `rerunOf`, the current option again. */
+/** Run studies: a new design option, or, with `rerunOf`, the current option again; the name is filled in and can be changed. */
 export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = ({
   isOpen,
   onClose,
   onSave,
   rerunOf,
+  defaultName = '',
 }) => {
-  const [configName, setConfigName] = useState('');
+  const fallbackName = rerunOf ? rerunOf.name : defaultName;
+  const [configName, setConfigName] = useState(fallbackName);
+  // Filled in each time the dialog opens: the option's name for a rerun, otherwise the next default name.
+  useEffect(() => {
+    if (isOpen) setConfigName(fallbackName);
+  }, [isOpen, fallbackName]);
 
-  /** Start the run with the name given, or the option's own name when it runs again. */
+  /** Start the run with the name given, or the filled-in one if the field was emptied. */
   const handleSave = () => {
-    const name = rerunOf ? rerunOf.name : configName.trim();
+    const name = configName.trim() || fallbackName;
     if (!name) return;
-    setConfigName('');
     onClose();
     void onSave(name).catch((error) => {
       console.error('Failed to save and run configuration:', error);
@@ -52,7 +59,7 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
       : `Already simulated on ${rerunOf.ran.at}. Run again to replace its results, or change the design to make a new option.`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/15 backdrop-blur-sm" onKeyDown={rerunOf ? (e => { if (e.key === 'Escape') onClose(); }) : undefined}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/15 backdrop-blur-sm">
       <div className="mx-4 w-full max-w-sm rounded-xl border border-slate-200 bg-white shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
@@ -68,24 +75,23 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
 
         {/* Content */}
         <div className="space-y-3 p-4">
-          {rerunOf ? (
-            <p className="text-[11px] leading-4 text-slate-600">{rerunText}</p>
-          ) : (
-            <div>
-              <label className="mb-1.5 block text-[11px] font-medium text-slate-600">
-                Design name
-              </label>
-              <input
-                type="text"
-                value={configName}
-                onChange={(e) => setConfigName(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Enter a name for this design..."
-                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[12px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                autoFocus
-              />
-            </div>
-          )}
+          {rerunOf && <p className="text-[11px] leading-4 text-slate-600">{rerunText}</p>}
+          <div>
+            <label htmlFor="run-option-name" className="mb-1.5 block text-[11px] font-medium text-slate-600">
+              {rerunOf ? 'Option name' : 'Design name'}
+            </label>
+            <input
+              id="run-option-name"
+              type="text"
+              value={configName}
+              onChange={(e) => setConfigName(e.target.value)}
+              onKeyDown={handleKeyDown}
+              onFocus={(e) => e.target.select()}
+              placeholder={fallbackName}
+              className="h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[12px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              autoFocus
+            />
+          </div>
 
           <div className="text-[11px] leading-4 text-slate-500">
             Daylight and energy run in parallel. Each result appears as soon as it is ready.
@@ -102,8 +108,7 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
           </button>
           <button
             onClick={handleSave}
-            disabled={!rerunOf && !configName.trim()}
-            autoFocus={Boolean(rerunOf)}
+            disabled={!configName.trim() && !fallbackName}
             className="flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
             {rerunOf ? <Play className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}

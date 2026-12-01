@@ -8,7 +8,7 @@ describe('SaveConfigurationDialog', () => {
     const onSave = vi.fn(() => new Promise<void>(() => undefined));
 
     render(<SaveConfigurationDialog isOpen onClose={onClose} onSave={onSave} />);
-    fireEvent.change(screen.getByPlaceholderText(/enter a name/i), { target: { value: 'Option A' } });
+    fireEvent.change(screen.getByLabelText('Design name'), { target: { value: 'Option A' } });
     fireEvent.click(screen.getByRole('button', { name: /save and run/i }));
 
     expect(onSave).toHaveBeenCalledWith('Option A');

@@ -2,7 +2,19 @@ import { DaylightRunMetadata, DesignDraft, DesignNode, DesignExplorationGraph, D
 import { BuildingModel } from '../types/building';
 import { DaylightRunSummary } from '../types/daylight';
 import { cloneBuildingModels } from '../utils/buildingModel';
-import { keepDraft, takeDraft } from './designDrafts';
+import { keepDraft, optionHasRun, takeDraft } from './designDrafts';
+
+/**
+ * The next free default name for a new design option: "Design 01", "Design 02", ..., numbered after the options
+ * there are besides the baseline, skipping any number already taken.
+ */
+export const nextDesignName = (existingNames: readonly string[]): string => {
+  const taken = new Set(existingNames);
+  const name = (n: number) => `Design ${String(n).padStart(2, '0')}`;
+  let n = Math.max(1, existingNames.length);
+  while (taken.has(name(n))) n += 1;
+  return name(n);
+};
 
 export class DesignExplorationService {
   private graph: DesignExplorationGraph = {
@@ -62,7 +74,7 @@ export class DesignExplorationService {
     const newNode: DesignNode = {
       id: nodeId,
       timestamp: new Date(),
-      name: name || `Design ${this.graph.nodes.length}`,
+      name: name || nextDesignName(this.graph.nodes.map(node => node.name)),
       buildings: cloneBuildingModels(buildings),
       metrics: {
         ...baseMetrics,
@@ -192,11 +204,18 @@ export class DesignExplorationService {
 
   /**
    * Leave the current option's branch with `scene` on it: if the scene differs from the option, it's kept as the
-   * option's draft, replacing an earlier one. Says whether a draft was kept, and whether it replaced one.
+   * option's draft, replacing an earlier one; an option that hasn't run takes the scene itself. Says whether a draft
+   * was kept, and whether it replaced one.
    */
   leaveBranch(scene: readonly BuildingModel[]): { kept: boolean; replaced: boolean } {
     const option = this.graph.nodes.find(node => node.id === this.graph.currentNodeId);
     if (!option) return { kept: false, replaced: false };
+    // An option that hasn't run takes the changes itself (it's edited directly), so nothing becomes a draft.
+    if (!optionHasRun(option)) {
+      option.buildings = cloneBuildingModels(scene);
+      this.notifyListeners();
+      return { kept: false, replaced: false };
+    }
     const result = keepDraft(this.graph.drafts ?? [], option, scene);
     this.graph.drafts = result.drafts;
     if (result.kept) this.notifyListeners();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { keepDraft, takeDraft } from '../designDrafts';
-import { DesignExplorationService } from '../DesignExplorationService';
+import { keepDraft, optionHasRun, takeDraft } from '../designDrafts';
+import { DesignExplorationService, nextDesignName } from '../DesignExplorationService';
 import { modelDiffers } from '../SessionSnapshot';
 import type { BuildingModel } from '../../types/building';
 import { cloneBuildingModel } from '../../utils/buildingModel';
@@ -37,6 +37,28 @@ describe('modelDiffers', () => {
   });
 });
 
+describe('nextDesignName', () => {
+  it('numbers new options after the ones besides the baseline, skipping names already taken', () => {
+    expect(nextDesignName(['Baseline'])).toBe('Design 01');
+    expect(nextDesignName(['Baseline', 'Taller'])).toBe('Design 02');
+    expect(nextDesignName(['Baseline', 'Design 01', 'Design 02'])).toBe('Design 03');
+    expect(nextDesignName(['Baseline', 'Design 02'])).toBe('Design 03');
+    expect(nextDesignName([])).toBe('Design 01');
+  });
+});
+
+describe('optionHasRun', () => {
+  it('counts completed, queued and running studies and a run record from a snapshot, not failed or idle ones', () => {
+    expect(optionHasRun({})).toBe(false);
+    expect(optionHasRun({ daylightRun: { status: 'failed' }, energyRun: { status: 'idle' } })).toBe(false);
+    expect(optionHasRun({ daylightRun: { status: 'complete' } })).toBe(true);
+    expect(optionHasRun({ energyRun: { status: 'running' } })).toBe(true);
+    expect(optionHasRun({ daylightRun: { status: 'queued' } })).toBe(true);
+    expect(optionHasRun({ previousRun: { ranAt: '2026-12-01T10:20:00Z', daylight: { status: 'complete' } } })).toBe(true);
+    expect(optionHasRun({ previousRun: { ranAt: '2026-12-01T10:20:00Z', daylight: { status: 'failed' } } })).toBe(false);
+  });
+});
+
 describe('keepDraft and takeDraft', () => {
   const option = { id: 'opt', buildings: [building(3)] };
 
@@ -66,10 +88,13 @@ describe('keepDraft and takeDraft', () => {
 });
 
 describe('DesignExplorationService drafts', () => {
+  /** A completed daylight run, so an option's changes become a draft. */
+  const ran = { daylightRun: { status: 'complete' as const } };
+
   it('keeps the branch you leave as a draft, and gives it back to open it', () => {
     const service = new DesignExplorationService();
-    service.updateNodeSnapshot('baseline', { buildings: [building(3)] });
-    const option = service.saveConfiguration([building(4)], 'Taller');
+    service.updateNodeSnapshot('baseline', { buildings: [building(3)], ...ran });
+    const option = service.saveConfiguration([building(4)], 'Taller', undefined, ran.daylightRun);
     // Edit the option, then leave it for the baseline: the edits become the option's draft.
     expect(service.leaveBranch([building(6)])).toEqual({ kept: true, replaced: false });
     service.reinstateConfiguration('baseline');
@@ -83,11 +108,19 @@ describe('DesignExplorationService drafts', () => {
 
   it('discards a kept draft', () => {
     const service = new DesignExplorationService();
-    service.updateNodeSnapshot('baseline', { buildings: [building(3)] });
+    service.updateNodeSnapshot('baseline', { buildings: [building(3)], ...ran });
     service.leaveBranch([building(5)]);
     expect(service.discardDraft('baseline')).toBe(true);
     expect(service.getGraph().drafts).toEqual([]);
     expect(service.discardDraft('baseline')).toBe(false);
+  });
+
+  it("puts the changes into an option that hasn't run, instead of a draft", () => {
+    const service = new DesignExplorationService();
+    service.updateNodeSnapshot('baseline', { buildings: [building(3)] });
+    expect(service.leaveBranch([building(5)])).toEqual({ kept: false, replaced: false });
+    expect(service.getGraph().drafts).toEqual([]);
+    expect(service.getCurrentNode()?.buildings[0].floors).toBe(5);
   });
 
   it('keeps drafts when the whole history is replaced, as long as their option is in it', () => {

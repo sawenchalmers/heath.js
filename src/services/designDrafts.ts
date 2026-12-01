@@ -1,9 +1,20 @@
 // Drafts in the design history: a branch's changes that haven't run yet. The branch you're on keeps its draft in the
 // scene; the other branches' drafts are kept here, at most one per option (#125).
 import type { BuildingModel } from '../types/building';
-import type { DesignDraft } from '../types/designExploration';
+import type { DesignDraft, DesignNode } from '../types/designExploration';
 import { cloneBuildingModels } from '../utils/buildingModel';
 import { modelDiffers } from './SessionSnapshot';
+
+/**
+ * Whether an option has run, so its changes go into a draft rather than into the option itself: a study completed,
+ * queued or running, or a run record from the snapshot it was opened from. An option that never ran, or whose run
+ * failed, has no results to protect, so it's edited directly (#125).
+ */
+export const optionHasRun = (option: Pick<DesignNode, 'daylightRun' | 'energyRun' | 'previousRun'>): boolean => {
+  const ran = (status?: string) => status === 'complete' || status === 'queued' || status === 'running';
+  return ran(option.daylightRun?.status) || ran(option.energyRun?.status)
+    || option.previousRun?.daylight?.status === 'complete' || option.previousRun?.energy?.status === 'complete';
+};
 
 /**
  * The drafts after leaving an option's branch with `scene` on it: if the scene differs from the option's buildings,
