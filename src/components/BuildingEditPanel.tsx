@@ -29,6 +29,8 @@ interface BuildingEditPanelProps {
   hasResults?: boolean;
   /** The run whose results this building had before the design changed, if any (#83). */
   resultsChangedSince?: string;
+  /** The option whose draft you're on (#125): then the panel says how to get its results back. */
+  draftOf?: string;
   /** When the current option ran, if it ran before its snapshot and hasn't run since. */
   ranBeforeSnapshotAt?: string;
   /** Which of its studies ran then, e.g. "daylight study"; without it, the message says the option ran. */
@@ -56,7 +58,7 @@ const Section = ({ title, open, onToggle, children }: { title: string; open: boo
   </section>
 );
 
-export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults }) => {
+export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState({ identity: true, massing: false, facade: true, constructions: false, program: false, systems: false });
   const [epsm, setEpsm] = useState<EPSMConstructionOptions | null>(null);
@@ -107,7 +109,9 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
               <button type="button" disabled={!hasResults} onClick={onViewResults}><Eye size={14} />View results</button>
               <button type="button" onClick={editor.deleteSelectedBuilding}><Trash2 size={14} />Delete building</button>
             </div>
-            {!hasResults && (resultsChangedSince !== undefined
+            {!hasResults && (draftOf !== undefined
+              ? <p className="editor-results-hint" role="status">This draft has no results yet. Run studies to make it a new option, or reinstate “{draftOf}” to see its results.</p>
+              : resultsChangedSince !== undefined
               ? <p className="editor-results-hint" role="status">The design has changed since the run “{resultsChangedSince}”, so its results are hidden. Undo your changes to see them again, or run studies to update them.</p>
               : ranBeforeSnapshotAt !== undefined
                 ? <p className="editor-results-hint" role="status">{ranBeforeSnapshotStudies ? `This option's ${ranBeforeSnapshotStudies} ran` : 'This option ran'} on {ranBeforeSnapshotAt}, before it was saved in a snapshot. Snapshots don't keep results: run studies to see them again.</p>

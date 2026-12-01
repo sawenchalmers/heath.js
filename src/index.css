@@ -172,7 +172,8 @@ html, body, #root {
 
 /* Top right of the 3D view; moved left of the building panel while one is open (workspace-editor.css). They share the corner and never show together. */
 .model-progress-card,
-.model-engine-notice {
+.model-engine-notice,
+.model-draft-notice {
   right: 12px;
   top: 16px;
 }
@@ -241,7 +242,8 @@ html, body, #root {
   }
 
   .model-progress-card,
-  .model-engine-notice {
+  .model-engine-notice,
+  .model-draft-notice {
     top: 8px;
     right: 8px;
     width: min(296px, calc(100vw - 16px));

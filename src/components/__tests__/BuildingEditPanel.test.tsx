@@ -142,6 +142,13 @@ describe('building summary actions', () => {
     expect(screen.getByRole('status')).toHaveTextContent("This option's daylight study ran on 8 Dec, 14:10, before it was saved in a snapshot.");
   });
 
+  it("on a draft, says it has no results yet and how to get the option's results back", () => {
+    const draft = createBuildingEditDraft(makeBuilding());
+    const editor = { state: { tool: 'select', vertex: null } } as unknown as WorkspaceEditor;
+    render(<BuildingEditPanel draft={draft} baseDraft={draft} editor={editor} onChange={vi.fn()} onReset={vi.fn()} onCommit={vi.fn()} onCancel={vi.fn()} draftOf="5 floors" resultsChangedSince="5 floors" />);
+    expect(screen.getByRole('status')).toHaveTextContent('This draft has no results yet. Run studies to make it a new option, or reinstate “5 floors” to see its results.');
+  });
+
   it('says why the results are hidden when an edit made them out of date', () => {
     const draft = createBuildingEditDraft(makeBuilding());
     const editor = { state: { tool: 'select', vertex: null } } as unknown as WorkspaceEditor;

@@ -222,6 +222,11 @@ export class DesignExplorationService {
     return { kept: result.kept, replaced: result.replaced };
   }
 
+  /** Whether an option has a kept draft. */
+  hasDraft(optionId: string): boolean {
+    return (this.graph.drafts ?? []).some(draft => draft.optionId === optionId);
+  }
+
   /** Discard an option's kept draft, if it has one; says whether it had one. */
   discardDraft(optionId: string): boolean {
     return this.takeDraft(optionId) !== null;
