@@ -18,8 +18,8 @@ authors:
 repository-code: "https://github.com/sawenchalmers/heath.js"
 license: MIT
 # version and date-released are set by `npm version` (scripts/citation-version.mjs)
-version: 0.2.19
-date-released: "2026-12-01"
+version: 0.2.20
+date-released: "2026-12-02"
 keywords:
   - building performance
   - sustainable design

@@ -1,4 +1,5 @@
-// The saved projects: one SQLite file, one project per user (#56).
+// The saved projects: one SQLite file, every save of every user kept as its own row; a user's project is their newest
+// save (#56, #151).
 import { DatabaseSync } from 'node:sqlite';
 
 /** A user's saved project: the session as JSON text, and when it was saved. */
@@ -18,28 +19,25 @@ export const openProjectStore = (path: string): ProjectStore => {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 5000;
-    CREATE TABLE IF NOT EXISTS projects (
+    CREATE TABLE IF NOT EXISTS project_saves (
       id INTEGER PRIMARY KEY,
-      owner TEXT NOT NULL UNIQUE,
+      owner TEXT NOT NULL,
       session TEXT NOT NULL,
-      saved_at TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      saved_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS project_saves_by_owner ON project_saves (owner, id);
   `);
-  const readOne = db.prepare('SELECT session, saved_at FROM projects WHERE owner = ?');
-  // One project per user for now (owner is unique): saving replaces it, and the last save wins.
-  const upsert = db.prepare(`
-    INSERT INTO projects (owner, session, saved_at, created_at) VALUES (?, ?, ?, ?)
-    ON CONFLICT (owner) DO UPDATE SET session = excluded.session, saved_at = excluded.saved_at
-  `);
+  const newest = db.prepare('SELECT session, saved_at FROM project_saves WHERE owner = ? ORDER BY id DESC LIMIT 1');
+  // Every save is a new row, so earlier versions (and abandoned projects) stay; the newest one is the project.
+  const insert = db.prepare('INSERT INTO project_saves (owner, session, saved_at) VALUES (?, ?, ?)');
   return {
     read: owner => {
-      const row = readOne.get(owner) as { session: string; saved_at: string } | undefined;
+      const row = newest.get(owner) as { session: string; saved_at: string } | undefined;
       return row && { savedAt: row.saved_at, session: row.session };
     },
     save: (owner, session, now) => {
       const savedAt = now.toISOString();
-      upsert.run(owner, session, savedAt, savedAt);
+      insert.run(owner, session, savedAt);
       return { savedAt, session };
     },
     close: () => db.close(),
