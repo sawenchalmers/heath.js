@@ -20,7 +20,9 @@
 .editor-command-bar button:disabled { opacity:.35; }
 .editor-command-bar button.editor-finish { background:#2563eb; color:white; }
 .editor-separator { width:1px; height:20px; background:#e2e8f0; margin:0 3px; }
-.editor-status { position:absolute; bottom:64px; left:84px; z-index:25; display:flex; align-items:center; gap:12px; max-width:calc(100% - 410px); background:#fffffff2; border:1px solid #e2e8f0; border-radius:6px; padding:7px 10px; color:#475569; font-size:11px; }
+.editor-status { position:absolute; bottom:64px; left:84px; z-index:25; display:flex; flex-direction:column; align-items:flex-start; gap:4px; max-width:calc(100% - 410px); color:#475569; font-size:11px; }
+.editor-status-message, .editor-status-settings { background:#fffffff2; border:1px solid #e2e8f0; border-radius:6px; padding:7px 10px; }
+.editor-status-settings { display:flex; align-items:center; gap:12px; }
 .editor-status label { display:flex; gap:5px; align-items:center; white-space:nowrap; }
 .editor-status select { background:transparent; border-left:1px solid #e2e8f0; padding-left:6px; }
 .editor-rotation-ring { position:absolute; transform:translate(-50%,-50%); width:144px; height:144px; border:1px solid #2563eb; border-radius:50%; }
@@ -37,8 +39,8 @@
 @media(max-width:800px) {
  .editor-command-bar,.editor-command-bar.has-selection { left:84px; top:64px; transform:none; max-width:calc(100% - 94px); }
  .editor-command-bar button { padding:0 6px; font-size:11px; }
- .editor-status { left:84px; right:10px; bottom:calc(36vh + 10px); max-width:none; flex-wrap:wrap; gap:6px; }
- .editor-status span { flex-basis:auto; }
+ .editor-status { left:84px; right:10px; bottom:calc(36vh + 10px); max-width:none; }
+ .editor-status-settings { flex-wrap:wrap; gap:6px; }
  .model-inspector.editor-inspector { top:auto; bottom:0; width:100%; max-height:35vh; border-top:1px solid #cbd5e1; z-index:35; }
  .model-inspector.editor-inspector.is-collapsed { max-height:52px; overflow:hidden; }
  .editor-collapse { display:block; }
