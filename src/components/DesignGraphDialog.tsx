@@ -424,9 +424,20 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
                     <h4 className="text-[12px] font-semibold text-slate-800">Daylight Run</h4>
 
+                    {/* While the study is on its way, a spinner, as the energy card has (#101). */}
+                    {(selectedNode.daylightRun.status === 'queued' || selectedNode.daylightRun.status === 'running') && (
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-blue-700">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span className="capitalize">{selectedNode.daylightRun.stage ?? selectedNode.daylightRun.status}…</span>
+                      </div>
+                    )}
                     <div className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-2 items-start">
-                      <span className="text-[11px] text-slate-500">Status:</span>
-                      <span className="text-[11px] font-semibold text-slate-800 capitalize text-right break-words">{selectedNode.daylightRun.status}</span>
+                      {selectedNode.daylightRun.status !== 'queued' && selectedNode.daylightRun.status !== 'running' && (
+                        <>
+                          <span className="text-[11px] text-slate-500">Status:</span>
+                          <span className="text-[11px] font-semibold text-slate-800 capitalize text-right break-words">{selectedNode.daylightRun.status}</span>
+                        </>
+                      )}
 
                       {selectedNode.daylightRun.sensorCount !== undefined && (
                         <>
@@ -496,7 +507,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                 </div>
 
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
-                  <h4 className="text-[12px] font-semibold text-slate-800">Snapshot</h4>
+                  <h4 className="text-[12px] font-semibold text-slate-800">Model</h4>
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-slate-500">Buildings:</span>
                     <span className="font-semibold text-slate-800">{selectedNode.buildings.length}</span>
