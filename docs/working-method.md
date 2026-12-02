@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 10** (1 December 2026). History at the end.
+**Version 11** (2 December 2026). History at the end.
 
 ## The core
 
@@ -18,6 +18,7 @@ The rules that matter most, and that have slipped before. The sections below giv
 6. **An independent review before every pull request,** and a short further review of its fixes when they are fixed again.
 7. **A manual test of the whole branch before the pull request,** rerun after the review's fixes.
 8. **The pull request's text is shown and approved before anything is pushed or opened.**
+9. **An issue before every pull request:** if it warrants a pull request, it warrants an issue to check the pull request against.
 
 ## Working together
 
@@ -70,13 +71,15 @@ Each kind of information has one home; the others link to it.
 - **A short further review when fixes are fixed again:** if the developer's check or the second review below changes a fix, a fresh agent looks at just that change before the pull request.
 - **A second review of the fixes, when they touch security, deployment or data safety** (certificates, keys, timeouts, anything that runs on a server; anything that could lose a user's work or put results in the wrong place): a fresh agent checks just the fixes before the pull request, since they are new code nobody independent has seen. Ordinary changes need only the one review.
 - **A proportion review** when the developer doubts a change's size: is it over-engineered for what it does?
+- **A finding about a very rare case** (e.g. a server down at one moment and back the next): before fixing it, ask whether the case can be ruled out by design instead. Patches for rare cases pile up and bring bugs of their own.
 - **Plans get an independent review too:** consistency between the planning layers, dependencies and order, feasibility, gaps. Bookkeeping fixes are made directly; decisions go to the developer one by one.
 - **UX reviews can be run by the assistant:** drive the app in a real browser (Playwright, on the real GPU) as a first-time user, compare with earlier reviews, and file the result in `docs/audits/<date>-<topic>/` with an outcome table and only the screenshots it cites, scaled down.
 
 ## Taking a change through a pull request
 
 **Per change**
-- An issue first: summary, how it works today, requirements as checkboxes, related issues.
+- An issue first: summary, how it works today, requirements as checkboxes, related issues; the branch is named after it. A small change agreed in the chat can ride along in a pull request without one, but anything that could grow gets its own issue. When unsure, ask whether it should have one.
+- **Vague wording about a design** ("more subtle", "cleaner"): agree on what and where before building, e.g. with two or three described options.
 - For anything that runs somewhere else (a server, CI, another service), inspect the target environment early, with read-only checks, before designing what depends on it.
 - Changes on a server are made by the developer, one step at a time: the assistant gives each step's commands with what they do and why, starting with a backup and naming the way back, and checks the output before giving the next step.
 - Anything installed on a server by hand gets its lasting version in a pull request to the server's set-up repository right away, merged before that repository is next deployed; otherwise the deploy removes it.
@@ -87,7 +90,8 @@ Each kind of information has one home; the others link to it.
 
 **Code**
 - Real logic goes in small, tested functions, with test fixtures that break assumptions on purpose (target not first, several neighbours, a deleted item). Trivial glue is tested through the real set-up instead.
-- Descriptive names, and a one-line comment on each function.
+- Descriptive names, and a one-line comment on each function. Comments are short and factual: no plain-word explanations or metaphors in the code (those belong in the chat); a name that explains is better than a comment that does.
+- **Interfaces between parts that are deployed separately** (e.g. the app and its backend, which the server updates independently) stay backward-compatible: add the new first and keep the old until a later release ("expand, then contract"); the same for a database's shape.
 
 **Reviewing a change before committing**
 1. **The handover:** the assistant stops with the change uncommitted and gives a short list of the changed files, one line each, as links to the changed places, plus test steps where the change affects behaviour. No pasted diffs, and no explanations unless asked. Before it: the full test suite, the type check and the linter.
@@ -100,7 +104,7 @@ Each kind of information has one home; the others link to it.
 **Tests while working:** the tests an edit affects. The full suite, the type check and the linter before every handover and every commit.
 
 **Commits**
-- Only on the developer's word (see the go-ahead above); one commit per item; Conventional Commits (`type(scope): summary`, imperative, lowercase, no trailing period).
+- Only on the developer's word (see the go-ahead above); one commit per item; in the repository's own style (in heath.js, Conventional Commits: `type(scope): summary`, imperative, lowercase, no trailing period).
 - The developer may delegate the split ("commit as you see fit"). Check what's staged before each commit.
 
 **Before the pull request**
@@ -135,6 +139,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 11** (2 December 2026, after PR #150, the project database, #56): before fixing a finding about a very rare case, ask whether it can be ruled out by design; vague design wording is agreed on before building; code comments short and factual, names that explain; interfaces between separately deployed parts stay backward-compatible; an issue before every pull request (a small change agreed in the chat may ride along; anything that could grow gets an issue), in the core list; commits in each repository's own style. Not followed in #150, and why: acting on an ambiguous "more subtle" before asking, and handovers longer than one line per file.
 - **Version 10** (1 December 2026, after PR #147, draft nodes, #125, and the engine warning, #148): a short core list at the top; fixes that can't be separated share a commit listing each; a short further review when fixes are fixed again; the full test suite before every handover; a handover of one line per file; the comparison after a pull request also asks which rules weren't followed; something installed on a server by hand gets its lasting pull request right away. Repeated rules merged.
 
 - **Version 9** (30 November 2026, after PR #144, snapshots, #85): a delegated decision doesn't cover the commit, and work done while the developer is away stops uncommitted; the developer may delegate the review's findings; a second review also for data-safety fixes; an already-reviewed part may be committed first; tests while working; deferred parts get their own issue before "Closes #n"; recurring patches prompt a look at the structure (#141); the refactor and review labels. Temporary `// REVIEW:` comments dropped (1 December 2026, during #125): they cost more than they gave, see "No review comments in the code".
