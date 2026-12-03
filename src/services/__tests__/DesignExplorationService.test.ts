@@ -31,6 +31,18 @@ const makeBuilding = (): BuildingData => ({
 });
 
 describe('DesignExplorationService snapshots', () => {
+  it('starts a new history with only an empty baseline, as a whole-history replacement (#156)', () => {
+    const service = new DesignExplorationService();
+    service.updateNodeSnapshot('baseline', { buildings: [makeBuilding()] });
+    const generationBefore = service.graphGeneration;
+    service.startNewHistory();
+    const graph = service.getGraph();
+    expect(graph.nodes.map(node => [node.id, node.buildings.length])).toEqual([['baseline', 0]]);
+    expect(graph.currentNodeId).toBe('baseline');
+    expect(graph.edges).toEqual([]);
+    expect(service.graphGeneration).toBe(generationBefore + 1);
+  });
+
   it('keeps baseline massing and facade values isolated from later live edits', () => {
     const service = new DesignExplorationService();
     const liveBuilding = makeBuilding();

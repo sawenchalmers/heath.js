@@ -22,7 +22,7 @@ interface DesignGraphDialogProps {
   notice?: string;
   onRunEnergySimulation?: (nodeId: string) => void;
   energySimAvailable?: boolean;
-  /** Why Run is unavailable for now, e.g. while the saved project's Continue offer is open. */
+  /** Why Run is unavailable for now, e.g. while the saved project is looked up. */
   runBlockedReason?: string;
 }
 

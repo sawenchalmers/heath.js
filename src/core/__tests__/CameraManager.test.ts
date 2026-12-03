@@ -23,6 +23,18 @@ describe('plan-first camera ownership',()=>{
     expect(controls.target.distanceTo(target)).toBeLessThan(1e-8);
     expect(controls.enableRotate).toBe(true);
   });
+  it('fits from the direction the camera is heading to while a transition runs (#156)',()=>{
+    const {manager,controls}=setup();
+    manager.setPlanMode(true);vi.advanceTimersByTime(300);manager.update();
+    manager.setPlanMode(false);
+    manager.moveTo([45,45,45],[0,0,0]);
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(12,14,8));mesh.updateMatrixWorld();
+    manager.fitToObjects([mesh],{duration:100});vi.advanceTimersByTime(120);manager.update();
+    const direction=manager.getCamera().position.clone().sub(controls.target).normalize();
+    expect(direction.x).toBeCloseTo(1/Math.sqrt(3));
+    expect(direction.y).toBeCloseTo(1/Math.sqrt(3));
+    expect(direction.z).toBeCloseTo(1/Math.sqrt(3));
+  });
   it('stops camera animation during a gesture and preserves plan framing on fit and resize',()=>{
     const {manager,controls}=setup();
     manager.setPlanMode(true);manager.setControlsEnabled(false);

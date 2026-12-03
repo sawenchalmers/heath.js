@@ -18,7 +18,7 @@ authors:
 repository-code: "https://github.com/sawenchalmers/heath.js"
 license: MIT
 # version and date-released are set by `npm version` (scripts/citation-version.mjs)
-version: 0.3.0
+version: 0.3.1
 date-released: "2026-12-03"
 keywords:
   - building performance
