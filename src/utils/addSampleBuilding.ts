@@ -60,7 +60,7 @@ export function addSampleBuilding(
       floors = 4,
       floorHeight = 3.5,
       color = DEFAULT_BUILDING_COLOR,
-      name = 'Building 1',
+      name = 'Welcome Building',
       description,
       windowToWallRatio = DEFAULT_FACADE_PARAMETERS.wwr
     } = config;

@@ -964,7 +964,7 @@ export const SimpleBuildingCreator: React.FC = () => {
           floors: 4,
           floorHeight: 3.5,
           color: DEFAULT_BUILDING_COLOR,
-          name: 'Building 1',
+          name: 'Welcome Building',
           windowToWallRatio: 0.4
         });
 
