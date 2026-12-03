@@ -2,10 +2,10 @@ import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useKeyboardShortcuts } from '../useKeyboardShortcuts';
 
-const Harness = ({ onSun }: { onSun: () => void }) => {
+const Harness = ({ onSun, onFPS = () => undefined }: { onSun: () => void; onFPS?: () => void }) => {
   const noop = () => undefined;
   useKeyboardShortcuts({
-    onDrawBuilding: noop, onToggleGrid: noop, onToggleSnap: noop, onToggleFPS: noop,
+    onDrawBuilding: noop, onToggleGrid: noop, onToggleSnap: noop, onToggleFPS: onFPS,
     onShowConfig: noop, onExport: noop, onClearAll: noop, onEscape: noop,
     onUndoLastPoint: noop, onSaveConfiguration: noop, onImportConfiguration: noop,
     onToggleSunController: onSun, isDrawing: false, isInitialized: true,
@@ -22,6 +22,15 @@ describe('model keyboard shortcuts', () => {
     expect(refresh.defaultPrevented).toBe(false);
     fireEvent.keyDown(window, { key: 'u' });
     expect(onSun).toHaveBeenCalledOnce();
+  });
+
+  it('toggles the performance counter with Shift+F, not with F alone', () => {
+    const onFPS = vi.fn();
+    render(<Harness onSun={() => undefined} onFPS={onFPS} />);
+    fireEvent.keyDown(window, { key: 'f', code: 'KeyF' });
+    expect(onFPS).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: 'F', code: 'KeyF', shiftKey: true });
+    expect(onFPS).toHaveBeenCalledOnce();
   });
 
   it('suppresses shortcuts while editing fields', () => {

@@ -20,7 +20,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({ showGrid, snapToGr
         <button className={button} onClick={onFitView} title="Frame all buildings"><Focus className="h-3.5 w-3.5" /></button>
         <button className={`${button} ${showGrid ? 'bg-blue-50 text-blue-600' : ''}`} onClick={onToggleGrid} title="Grid (G)"><View className="h-3.5 w-3.5" /></button>
         <button className={`${button} ${snapToGrid ? 'bg-blue-50 text-blue-600' : ''}`} onClick={onToggleSnap} title="Snap (S)"><Grid3X3 className="h-3.5 w-3.5" /></button>
-        <button className={`${button} ${showFPS ? 'bg-blue-50 text-blue-600' : ''}`} onClick={onToggleFPS} title="Performance (F)"><Activity className="h-3.5 w-3.5" /></button>
+        <button className={`${button} ${showFPS ? 'bg-blue-50 text-blue-600' : ''}`} onClick={onToggleFPS} title="Performance (Shift+F)"><Activity className="h-3.5 w-3.5" /></button>
         <div className="mx-1 h-4 w-px bg-slate-200" />
         <div className="model-status-label px-1 text-[11px] capitalize text-slate-600">{currentCameraType}</div>
         <div className="mx-1 h-4 w-px bg-slate-200" />

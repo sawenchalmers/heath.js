@@ -72,10 +72,6 @@ export const useKeyboardShortcuts = ({
           event.preventDefault();
           onToggleSnap();
           break;
-        case 'f':
-          event.preventDefault();
-          onToggleFPS();
-          break;
         case 'c':
           onShowConfig();
           break;
@@ -100,6 +96,12 @@ export const useKeyboardShortcuts = ({
         case 'u':
           event.preventDefault();
           onToggleSunController();
+          break;
+        // Shift+F, not Ctrl+Alt+F: with layouts where Ctrl+Alt is AltGr, the page never sees Ctrl+Alt+F.
+        case 'f':
+          if (!event.shiftKey) break;
+          event.preventDefault();
+          onToggleFPS();
           break;
       }
     };
