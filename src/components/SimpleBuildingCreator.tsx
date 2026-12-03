@@ -178,6 +178,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     updateBuilding, 
     previewBuilding,
     restoreBuildingPreview,
+    setBuildingVisible,
     exportBuildings, 
     getBuildings,
     getBuilding,
@@ -256,7 +257,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     containerRef, enabled: activeTab === 'model' && isInitialized,
     getCamera, setPlanMode: plan => { setPlanMode(plan); setCurrentCameraType(plan ? 'orthographic' : 'perspective'); },
     setSpacePan, setCameraControlsEnabled, edit: buildingEdit,
-    getBuildings, getBuilding, selectBuilding, createBuilding, deleteBuilding,
+    getBuildings, getBuilding, setBuildingVisible, selectBuilding, createBuilding, deleteBuilding,
     captureSnapshot, replaceWorkspace, config: buildingConfig, grid: snapToGrid,
     onSelect: building => {
       setHasInteracted(true);
@@ -297,6 +298,8 @@ export const SimpleBuildingCreator: React.FC = () => {
       return;
     }
 
+    // The run dialog would open behind the design history (#41).
+    setShowDesignGraphDialog(false);
     setShowSaveConfigDialog(true);
   };
 
@@ -948,23 +951,22 @@ export const SimpleBuildingCreator: React.FC = () => {
   // Initialize with a sample rectangular building when the scene is ready (only once)
   useEffect(() => {
     if (isInitialized && scene && buildings.length === 0 && !hasInitializedWithSample) {
-      console.log('Initializing app with sample 10x5m room building...');
+      console.log('Initializing app with the welcome building...');
       
       try {
         // Create building service for sample building
         const buildingService = new BuildingService(scene);
         
-        // Create a sample 10m x 5m room building at the center
+        // The welcome building: 12 m x 8 m, four storeys, at the centre; no description, which would go stale (#82).
         const sampleBuilding = addSampleBuilding(buildingService, windowService, {
           centerX: 0,
           centerZ: 0,
-          width: 10,
-          depth: 5,
-          floors: 6,
+          width: 12,
+          depth: 8,
+          floors: 4,
           floorHeight: 3.5,
           color: DEFAULT_BUILDING_COLOR,
-          name: 'Welcome Room (10m x 5m)',
-          description: 'A 10m x 5m starter room with 6 storeys',
+          name: 'Welcome Building',
           windowToWallRatio: 0.4
         });
 
@@ -1276,7 +1278,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         formats={['A heath.js snapshot (.heath.json), made with Download snapshot']}
       />
 
-      {/* Design Graph Dialog */}
+      {/* Design history */}
       <DesignGraphDialog
         isOpen={showDesignGraphDialog}
         onClose={() => setShowDesignGraphDialog(false)}

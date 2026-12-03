@@ -3,7 +3,7 @@ import * as d3 from 'd3';
 import { X, RotateCcw, Zap, Loader2, Trash2 } from 'lucide-react';
 import { DesignExplorationGraph, DesignNode } from '../types/designExploration';
 import { designExplorationService } from '../services/DesignExplorationService';
-import { designTreeCards, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
+import { designTreeCards, studyState, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
 import { useDesignTreeSettings } from './model/designTreeSettings';
 import { branchConnector } from './model/designGraphOverview';
 import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
@@ -47,23 +47,32 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const [graph, setGraph] = useState<DesignExplorationGraph>(designExplorationService.getGraph());
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const cards = designTreeCards(graph, liveDraftOf);
+  // Each opening selects the current card.
+  const [previousIsOpen, setPreviousIsOpen] = useState(false);
+  if (isOpen !== previousIsOpen) {
+    setPreviousIsOpen(isOpen);
+    if (isOpen) setSelectedCardId(cards.find(card => card.isCurrent)?.id ?? null);
+  }
   const selectedCard = cards.find(card => card.id === selectedCardId) ?? null;
   const selectedNode: DesignNode | null = selectedCard?.kind === 'option' ? selectedCard.node : null;
   const selectedDraft = selectedCard?.kind === 'draft' ? selectedCard : null;
-  // Delete discards the selected draft (undo brings it back). Caught before the workspace's own Delete, which would
-  // delete the selected building behind the dialog.
+  // Keys while the design history is open, caught before the workspace's (#41): Escape closes it; Delete discards the
+  // selected draft (undo brings it back); Delete and Backspace (outside text fields) never reach the workspace, so they
+  // can't delete a building behind it.
   useEffect(() => {
-    if (!isOpen || !selectedDraft) return;
-    const key = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.matches?.('input, textarea')) return;
-      if (event.key === 'Delete') {
+    if (!isOpen) return;
+    const handleDialogKeyDown = (event: KeyboardEvent) => {
+      const typingInField = (event.target as HTMLElement | null)?.matches?.('input, textarea');
+      if (event.key === 'Escape') {
         event.preventDefault(); event.stopImmediatePropagation();
-        discardSelectedDraft();
+        onClose();
+      } else if ((event.key === 'Delete' || event.key === 'Backspace') && !typingInField) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (event.key === 'Delete' && selectedDraft) discardSelectedDraft();
       }
     };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
+    window.addEventListener('keydown', handleDialogKeyDown, true);
+    return () => window.removeEventListener('keydown', handleDialogKeyDown, true);
   });
 
   useEffect(() => {
@@ -209,8 +218,10 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       // An option that ran before its snapshot shows "rerun" instead of a dash; a draft has no results.
       const isDraft = card.kind === 'draft';
       const empty = !isDraft && runBeforeSnapshot(d) ? 'rerun' : '—';
-      const sdaStr  = !isDraft && sda  > 0 ? `${sda}%`              : empty;
-      const enrgStr = !isDraft && enrg != null ? `${fmt(enrg)} kWh`  : empty;
+      const sdaState = studyState(d.daylightRun?.status), energyState = studyState(d.energyRun?.status);
+      const sdaStr  = isDraft || sdaState === 'not run' ? empty : sdaState === 'complete' ? `${sda}%` : sdaState;
+      const enrgStr = isDraft || energyState === 'not run' ? empty
+        : energyState === 'complete' ? (enrg != null ? `${fmt(enrg)} kWh` : empty) : energyState;
       const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
 
       fo.append("xhtml:div")
@@ -261,11 +272,13 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 backdrop-blur-sm p-4"
+      // A press outside the dialog closes it; a pan that ends outside doesn't.
+      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-[16px] font-semibold text-slate-900">Compare design options</h2>
+          <h2 className="text-[16px] font-semibold text-slate-900">Design history</h2>
           <button
             onClick={onClose}
             className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
@@ -383,10 +396,12 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
 
                     <span className="text-[11px] text-slate-500">Daylight Autonomy:</span>
                     <span className="text-[11px] font-semibold text-slate-800 text-right break-words">
-                      {selectedNode.metrics.spatialDaylightAutonomy > 0
-                        ? `${selectedNode.metrics.spatialDaylightAutonomy}%`
-                        : <span className="text-slate-400 italic">not run</span>
-                      }
+                      {(() => {
+                        const state = studyState(selectedNode.daylightRun?.status);
+                        if (state === 'complete') return `${selectedNode.metrics.spatialDaylightAutonomy}%`;
+                        const tone = state === 'running' ? 'text-blue-700' : state === 'failed' ? 'text-red-700' : 'text-slate-400';
+                        return <span className={`${tone} italic`}>{state}</span>;
+                      })()}
                     </span>
 
                     {selectedNode.metrics.heatingDemand !== undefined && (
@@ -424,9 +439,20 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
                     <h4 className="text-[12px] font-semibold text-slate-800">Daylight Run</h4>
 
+                    {/* A spinner while the daylight study is queued or running, as the energy card has (#101). */}
+                    {(selectedNode.daylightRun.status === 'queued' || selectedNode.daylightRun.status === 'running') && (
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-blue-700">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span className="capitalize">{selectedNode.daylightRun.stage ?? selectedNode.daylightRun.status}…</span>
+                      </div>
+                    )}
                     <div className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-2 items-start">
-                      <span className="text-[11px] text-slate-500">Status:</span>
-                      <span className="text-[11px] font-semibold text-slate-800 capitalize text-right break-words">{selectedNode.daylightRun.status}</span>
+                      {selectedNode.daylightRun.status !== 'queued' && selectedNode.daylightRun.status !== 'running' && (
+                        <>
+                          <span className="text-[11px] text-slate-500">Status:</span>
+                          <span className="text-[11px] font-semibold text-slate-800 capitalize text-right break-words">{selectedNode.daylightRun.status}</span>
+                        </>
+                      )}
 
                       {selectedNode.daylightRun.sensorCount !== undefined && (
                         <>
@@ -460,7 +486,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                         onClick={() => onRunEnergySimulation?.(selectedNode.id)}
                         disabled={!energySimAvailable || Boolean(runBlockedReason)}
                         className="flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-500"
-                        title={runBlockedReason ?? (energySimAvailable ? 'Run EnergyPlus via EPSM' : 'Energy simulation backend not yet available')}
+                        title={runBlockedReason ?? (energySimAvailable ? 'Run an energy simulation of this option' : "The energy simulation isn't available right now")}
                       >
                         <Zap className="h-3.5 w-3.5" />
                         <span>Run</span>
@@ -471,8 +497,8 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   {!selectedNode.energyRun || selectedNode.energyRun.status === 'idle' ? (
                     <p className="text-[11px] text-slate-500">
                       {energySimAvailable
-                        ? 'Click Run to submit an EnergyPlus simulation via EPSM.'
-                        : 'Energy simulation backend is not yet available.'}
+                        ? "Click Run to simulate this option's energy use."
+                        : "The energy simulation isn't available right now."}
                     </p>
                   ) : selectedNode.energyRun.status === 'queued' || selectedNode.energyRun.status === 'running' ? (
                     <div className="flex items-center gap-2 text-[11px] font-medium text-blue-700">
@@ -496,7 +522,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                 </div>
 
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
-                  <h4 className="text-[12px] font-semibold text-slate-800">Snapshot</h4>
+                  <h4 className="text-[12px] font-semibold text-slate-800">Model</h4>
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-slate-500">Buildings:</span>
                     <span className="font-semibold text-slate-800">{selectedNode.buildings.length}</span>

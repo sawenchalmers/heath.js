@@ -1,5 +1,5 @@
 // Where the design history draws each option: a tree growing left to right, as in a git graph.
-import type { DesignExplorationGraph, DesignNode } from '../../types/designExploration';
+import type { DaylightRunStatus, DesignExplorationGraph, DesignNode, EnergyRunStatus } from '../../types/designExploration';
 
 /** An item in the tree: its id and its parent's (none for a root). */
 export interface DesignTreeItem { id: string; parentId?: string | null }
@@ -113,6 +113,17 @@ export const designTreeCards = (graph: DesignExplorationGraph, liveDraftOf?: str
       id: draftCardId(node.id), parentId: node.id, kind: 'draft', node, isCurrent: node.id === liveDraftOf,
     })),
   ];
+};
+
+/** Where an option's daylight or energy study stands; only a completed study has values, 0 included. */
+export type StudyState = 'complete' | 'running' | 'failed' | 'not run';
+export const studyState = (status: DaylightRunStatus | EnergyRunStatus | undefined): StudyState => {
+  switch (status) {
+    case 'complete': return 'complete';
+    case 'queued': case 'running': return 'running';
+    case 'failed': return 'failed';
+    default: return 'not run';
+  }
 };
 
 /** The smallest zoom the design history opens at; below it, cards can't be read. */

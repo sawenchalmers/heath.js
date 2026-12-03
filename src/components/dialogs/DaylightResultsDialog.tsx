@@ -323,7 +323,7 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                       ? `Energy simulation ${energyResults.status}…`
                       : energyResults?.status === 'failed'
                         ? 'Energy simulation failed'
-                        : 'Not yet run — click Run in the Design Graph')}
+                        : 'Not yet run — click Run in the design history')}
                   </p>
                 )}
               </div>
@@ -494,7 +494,7 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                     )
                   )}
 
-                  <p className="text-xs text-slate-500">Results from EnergyPlus via EPSM. Values normalised by total floor area.</p>
+                  <p className="text-xs text-slate-500">Results from the energy simulation. Values normalised by total floor area.</p>
                 </>
               ) : (
                 <div className="text-center py-10 text-slate-500">
@@ -503,8 +503,8 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                     {energyResults?.emptyMessage ?? (energyResults?.status === 'queued' || energyResults?.status === 'running'
                       ? `Energy simulation ${energyResults.status}…`
                       : energyResults?.status === 'failed'
-                        ? 'Energy simulation failed. Try re-running from the Design Graph.'
-                        : 'Open the Design Graph and click Run on this node to run an energy simulation.')}
+                        ? 'Energy simulation failed. Try running it again from the design history.'
+                        : 'Open the design history and click Run on this option to run an energy simulation.')}
                   </p>
                 </div>
               )}

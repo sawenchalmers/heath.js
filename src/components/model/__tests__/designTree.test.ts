@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { layoutDesignTree, openingView, READABLE_ZOOM } from '../designTree';
+import { layoutDesignTree, openingView, READABLE_ZOOM, studyState } from '../designTree';
 
 /** The layout as "id: column,row" strings, for compact expectations. */
 const laidOut = (items: Parameters<typeof layoutDesignTree>[0]) =>
   [...layoutDesignTree(items)].map(([id, p]) => `${id}: ${p.column},${p.row}`);
+
+describe('studyState', () => {
+  it('is complete only once the study completed; queued counts as running', () => {
+    expect(studyState('complete')).toBe('complete');
+    expect(studyState('queued')).toBe('running');
+    expect(studyState('running')).toBe('running');
+    expect(studyState('failed')).toBe('failed');
+    expect(studyState('idle')).toBe('not run');
+    expect(studyState(undefined)).toBe('not run');
+  });
+});
 
 describe('layoutDesignTree', () => {
   it('keeps a line of runs on one row, one column per run', () => {

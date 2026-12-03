@@ -73,7 +73,7 @@ export const useBuildingManager = (
   const refreshOutlineVisibility = useCallback((selectedId: string | null, hoveredId: string | null) => {
     buildingsRef.current.forEach(building => {
       if (building.footprintOutline) {
-        building.footprintOutline.visible = building.id === selectedId || building.id === hoveredId;
+        building.footprintOutline.visible = building.mesh.visible && (building.id === selectedId || building.id === hoveredId);
       }
     });
   }, []);
@@ -373,8 +373,8 @@ export const useBuildingManager = (
       interactive: true,
       parentBuildingId: building.id,
     };
-    updatedBuilding.footprintOutline.visible =
-      selectedBuildingIdRef.current === building.id || hoveredBuildingIdRef.current === building.id;
+    updatedBuilding.footprintOutline.visible = visualOwner.mesh.visible &&
+      (selectedBuildingIdRef.current === building.id || hoveredBuildingIdRef.current === building.id);
     visualOwner.footprintOutline = updatedBuilding.footprintOutline;
 
     if (visualOwner.floorLines) {
@@ -384,6 +384,7 @@ export const useBuildingManager = (
     updatedBuilding.floorLines = config.floors > 1
       ? createFloorLines(building.points, config.floors, config.floorHeight, scene, building.id)
       : null;
+    if (updatedBuilding.floorLines) updatedBuilding.floorLines.visible = visualOwner.mesh.visible;
     visualOwner.floorLines = updatedBuilding.floorLines;
 
     if (windowService) {
@@ -398,6 +399,18 @@ export const useBuildingManager = (
     if (!canonical) return;
     applyBuildingVisual(points ? { ...canonical, points } : canonical, config);
   }, [applyBuildingVisual]);
+
+  /** Show or hide a building's volume, floor lines, outline and windows. */
+  const setBuildingVisible = useCallback((id: string, visible: boolean) => {
+    const building = buildingsRef.current.find(item => item.id === id);
+    if (!building || building.mesh.visible === visible) return;
+    building.mesh.visible = visible;
+    if (building.floorLines) building.floorLines.visible = visible;
+    if (building.footprintOutline) {
+      building.footprintOutline.visible = visible && (selectedBuildingIdRef.current === id || hoveredBuildingIdRef.current === id);
+    }
+    windowService?.setBuildingWindowsVisible(id, visible);
+  }, [windowService]);
 
   const restoreBuildingPreview = useCallback((id: string) => {
     const canonical = buildingsRef.current.find(building => building.id === id);
@@ -967,6 +980,7 @@ export const useBuildingManager = (
     updateBuilding,
     previewBuilding,
     restoreBuildingPreview,
+    setBuildingVisible,
     selectBuilding,
     hoverBuilding,
     deleteBuilding,

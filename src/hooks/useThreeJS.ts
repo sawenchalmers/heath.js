@@ -125,14 +125,10 @@ export const useThreeJS = (containerRef: React.RefObject<HTMLDivElement>, showGr
     }
   }, []);
 
+  // The counter is toggled outside the state update, which React may run twice in development.
   const toggleFPSCounter = useCallback(() => {
-    setShowFPS(prev => {
-      const newValue = !prev;
-      if (coreRef.current) {
-        coreRef.current.toggleFPSCounter();
-      }
-      return newValue;
-    });
+    coreRef.current?.toggleFPSCounter();
+    setShowFPS(previous => !previous);
   }, []);
 
   const togglePerformanceMode = useCallback(() => {

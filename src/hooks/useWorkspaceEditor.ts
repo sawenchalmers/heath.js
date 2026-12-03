@@ -19,6 +19,7 @@ interface Options {
   setCameraControlsEnabled: (enabled: boolean) => void;
   edit: ReturnType<typeof useBuildingEditSession>;
   getBuildings: () => BuildingData[]; getBuilding: (id: string) => BuildingData | undefined;
+  setBuildingVisible: (id: string, visible: boolean) => void;
   selectBuilding: (building: BuildingData | null) => void;
   createBuilding: (points: Point3D[], config: BuildingConfig) => BuildingData | undefined;
   deleteBuilding: (id: string) => void;
@@ -96,6 +97,7 @@ export function useWorkspaceEditor(options: Options) {
     const current = gesture.current;
     gesture.current = null;
     if (current?.target.hasPointerCapture?.(current.pointerId)) current.target.releasePointerCapture(current.pointerId);
+    if (current && selectedId.current) optionsRef.current.setBuildingVisible(selectedId.current, true);
     optionsRef.current.setCameraControlsEnabled(true);
     publish({ dragging: false, snap: null });
   };
@@ -154,6 +156,8 @@ export function useWorkspaceEditor(options: Options) {
   const preview = (candidate: Point3D[]) => {
     const error = validateFootprint(candidate, otherFootprints());
     if (gesture.current) { gesture.current.candidate = candidate; gesture.current.invalid = error; }
+    // Hidden while the footprint is invalid (e.g. overlaps a neighbour), since release reverts it (#64).
+    if (selectedId.current) optionsRef.current.setBuildingVisible(selectedId.current, !error);
     if (!error) optionsRef.current.edit.updateFootprint(candidate);
     publish({ error });
   };

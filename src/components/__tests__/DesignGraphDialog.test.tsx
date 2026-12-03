@@ -1,10 +1,41 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DesignGraphDialog } from '../DesignGraphDialog';
 import { designExplorationService } from '../../services/DesignExplorationService';
 import type { BuildingModel } from '../../types/building';
 
 const building = (id: string, name: string) => ({ id, name, points: [], floors: 3, floorHeight: 3 }) as unknown as BuildingModel;
+
+describe('DesignGraphDialog closing', () => {
+  it('closes on a press outside the dialog, not on one inside it', () => {
+    const onClose = vi.fn();
+    const { container } = render(<DesignGraphDialog isOpen onClose={onClose} onReinstateConfiguration={() => undefined} />);
+    fireEvent.pointerDown(screen.getByText('Design history'));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(container.firstElementChild!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on Escape, which then does not reach the workspace', () => {
+    const onClose = vi.fn(), workspace = vi.fn();
+    window.addEventListener('keydown', workspace);
+    render(<DesignGraphDialog isOpen onClose={onClose} onReinstateConfiguration={() => undefined} />);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(workspace).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', workspace);
+  });
+
+  it('keeps Delete and Backspace from reaching the workspace, so they cannot change the scene behind it', () => {
+    const workspace = vi.fn();
+    window.addEventListener('keydown', workspace);
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    fireEvent.keyDown(window, { key: 'Delete' });
+    fireEvent.keyDown(window, { key: 'Backspace' });
+    expect(workspace).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', workspace);
+  });
+});
 
 describe('DesignGraphDialog energy cards', () => {
   it("names the building a node's energy study simulated", () => {
@@ -31,6 +62,53 @@ describe('DesignGraphDialog energy cards', () => {
     fireEvent.click(screen.getAllByText('Opened')[0]);
     expect(screen.getByRole('note')).toHaveTextContent('This option ran daylight and energy on 8 Dec');
     expect(screen.getByRole('note')).toHaveTextContent('(final daylight)');
+  });
+
+  it('shows on the card that energy is running, as daylight does', () => {
+    designExplorationService.setGraph({ nodes: [{ id: 'energy', name: 'Energy', timestamp: new Date(), buildings: [building('a', 'Building A')],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 40 }, daylightRun: { status: 'complete' }, energyRun: { status: 'running' } }],
+      edges: [], currentNodeId: 'energy' });
+    const { container } = render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    const card = container.querySelector('svg.bg-slate-50')!.textContent!.replace(/\s+/g, '');
+    expect(card).toContain('sDA40%');
+    expect(card).toContain('Energyrunning');
+  });
+
+  it('says daylight autonomy is running while the daylight study is on its way (#101)', () => {
+    designExplorationService.setGraph({ nodes: [{ id: 'running', name: 'Running', timestamp: new Date(), buildings: [building('a', 'Building A')],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 }, daylightRun: { status: 'running' } }],
+      edges: [], currentNodeId: 'running' });
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    fireEvent.click(screen.getAllByText('Running')[0]);
+    expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('running');
+  });
+
+  it('shows a finished 0% daylight autonomy as 0%, and a failed run as failed (#101)', () => {
+    const node = (id: string, status: 'complete' | 'failed') => ({ id, name: id, timestamp: new Date(), buildings: [building('a', 'Building A')],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 }, daylightRun: { status } });
+    designExplorationService.setGraph({ nodes: [node('Dark', 'complete'), node('Broken', 'failed')], edges: [], currentNodeId: 'Dark' });
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    fireEvent.click(screen.getAllByText('Dark')[0]);
+    expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('0%');
+    fireEvent.click(screen.getAllByText('Broken')[0]);
+    expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('failed');
+  });
+
+  it('selects the option you are on each time it opens, after your own selection (#101)', () => {
+    const node = (id: string, sda: number, status: 'complete' | 'running') => ({ id, name: id, timestamp: new Date(), buildings: [building('a', 'Building A')],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: sda }, daylightRun: { status } });
+    designExplorationService.setGraph({ nodes: [node('First', 40, 'complete'), node('Second', 20, 'complete')], edges: [], currentNodeId: 'Second' });
+    const dialog = (isOpen: boolean) => <DesignGraphDialog isOpen={isOpen} onClose={() => undefined} onReinstateConfiguration={() => undefined} />;
+    const { rerender } = render(dialog(true));
+    const sda = () => screen.getByText('Daylight Autonomy:').nextElementSibling;
+    expect(sda()).toHaveTextContent('20%');
+    fireEvent.click(screen.getAllByText('First')[0]);
+    expect(sda()).toHaveTextContent('40%');
+    rerender(dialog(false));
+    act(() => designExplorationService.setGraph({ nodes: [node('First', 40, 'complete'), node('Second', 20, 'complete'), node('Third', 0, 'running')],
+      edges: [], currentNodeId: 'Third' }));
+    rerender(dialog(true));
+    expect(sda()).toHaveTextContent('running');
   });
 
   it('shows drafts as cards: a kept draft can be opened, the one you are on says so', () => {

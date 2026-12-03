@@ -116,11 +116,14 @@ export function WorkspaceControls({ editor, draft, grid, onToggleGridSnap }: { e
     <div className="editor-view-switch" role="group" aria-label="View">
       <button aria-pressed={editor.plan} onClick={() => editor.view(true)}>2D</button><button aria-pressed={!editor.plan} onClick={() => editor.view(false)}>3D</button>
     </div>
+    {/* Two rows: the message above, so a longer one doesn't push the settings below it sideways (#102). */}
     {(drawing || (draft && s.tool !== 'select')) && <div className="editor-status">
-      <span role="status">{s.error ?? (s.feedback || (drawing ? (s.points.length ? s.tool === 'rectangle' ? 'Click opposite corner to finish' : 'Click to add · Enter to finish · Esc to exit' : 'Click to place the first point') : s.tool === 'rotate' ? '5° snap · Shift 15° · Alt free' : s.snap ? `${s.snap.kind} snap` : 'Shift constrains · Alt bypasses snapping'))}</span>
+      <span role="status" className="editor-status-message">{s.error ?? (s.feedback || (drawing ? (s.points.length ? s.tool === 'rectangle' ? 'Click opposite corner to finish' : 'Click to add · Enter to finish · Esc to exit' : 'Click to place the first point') : s.tool === 'rotate' ? '5° snap · Shift 15° · Alt free' : s.snap ? `${s.snap.kind} snap` : 'Shift constrains · Alt bypasses snapping'))}</span>
+      <div className="editor-status-settings">
       {s.tool !== 'rotate' && <label title="Constrain polygon segments and movement to X/Z axes. Rectangles already have right angles."><input type="checkbox" checked={editor.ortho} onChange={e => editor.setOrtho(e.target.checked)} /> Ortho 90°</label>}
       <label><input type="checkbox" checked={grid} onChange={onToggleGridSnap} /> Grid snap</label>
       <select aria-label="Grid snap increment" value={editor.gridStep} onChange={e => editor.setGridStep(Number(e.target.value))}>{[0.1, 0.5, 1, 5].map(v => <option key={v} value={v}>{v} m</option>)}</select>
+      </div>
     </div>}
   </>;
 }

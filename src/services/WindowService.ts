@@ -42,7 +42,16 @@ export class WindowService {
   private readonly renderedWindowCounts = new Map<string, number>();
   private totalWindowCount = 0;
   private editingBuildingId: string | null = null;
+  private readonly hiddenBuildingIds = new Set<string>();
   private contextMeshes: THREE.InstancedMesh[] = [];
+
+  /** Show or hide one building's windows; hidden windows still count for shared walls. */
+  setBuildingWindowsVisible(buildingId: string, visible: boolean): void {
+    if (visible === !this.hiddenBuildingIds.has(buildingId)) return;
+    if (visible) this.hiddenBuildingIds.delete(buildingId);
+    else this.hiddenBuildingIds.add(buildingId);
+    this.rebuildInstances();
+  }
 
   /** Split display batches only; building records and counts remain unchanged. */
   setEditingBuilding(buildingId: string | null): void {
@@ -169,6 +178,7 @@ export class WindowService {
   }
 
   removeBuildingWindows(buildingId: string): void {
+    this.hiddenBuildingIds.delete(buildingId);
     if (this.buildings.delete(buildingId)) {
       this.rebuildInstances();
     }
@@ -176,6 +186,7 @@ export class WindowService {
 
   clearAllWindows(): void {
     this.buildings.clear();
+    this.hiddenBuildingIds.clear();
     this.renderedWindowCounts.clear();
     this.totalWindowCount = 0;
     this.clearInstanceCounts();
@@ -227,7 +238,7 @@ export class WindowService {
       const context = this.editingBuildingId !== null && buildingId !== this.editingBuildingId;
       const meshes = context ? this.contextMeshes : primary;
       const indices = context ? contextCounts : counts;
-      for (const aperture of apertures) {
+      for (const aperture of this.hiddenBuildingIds.has(buildingId) ? [] : apertures) {
         meshes[0].setMatrixAt(indices[0]++, this.createGlassMatrix(aperture));
         for (const matrix of this.createFrameMatrices(aperture, record.config)) meshes[1].setMatrixAt(indices[1]++, matrix);
         for (const matrix of this.createShadeMatrices(aperture)) meshes[2].setMatrixAt(indices[2]++, matrix);

@@ -100,6 +100,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # heath-backend first, so it is published before the app that may depend on it (the VM still updates each image
+      # on its own, up to 5 minutes apart); the same version; its build context is only backend/.
+      - name: Build the backend image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.BACKEND_IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
       # On pull requests this only proves the image builds; on main it also publishes it.
       # The labels link the package to this repository and record the commit it was built from.
       - name: Build the image
@@ -116,22 +133,6 @@ jobs:
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      # heath-backend, with the same version; its build context is only backend/.
-      - name: Build the backend image
-        uses: docker/build-push-action@v7
-        with:
-          context: backend
-          push: ${{ github.event_name == 'push' }}
-          tags: |
-            ${{ env.BACKEND_IMAGE }}:${{ steps.version.outputs.version }}
-            ${{ env.BACKEND_IMAGE }}:latest
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ steps.version.outputs.version }}
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
 
       - name: Tag the release
         if: github.event_name == 'push'
