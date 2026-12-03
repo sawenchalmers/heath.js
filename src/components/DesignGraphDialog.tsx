@@ -274,7 +274,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       <div className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="text-[16px] font-semibold text-slate-900">Compare design options</h2>
+          <h2 className="text-[16px] font-semibold text-slate-900">Design history</h2>
           <button
             onClick={onClose}
             className="rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
@@ -482,7 +482,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                         onClick={() => onRunEnergySimulation?.(selectedNode.id)}
                         disabled={!energySimAvailable || Boolean(runBlockedReason)}
                         className="flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-500"
-                        title={runBlockedReason ?? (energySimAvailable ? 'Run EnergyPlus via EPSM' : 'Energy simulation backend not yet available')}
+                        title={runBlockedReason ?? (energySimAvailable ? 'Run an energy simulation of this option' : "The energy simulation isn't available right now")}
                       >
                         <Zap className="h-3.5 w-3.5" />
                         <span>Run</span>
@@ -493,8 +493,8 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   {!selectedNode.energyRun || selectedNode.energyRun.status === 'idle' ? (
                     <p className="text-[11px] text-slate-500">
                       {energySimAvailable
-                        ? 'Click Run to submit an EnergyPlus simulation via EPSM.'
-                        : 'Energy simulation backend is not yet available.'}
+                        ? "Click Run to simulate this option's energy use."
+                        : "The energy simulation isn't available right now."}
                     </p>
                   ) : selectedNode.energyRun.status === 'queued' || selectedNode.energyRun.status === 'running' ? (
                     <div className="flex items-center gap-2 text-[11px] font-medium text-blue-700">

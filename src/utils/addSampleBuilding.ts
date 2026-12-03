@@ -55,13 +55,13 @@ export function addSampleBuilding(
       centerX = 0,
       centerZ = 0,
       radius,
-      width = 10,
-      depth = 5,
-      floors = 6,
+      width = 12,
+      depth = 8,
+      floors = 4,
       floorHeight = 3.5,
       color = DEFAULT_BUILDING_COLOR,
-      name = 'Welcome Room',
-      description = 'A 10m x 5m starter room building',
+      name = 'Building 1',
+      description,
       windowToWallRatio = DEFAULT_FACADE_PARAMETERS.wwr
     } = config;
 

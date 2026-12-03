@@ -10,7 +10,7 @@ describe('DesignGraphDialog closing', () => {
   it('closes on a press outside the dialog, not on one inside it', () => {
     const onClose = vi.fn();
     const { container } = render(<DesignGraphDialog isOpen onClose={onClose} onReinstateConfiguration={() => undefined} />);
-    fireEvent.pointerDown(screen.getByText('Compare design options'));
+    fireEvent.pointerDown(screen.getByText('Design history'));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.pointerDown(container.firstElementChild!);
     expect(onClose).toHaveBeenCalledTimes(1);
