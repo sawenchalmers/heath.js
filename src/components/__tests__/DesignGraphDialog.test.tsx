@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DesignGraphDialog } from '../DesignGraphDialog';
 import { designExplorationService } from '../../services/DesignExplorationService';
@@ -31,6 +31,43 @@ describe('DesignGraphDialog energy cards', () => {
     fireEvent.click(screen.getAllByText('Opened')[0]);
     expect(screen.getByRole('note')).toHaveTextContent('This option ran daylight and energy on 8 Dec');
     expect(screen.getByRole('note')).toHaveTextContent('(final daylight)');
+  });
+
+  it('says daylight autonomy is running while the daylight study is on its way (#101)', () => {
+    designExplorationService.setGraph({ nodes: [{ id: 'running', name: 'Running', timestamp: new Date(), buildings: [building('a', 'Building A')],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 }, daylightRun: { status: 'running' } }],
+      edges: [], currentNodeId: 'running' });
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    fireEvent.click(screen.getAllByText('Running')[0]);
+    expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('running');
+  });
+
+  it('shows a finished 0% daylight autonomy as 0%, and a failed run as failed (#101)', () => {
+    const node = (id: string, status: 'complete' | 'failed') => ({ id, name: id, timestamp: new Date(), buildings: [building('a', 'Building A')],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 }, daylightRun: { status } });
+    designExplorationService.setGraph({ nodes: [node('Dark', 'complete'), node('Broken', 'failed')], edges: [], currentNodeId: 'Dark' });
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    fireEvent.click(screen.getAllByText('Dark')[0]);
+    expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('0%');
+    fireEvent.click(screen.getAllByText('Broken')[0]);
+    expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('failed');
+  });
+
+  it('selects the option you are on each time it opens, after your own selection (#101)', () => {
+    const node = (id: string, sda: number, status: 'complete' | 'running') => ({ id, name: id, timestamp: new Date(), buildings: [building('a', 'Building A')],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: sda }, daylightRun: { status } });
+    designExplorationService.setGraph({ nodes: [node('First', 40, 'complete'), node('Second', 20, 'complete')], edges: [], currentNodeId: 'Second' });
+    const dialog = (isOpen: boolean) => <DesignGraphDialog isOpen={isOpen} onClose={() => undefined} onReinstateConfiguration={() => undefined} />;
+    const { rerender } = render(dialog(true));
+    const sda = () => screen.getByText('Daylight Autonomy:').nextElementSibling;
+    expect(sda()).toHaveTextContent('20%');
+    fireEvent.click(screen.getAllByText('First')[0]);
+    expect(sda()).toHaveTextContent('40%');
+    rerender(dialog(false));
+    act(() => designExplorationService.setGraph({ nodes: [node('First', 40, 'complete'), node('Second', 20, 'complete'), node('Third', 0, 'running')],
+      edges: [], currentNodeId: 'Third' }));
+    rerender(dialog(true));
+    expect(sda()).toHaveTextContent('running');
   });
 
   it('shows drafts as cards: a kept draft can be opened, the one you are on says so', () => {

@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { layoutDesignTree, openingView, READABLE_ZOOM } from '../designTree';
+import { daylightAutonomyState, layoutDesignTree, openingView, READABLE_ZOOM } from '../designTree';
+import type { DesignNode } from '../../../types/designExploration';
 
 /** The layout as "id: column,row" strings, for compact expectations. */
 const laidOut = (items: Parameters<typeof layoutDesignTree>[0]) =>
   [...layoutDesignTree(items)].map(([id, p]) => `${id}: ${p.column},${p.row}`);
+
+describe('daylightAutonomyState', () => {
+  const node = (status?: 'idle' | 'queued' | 'running' | 'complete' | 'failed') => ({ id: 'n', name: 'n', timestamp: new Date(), buildings: [],
+    metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 }, ...(status ? { daylightRun: { status } } : {}) }) as DesignNode;
+  it('has a value only once the run completed, 0% included', () => {
+    expect(daylightAutonomyState(node('complete'))).toBe('complete');
+    expect(daylightAutonomyState(node('queued'))).toBe('running');
+    expect(daylightAutonomyState(node('running'))).toBe('running');
+    expect(daylightAutonomyState(node('failed'))).toBe('failed');
+    expect(daylightAutonomyState(node('idle'))).toBe('not run');
+    expect(daylightAutonomyState(node())).toBe('not run');
+  });
+});
 
 describe('layoutDesignTree', () => {
   it('keeps a line of runs on one row, one column per run', () => {

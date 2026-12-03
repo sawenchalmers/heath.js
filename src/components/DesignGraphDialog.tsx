@@ -3,7 +3,7 @@ import * as d3 from 'd3';
 import { X, RotateCcw, Zap, Loader2, Trash2 } from 'lucide-react';
 import { DesignExplorationGraph, DesignNode } from '../types/designExploration';
 import { designExplorationService } from '../services/DesignExplorationService';
-import { designTreeCards, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
+import { daylightAutonomyState, designTreeCards, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
 import { useDesignTreeSettings } from './model/designTreeSettings';
 import { branchConnector } from './model/designGraphOverview';
 import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
@@ -47,6 +47,12 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const [graph, setGraph] = useState<DesignExplorationGraph>(designExplorationService.getGraph());
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const cards = designTreeCards(graph, liveDraftOf);
+  // Each opening selects the green card, the one you're on.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) setSelectedCardId(cards.find(card => card.isCurrent)?.id ?? null);
+  }
   const selectedCard = cards.find(card => card.id === selectedCardId) ?? null;
   const selectedNode: DesignNode | null = selectedCard?.kind === 'option' ? selectedCard.node : null;
   const selectedDraft = selectedCard?.kind === 'draft' ? selectedCard : null;
@@ -209,7 +215,8 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       // An option that ran before its snapshot shows "rerun" instead of a dash; a draft has no results.
       const isDraft = card.kind === 'draft';
       const empty = !isDraft && runBeforeSnapshot(d) ? 'rerun' : '—';
-      const sdaStr  = !isDraft && sda  > 0 ? `${sda}%`              : empty;
+      const sdaState = daylightAutonomyState(d);
+      const sdaStr  = isDraft || sdaState === 'not run' ? empty : sdaState === 'complete' ? `${sda}%` : sdaState;
       const enrgStr = !isDraft && enrg != null ? `${fmt(enrg)} kWh`  : empty;
       const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
 
@@ -383,10 +390,12 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
 
                     <span className="text-[11px] text-slate-500">Daylight Autonomy:</span>
                     <span className="text-[11px] font-semibold text-slate-800 text-right break-words">
-                      {selectedNode.metrics.spatialDaylightAutonomy > 0
-                        ? `${selectedNode.metrics.spatialDaylightAutonomy}%`
-                        : <span className="text-slate-400 italic">not run</span>
-                      }
+                      {(() => {
+                        const state = daylightAutonomyState(selectedNode);
+                        if (state === 'complete') return `${selectedNode.metrics.spatialDaylightAutonomy}%`;
+                        const tone = state === 'running' ? 'text-blue-700' : state === 'failed' ? 'text-red-700' : 'text-slate-400';
+                        return <span className={`${tone} italic`}>{state}</span>;
+                      })()}
                     </span>
 
                     {selectedNode.metrics.heatingDemand !== undefined && (

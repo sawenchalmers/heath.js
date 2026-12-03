@@ -115,6 +115,17 @@ export const designTreeCards = (graph: DesignExplorationGraph, liveDraftOf?: str
   ];
 };
 
+/** Where an option's daylight study stands; only a completed run has a daylight autonomy value, 0% included. */
+export type DaylightAutonomyState = 'complete' | 'running' | 'failed' | 'not run';
+export const daylightAutonomyState = (node: DesignNode): DaylightAutonomyState => {
+  switch (node.daylightRun?.status) {
+    case 'complete': return 'complete';
+    case 'queued': case 'running': return 'running';
+    case 'failed': return 'failed';
+    default: return 'not run';
+  }
+};
+
 /** The smallest zoom the design history opens at; below it, cards can't be read. */
 export const READABLE_ZOOM = 0.9;
 
