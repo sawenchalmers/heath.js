@@ -56,36 +56,23 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const selectedCard = cards.find(card => card.id === selectedCardId) ?? null;
   const selectedNode: DesignNode | null = selectedCard?.kind === 'option' ? selectedCard.node : null;
   const selectedDraft = selectedCard?.kind === 'draft' ? selectedCard : null;
-  // Delete discards the selected draft (undo brings it back). Caught before the workspace's own Delete, which would
-  // delete the selected building behind the dialog.
+  // Keys while the design history is open, caught before the workspace's (#41): Escape closes it; Delete discards the
+  // selected draft (undo brings it back); Delete and Backspace never reach the workspace, so the scene can't change.
   useEffect(() => {
-    if (!isOpen || !selectedDraft) return;
+    if (!isOpen) return;
     const key = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.matches?.('input, textarea')) return;
-      if (event.key === 'Delete') {
+      const typing = (event.target as HTMLElement | null)?.matches?.('input, textarea');
+      if (event.key === 'Escape') {
         event.preventDefault(); event.stopImmediatePropagation();
-        discardSelectedDraft();
+        onClose();
+      } else if ((event.key === 'Delete' || event.key === 'Backspace') && !typing) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (event.key === 'Delete' && selectedDraft) discardSelectedDraft();
       }
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   });
-  // Escape closes the design history without reaching the workspace's own Escape. Ctrl+S closes it and goes on to the
-  // run dialog, which would otherwise open behind it (#41).
-  useEffect(() => {
-    if (!isOpen) return;
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault(); event.stopImmediatePropagation();
-        onClose();
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  }, [isOpen, onClose]);
 
   useEffect(() => {
     const handleGraphUpdate = (updatedGraph: DesignExplorationGraph) => {

@@ -298,6 +298,8 @@ export const SimpleBuildingCreator: React.FC = () => {
       return;
     }
 
+    // The run dialog would open behind the design history (#41).
+    setShowDesignGraphDialog(false);
     setShowSaveConfigDialog(true);
   };
 

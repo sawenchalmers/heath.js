@@ -26,13 +26,13 @@ describe('DesignGraphDialog closing', () => {
     window.removeEventListener('keydown', workspace);
   });
 
-  it('closes on Ctrl+S and lets it go on to open the run dialog', () => {
-    const onClose = vi.fn(), workspace = vi.fn();
+  it('keeps Delete and Backspace from reaching the workspace, so they cannot change the scene behind it', () => {
+    const workspace = vi.fn();
     window.addEventListener('keydown', workspace);
-    render(<DesignGraphDialog isOpen onClose={onClose} onReinstateConfiguration={() => undefined} />);
-    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(workspace).toHaveBeenCalledTimes(1);
+    render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    fireEvent.keyDown(window, { key: 'Delete' });
+    fireEvent.keyDown(window, { key: 'Backspace' });
+    expect(workspace).not.toHaveBeenCalled();
     window.removeEventListener('keydown', workspace);
   });
 });
