@@ -37,21 +37,21 @@ export class DesignExplorationService {
   }
 
   /** The option a new design history starts with: "Baseline", no buildings yet. */
-  private baselineNode(): DesignNode {
+  private newBaselineNode(): DesignNode {
     return { id: 'baseline', timestamp: new Date(), name: 'Baseline', buildings: [], metrics: this.generateBaseMetrics() };
   }
 
   // Create the initial baseline node
   private createBaselineNode() {
     if (this.graph.nodes.length === 0) {
-      this.graph.nodes.push(this.baselineNode());
+      this.graph.nodes.push(this.newBaselineNode());
       this.graph.currentNodeId = 'baseline';
     }
   }
 
   /** Replace the design history with a new one that has only the baseline option, for a new project (#156). */
   startNewHistory(): void {
-    this.setGraph({ nodes: [this.baselineNode()], edges: [], currentNodeId: 'baseline', drafts: [] });
+    this.setGraph({ nodes: [this.newBaselineNode()], edges: [], currentNodeId: 'baseline', drafts: [] });
   }
 
   // Generate baseline metrics — GWP and energy are computed elsewhere; SDA starts at 0

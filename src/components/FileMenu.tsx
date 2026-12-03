@@ -7,7 +7,7 @@ interface FileMenuProps {
   hasBuildings: boolean;
   /** Start over with the welcome building (#156), after a confirmation in the menu. */
   onNewProject: () => void;
-  /** While the saved project is still being looked up, a new one can't start. */
+  /** New project can't start until saving works, since it saves what's open first. */
   newProjectDisabled?: boolean;
   onOpenSnapshot: () => void;
   onDownloadSnapshot: () => void;
@@ -29,6 +29,9 @@ const Item = ({ icon: Icon, label, hint, shortcut, onClick, disabled }: { icon: 
 export const FileMenu: React.FC<FileMenuProps> = ({ disabled, hasBuildings, onNewProject, newProjectDisabled, onOpenSnapshot, onDownloadSnapshot, onImportGeometry, onExportGeometry }) => {
   const [open, setOpen] = useState(false);
   const [confirmingNewProject, setConfirmingNewProject] = useState(false);
+  const cancelNewProject = useRef<HTMLButtonElement>(null);
+  // The confirmation replaces the focused menu item, so focus moves to its Cancel.
+  useEffect(() => { if (confirmingNewProject) cancelNewProject.current?.focus(); }, [confirmingNewProject]);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -67,7 +70,7 @@ export const FileMenu: React.FC<FileMenuProps> = ({ disabled, hasBuildings, onNe
               <p className="mt-0.5 text-[11px] leading-4 text-slate-500">What you have now is saved first, but Heath currently can't open it again. Download a snapshot first if you want to come back to it.</p>
               <div className="mt-2 flex gap-2">
                 <button type="button" onClick={pick(onNewProject)} className="h-7 rounded-md bg-slate-900 px-2.5 text-[11px] font-semibold text-white hover:bg-slate-700">Start new project</button>
-                <button type="button" onClick={() => setConfirmingNewProject(false)} className="h-7 rounded-md border border-slate-200 px-2.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900">Cancel</button>
+                <button ref={cancelNewProject} type="button" onClick={() => setConfirmingNewProject(false)} className="h-7 rounded-md border border-slate-200 px-2.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900">Cancel</button>
               </div>
             </div>
           ) : (

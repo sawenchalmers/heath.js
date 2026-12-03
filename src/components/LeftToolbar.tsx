@@ -13,12 +13,14 @@ interface LeftToolbarProps {
   onSaveConfiguration: () => void;
   /** Studies are running: Run studies is unavailable until they finish or are cancelled. */
   isRunning?: boolean;
-  /** Why Run studies is unavailable for now, e.g. while the saved project's Continue offer is open; shown as its label. */
+  /** Why Run studies is unavailable for now, e.g. while the saved project is looked up; shown as its label. */
   runBlockedReason?: string;
   onImportConfiguration: () => void;
-  /** Opens the file dialog for a snapshot. */
+  /** Starts a new project, after the File menu's confirmation. */
   onNewProject: () => void;
+  /** New project waits until the saved project was looked up, since it saves first. */
   newProjectDisabled?: boolean;
+  /** Opens the file dialog for a snapshot. */
   onOpenSnapshot: () => void;
   onDownloadSnapshot: () => void;
   onToggleSunController: () => void;

@@ -20,6 +20,7 @@ describe('FileMenu', () => {
     file();
     fireEvent.click(screen.getByText('New project…'));
     expect(screen.getByText(/Heath currently can't open it again/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByText('New project…')).toBeInTheDocument();
     fireEvent.click(screen.getByText('New project…'));
@@ -33,7 +34,7 @@ describe('FileMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it("can't start a new project while the saved one is looked up", () => {
+  it("can't start a new project while saving doesn't work", () => {
     render(<FileMenu hasBuildings newProjectDisabled onNewProject={vi.fn()} onOpenSnapshot={vi.fn()} onDownloadSnapshot={vi.fn()} onImportGeometry={vi.fn()} onExportGeometry={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'File' }));
     expect(screen.getByText('New project…').closest('button')).toBeDisabled();
