@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 11** (2 December 2026). History at the end.
+**Version 12** (3 December 2026). History at the end.
 
 ## The core
 
@@ -30,6 +30,7 @@ The rules that matter most, and that have slipped before. The sections below giv
 - **Look up current versions** before pinning any action, image, package or tool; never pin from memory.
 - **Explain in plain words when something is unclear,** before going on, and especially for back-end and infrastructure work (servers, proxies, certificates, containers), where the developer is less at home: an everyday picture (e.g. a request as a letter passing several receptions, a certificate as an ID card with a stamp), or an explainer page when there are several moving parts.
 - **Plain Markdown in replies,** no HTML tags.
+- **When something doesn't work in the developer's app and the assistant can't see it,** give a short check to run there (e.g. one line for the browser console) instead of guessing at causes.
 
 ## Planning layers
 
@@ -47,6 +48,7 @@ Each kind of information has one home; the others link to it.
 
 - Every new issue goes into the work plan right away, under its workstream, and gets the milestone if it's a must-have.
 - When a workstream of "do if time" work starts, the ideas issue is reviewed too, and prioritised with it.
+- **Issues done in practice are closed.** At each zoom-out and after each release, check the plan's open issues for ones that are done in practice; move what's left of them to other issues, then close them, so the plan shows the real state.
 - **Zoom out before the next issue.** Before starting a new issue or workstream, check the priorities against the release plan: where we are against its dates, what is on the critical path, and what the next deadline actually needs. Propose any re-ordering, then update the plan; don't just take the next item in line.
 - No separate tool (e.g. a Trello board) alongside GitHub: one place for planning.
 
@@ -57,6 +59,7 @@ Each kind of information has one home; the others link to it.
 - Steps are numbered issue.step.part.item (e.g. 13.5.5.a; items are letters), kept in a steps comment and updated as plans change.
 - New problems found along the way become new issues or comments, not growth of the current pull request.
 - When the solution is open, the issue lists options and says that the choice is open.
+- **An issue is a clear-cut action from our side.** An ongoing routine ("keep up with upstream") is neither an issue nor a rule here: it becomes an automatic check that speaks up when there's something to do (e.g. a scheduled workflow that fails), or a step in a procedure that already exists (e.g. a release checklist).
 
 ## Triage: findings, reviews, plans
 
@@ -67,7 +70,7 @@ Each kind of information has one home; the others link to it.
 
 ## Reviews
 
-- **Independent review before a pull request:** a separate agent, without the conversation, reviews the whole branch diff. Every finding is verified, then the confirmed ones are put to the developer one at a time, each with options and a recommendation; the answer is a fix in this pull request, an issue or comment, or nothing. The developer may instead delegate the decisions ("fix as you see fit"); the assistant then reports what it fixed, and what it didn't and why. The fixes can then be reviewed together in one round, in the diff, listing the ones that change behaviour with test steps; each fix still gets its own commit, except fixes that can't be separated, which share one commit whose message lists each.
+- **Independent review before a pull request:** a separate agent, without the conversation, reviews the whole branch diff, including whether every new or changed name says what it holds or does without its comment. Every finding is verified, then the confirmed ones are put to the developer one at a time, each with options and a recommendation; the answer is a fix in this pull request, an issue or comment, or nothing. The developer may instead delegate the decisions ("fix as you see fit"); the assistant then reports what it fixed, and what it didn't and why. The fixes can then be reviewed together in one round, in the diff, listing the ones that change behaviour with test steps; each fix still gets its own commit, except fixes that can't be separated, which share one commit whose message lists each.
 - **A short further review when fixes are fixed again:** if the developer's check or the second review below changes a fix, a fresh agent looks at just that change before the pull request.
 - **A second review of the fixes, when they touch security, deployment or data safety** (certificates, keys, timeouts, anything that runs on a server; anything that could lose a user's work or put results in the wrong place): a fresh agent checks just the fixes before the pull request, since they are new code nobody independent has seen. Ordinary changes need only the one review.
 - **A proportion review** when the developer doubts a change's size: is it over-engineered for what it does?
@@ -86,11 +89,13 @@ Each kind of information has one home; the others link to it.
 
 **Branch**
 - One short-lived branch per pull request, from the latest `main`, named after the issue (e.g. `40-deploy`). `main` only changes through pull requests.
+- The branch being worked on is checked out (`git checkout -b`), so the developer's editor shows it.
 - No tiny pull requests: small documentation changes ride along with a larger one, unless there's a stated reason.
 
 **Code**
 - Real logic goes in small, tested functions, with test fixtures that break assumptions on purpose (target not first, several neighbours, a deleted item). Trivial glue is tested through the real set-up instead.
 - Descriptive names, and a one-line comment on each function. Comments are short and factual: no plain-word explanations or metaphors in the code (those belong in the chat); a name that explains is better than a comment that does.
+- **A component doesn't know about others.** When two parts must work together (e.g. a dialog closing when another opens), the part that owns both coordinates them.
 - **Interfaces between parts that are deployed separately** (e.g. the app and its backend, which the server updates independently) stay backward-compatible: add the new first and keep the old until a later release ("expand, then contract"); the same for a database's shape.
 
 **Reviewing a change before committing**
@@ -105,11 +110,12 @@ Each kind of information has one home; the others link to it.
 
 **Commits**
 - Only on the developer's word (see the go-ahead above); one commit per item; in the repository's own style (in heath.js, Conventional Commits: `type(scope): summary`, imperative, lowercase, no trailing period).
+- The subject is checked against that style before committing: commits aren't reworded afterwards, so a subject that missed it stays as it is.
 - The developer may delegate the split ("commit as you see fit"). Check what's staged before each commit.
 
 **Before the pull request**
 - A manual test of the whole branch, with written steps so it can be repeated; rerun after the review fixes.
-- A version bump on every pull request, by semver (before 1.0: minor for breaking changes, patch for features and fixes). In heath.js, `npm version patch --no-git-tag-version` also updates `CITATION.cff`, and CI checks both.
+- A version bump on every pull request, by semver (before 1.0: minor for breaking changes, patch for features and fixes). In heath.js, `npm version patch --no-git-tag-version` also updates `CITATION.cff`, and CI checks both. In heath-engine, versions are release tags made when a release is deployed (its `HEATH.md`), not bumps on every pull request.
 - If a new AI model was used, add it to the README's "Use of AI".
 - The independent review (above).
 
@@ -122,7 +128,7 @@ Each kind of information has one home; the others link to it.
 
 **After the merge**
 - In heath.js, CI publishes the image and tags the version, and the deployed app updates itself.
-- Pull `main`, delete the branch, tick finished items, update the work plan.
+- Pull `main` and delete the local branch (GitHub deletes its copy when the pull request is merged); tick finished items, update the work plan.
 - Compare how the pull request went against this file (see below).
 
 ## Working with other people
@@ -139,6 +145,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 12** (3 December 2026, after PR #155, 0.3.0, and heath-engine's PRs #7 and #9): the review checks names; commit subjects are checked before committing, since commits aren't reworded afterwards; the working branch is checked out where the developer sees it; an issue is a clear-cut action, and ongoing routines become automatic checks or steps of an existing procedure; issues done in practice are closed at each zoom-out and release; GitHub deletes merged branches by itself; a component doesn't know about others, the owner coordinates; a short check for the developer to run when a problem can't be seen; heath-engine versions are release tags. Not followed in this round: four commit subjects weren't imperative (hence the check before committing), merged branches weren't deleted (now automatic), and one branch was created without checking it out.
 - **Version 11** (2 December 2026, after PR #150, the project database, #56): before fixing a finding about a very rare case, ask whether it can be ruled out by design; vague design wording is agreed on before building; code comments short and factual, names that explain; interfaces between separately deployed parts stay backward-compatible; an issue before every pull request (a small change agreed in the chat may ride along; anything that could grow gets an issue), in the core list; commits in each repository's own style. Not followed in #150, and why: acting on an ambiguous "more subtle" before asking, and handovers longer than one line per file.
 - **Version 10** (1 December 2026, after PR #147, draft nodes, #125, and the engine warning, #148): a short core list at the top; fixes that can't be separated share a commit listing each; a short further review when fixes are fixed again; the full test suite before every handover; a handover of one line per file; the comparison after a pull request also asks which rules weren't followed; something installed on a server by hand gets its lasting pull request right away. Repeated rules merged.
 
