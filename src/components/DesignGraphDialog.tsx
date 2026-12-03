@@ -71,6 +71,21 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   });
+  // Escape closes the design history without reaching the workspace's own Escape. Ctrl+S closes it and goes on to the
+  // run dialog, which would otherwise open behind it (#41).
+  useEffect(() => {
+    if (!isOpen) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        onClose();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     const handleGraphUpdate = (updatedGraph: DesignExplorationGraph) => {

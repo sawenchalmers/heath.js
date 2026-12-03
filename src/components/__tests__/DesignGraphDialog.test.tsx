@@ -15,6 +15,26 @@ describe('DesignGraphDialog closing', () => {
     fireEvent.pointerDown(container.firstElementChild!);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('closes on Escape, which then does not reach the workspace', () => {
+    const onClose = vi.fn(), workspace = vi.fn();
+    window.addEventListener('keydown', workspace);
+    render(<DesignGraphDialog isOpen onClose={onClose} onReinstateConfiguration={() => undefined} />);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(workspace).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', workspace);
+  });
+
+  it('closes on Ctrl+S and lets it go on to open the run dialog', () => {
+    const onClose = vi.fn(), workspace = vi.fn();
+    window.addEventListener('keydown', workspace);
+    render(<DesignGraphDialog isOpen onClose={onClose} onReinstateConfiguration={() => undefined} />);
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(workspace).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', workspace);
+  });
 });
 
 describe('DesignGraphDialog energy cards', () => {
