@@ -64,6 +64,16 @@ describe('DesignGraphDialog energy cards', () => {
     expect(screen.getByRole('note')).toHaveTextContent('(final daylight)');
   });
 
+  it('shows on the card that energy is running, as daylight does', () => {
+    designExplorationService.setGraph({ nodes: [{ id: 'energy', name: 'Energy', timestamp: new Date(), buildings: [building('a', 'Building A')],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 40 }, daylightRun: { status: 'complete' }, energyRun: { status: 'running' } }],
+      edges: [], currentNodeId: 'energy' });
+    const { container } = render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    const card = container.querySelector('svg.bg-slate-50')!.textContent!.replace(/\s+/g, '');
+    expect(card).toContain('sDA40%');
+    expect(card).toContain('Energyrunning');
+  });
+
   it('says daylight autonomy is running while the daylight study is on its way (#101)', () => {
     designExplorationService.setGraph({ nodes: [{ id: 'running', name: 'Running', timestamp: new Date(), buildings: [building('a', 'Building A')],
       metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 }, daylightRun: { status: 'running' } }],

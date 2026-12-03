@@ -3,7 +3,7 @@ import * as d3 from 'd3';
 import { X, RotateCcw, Zap, Loader2, Trash2 } from 'lucide-react';
 import { DesignExplorationGraph, DesignNode } from '../types/designExploration';
 import { designExplorationService } from '../services/DesignExplorationService';
-import { daylightAutonomyState, designTreeCards, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
+import { designTreeCards, studyState, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
 import { useDesignTreeSettings } from './model/designTreeSettings';
 import { branchConnector } from './model/designGraphOverview';
 import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
@@ -57,21 +57,22 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const selectedNode: DesignNode | null = selectedCard?.kind === 'option' ? selectedCard.node : null;
   const selectedDraft = selectedCard?.kind === 'draft' ? selectedCard : null;
   // Keys while the design history is open, caught before the workspace's (#41): Escape closes it; Delete discards the
-  // selected draft (undo brings it back); Delete and Backspace never reach the workspace, so the scene can't change.
+  // selected draft (undo brings it back); Delete and Backspace (outside text fields) never reach the workspace, so they
+  // can't delete a building behind it.
   useEffect(() => {
     if (!isOpen) return;
-    const key = (event: KeyboardEvent) => {
-      const typing = (event.target as HTMLElement | null)?.matches?.('input, textarea');
+    const handleDialogKeyDown = (event: KeyboardEvent) => {
+      const typingInField = (event.target as HTMLElement | null)?.matches?.('input, textarea');
       if (event.key === 'Escape') {
         event.preventDefault(); event.stopImmediatePropagation();
         onClose();
-      } else if ((event.key === 'Delete' || event.key === 'Backspace') && !typing) {
+      } else if ((event.key === 'Delete' || event.key === 'Backspace') && !typingInField) {
         event.preventDefault(); event.stopImmediatePropagation();
         if (event.key === 'Delete' && selectedDraft) discardSelectedDraft();
       }
     };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
+    window.addEventListener('keydown', handleDialogKeyDown, true);
+    return () => window.removeEventListener('keydown', handleDialogKeyDown, true);
   });
 
   useEffect(() => {
@@ -217,9 +218,10 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       // An option that ran before its snapshot shows "rerun" instead of a dash; a draft has no results.
       const isDraft = card.kind === 'draft';
       const empty = !isDraft && runBeforeSnapshot(d) ? 'rerun' : '—';
-      const sdaState = daylightAutonomyState(d);
+      const sdaState = studyState(d.daylightRun?.status), energyState = studyState(d.energyRun?.status);
       const sdaStr  = isDraft || sdaState === 'not run' ? empty : sdaState === 'complete' ? `${sda}%` : sdaState;
-      const enrgStr = !isDraft && enrg != null ? `${fmt(enrg)} kWh`  : empty;
+      const enrgStr = isDraft || energyState === 'not run' ? empty
+        : energyState === 'complete' ? (enrg != null ? `${fmt(enrg)} kWh` : empty) : energyState;
       const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
 
       fo.append("xhtml:div")
@@ -395,7 +397,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     <span className="text-[11px] text-slate-500">Daylight Autonomy:</span>
                     <span className="text-[11px] font-semibold text-slate-800 text-right break-words">
                       {(() => {
-                        const state = daylightAutonomyState(selectedNode);
+                        const state = studyState(selectedNode.daylightRun?.status);
                         if (state === 'complete') return `${selectedNode.metrics.spatialDaylightAutonomy}%`;
                         const tone = state === 'running' ? 'text-blue-700' : state === 'failed' ? 'text-red-700' : 'text-slate-400';
                         return <span className={`${tone} italic`}>{state}</span>;

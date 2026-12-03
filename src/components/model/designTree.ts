@@ -1,5 +1,5 @@
 // Where the design history draws each option: a tree growing left to right, as in a git graph.
-import type { DesignExplorationGraph, DesignNode } from '../../types/designExploration';
+import type { DaylightRunStatus, DesignExplorationGraph, DesignNode, EnergyRunStatus } from '../../types/designExploration';
 
 /** An item in the tree: its id and its parent's (none for a root). */
 export interface DesignTreeItem { id: string; parentId?: string | null }
@@ -115,10 +115,10 @@ export const designTreeCards = (graph: DesignExplorationGraph, liveDraftOf?: str
   ];
 };
 
-/** Where an option's daylight study stands; only a completed run has a daylight autonomy value, 0% included. */
-export type DaylightAutonomyState = 'complete' | 'running' | 'failed' | 'not run';
-export const daylightAutonomyState = (node: DesignNode): DaylightAutonomyState => {
-  switch (node.daylightRun?.status) {
+/** Where an option's daylight or energy study stands; only a completed study has values, 0 included. */
+export type StudyState = 'complete' | 'running' | 'failed' | 'not run';
+export const studyState = (status: DaylightRunStatus | EnergyRunStatus | undefined): StudyState => {
+  switch (status) {
     case 'complete': return 'complete';
     case 'queued': case 'running': return 'running';
     case 'failed': return 'failed';

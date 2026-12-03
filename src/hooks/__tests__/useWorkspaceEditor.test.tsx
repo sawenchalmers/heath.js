@@ -276,12 +276,13 @@ describe('workspace interaction ownership',()=>{
     const h=setup();
     act(()=>{h.result.current.manager.createBuilding(footprint.map(p=>({...p,x:p.x+10})),config)});
     const id=h.result.current.manager.getBuildings()[0].id, building=()=>h.result.current.manager.getBuilding(id)!, mesh=()=>building().mesh;
-    const windowCountBefore=h.windows.glassInstancedMesh.count, editedBuildingWindows=h.windows.getBuildingWindowCount(id);
+    const windowCountBefore=h.windows.glassInstancedMesh.count, editedBuildingWindowCount=h.windows.getBuildingWindowCount(id);
+    expect(editedBuildingWindowCount).toBeGreaterThan(0);
     const corner=h.result.current.edit.draft!.points[1];
     h.start(1);h.move({x:8,y:0,z:-5});
     expect(mesh().visible).toBe(false);
     expect(building().floorLines?.visible).toBe(false);
-    expect(h.windows.glassInstancedMesh.count).toBe(windowCountBefore-editedBuildingWindows);
+    expect(h.windows.glassInstancedMesh.count).toBe(windowCountBefore-editedBuildingWindowCount);
     h.move(corner);
     expect(mesh().visible).toBe(true);
     expect(building().floorLines?.visible).toBe(true);
