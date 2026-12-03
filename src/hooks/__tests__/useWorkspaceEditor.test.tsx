@@ -32,7 +32,7 @@ function setup() {
   const start=(i=0) => act(() => {result.current.editor.handlePointer({nativeEvent:event('pointerdown',result.current.edit.draft!.points[i])} as React.PointerEvent,'vertex',i)});
   const move=(p:Point3D) => act(() => {element.dispatchEvent(event('pointermove',p));vi.advanceTimersByTime(32)});
   const up=(p:Point3D) => act(() => {window.dispatchEvent(event('pointerup',p))});
-  return {result,controls,start,move,up,element,event,cleanup:()=>{unmount();windows.dispose();element.remove()}};
+  return {result,controls,start,move,up,element,event,windows,cleanup:()=>{unmount();windows.dispose();element.remove()}};
 }
 beforeEach(()=>vi.useFakeTimers());
 afterEach(()=>{vi.clearAllTimers();vi.useRealTimers()});
@@ -270,6 +270,24 @@ describe('workspace interaction ownership',()=>{
     expect(h.result.current.editor.state.error).toMatch(/overlap another building/i);
     expect(h.result.current.editor.canUndo).toBe(false);
     expect(()=>h.result.current.manager.createBuilding(footprint.map(p=>({...p,x:p.x+4})),config)).toThrow(/overlap another building/i);
+    h.cleanup();
+  });
+  it('hides the building and its windows while an edit clashes, and shows them again (#64)',()=>{
+    const h=setup();
+    act(()=>{h.result.current.manager.createBuilding(footprint.map(p=>({...p,x:p.x+10})),config)});
+    const id=h.result.current.manager.getBuildings()[0].id, mesh=()=>h.result.current.manager.getBuilding(id)!.mesh;
+    const allWindows=h.windows.glassInstancedMesh.count;
+    const corner=h.result.current.edit.draft!.points[1];
+    h.start(1);h.move({x:8,y:0,z:-5});
+    expect(mesh().visible).toBe(false);
+    expect(h.windows.glassInstancedMesh.count).toBeLessThan(allWindows);
+    h.move(corner);
+    expect(mesh().visible).toBe(true);
+    expect(h.windows.glassInstancedMesh.count).toBe(allWindows);
+    h.move({x:8,y:0,z:-5});h.up({x:8,y:0,z:-5});
+    expect(h.result.current.editor.state.error).toMatch(/reverted/);
+    expect(mesh().visible).toBe(true);
+    expect(h.windows.glassInstancedMesh.count).toBe(allWindows);
     h.cleanup();
   });
   it('keeps rotation and property changes independent, preserves facade counts, and scopes deletion',()=>{

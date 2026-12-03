@@ -178,6 +178,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     updateBuilding, 
     previewBuilding,
     restoreBuildingPreview,
+    setBuildingVisible,
     exportBuildings, 
     getBuildings,
     getBuilding,
@@ -256,7 +257,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     containerRef, enabled: activeTab === 'model' && isInitialized,
     getCamera, setPlanMode: plan => { setPlanMode(plan); setCurrentCameraType(plan ? 'orthographic' : 'perspective'); },
     setSpacePan, setCameraControlsEnabled, edit: buildingEdit,
-    getBuildings, getBuilding, selectBuilding, createBuilding, deleteBuilding,
+    getBuildings, getBuilding, setBuildingVisible, selectBuilding, createBuilding, deleteBuilding,
     captureSnapshot, replaceWorkspace, config: buildingConfig, grid: snapToGrid,
     onSelect: building => {
       setHasInteracted(true);
