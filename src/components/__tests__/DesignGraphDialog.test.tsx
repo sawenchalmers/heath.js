@@ -6,6 +6,17 @@ import type { BuildingModel } from '../../types/building';
 
 const building = (id: string, name: string) => ({ id, name, points: [], floors: 3, floorHeight: 3 }) as unknown as BuildingModel;
 
+describe('DesignGraphDialog closing', () => {
+  it('closes on a press outside the dialog, not on one inside it', () => {
+    const onClose = vi.fn();
+    const { container } = render(<DesignGraphDialog isOpen onClose={onClose} onReinstateConfiguration={() => undefined} />);
+    fireEvent.pointerDown(screen.getByText('Compare design options'));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(container.firstElementChild!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('DesignGraphDialog energy cards', () => {
   it("names the building a node's energy study simulated", () => {
     designExplorationService.updateNodeSnapshot('baseline', {
