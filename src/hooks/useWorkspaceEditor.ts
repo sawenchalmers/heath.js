@@ -156,7 +156,7 @@ export function useWorkspaceEditor(options: Options) {
   const preview = (candidate: Point3D[]) => {
     const error = validateFootprint(candidate, otherFootprints());
     if (gesture.current) { gesture.current.candidate = candidate; gesture.current.invalid = error; }
-    // Hidden while it clashes, so the volume doesn't suggest a position the release won't keep (#64).
+    // Hidden while the footprint is invalid (e.g. overlaps a neighbour), since release reverts it (#64).
     if (selectedId.current) optionsRef.current.setBuildingVisible(selectedId.current, !error);
     if (!error) optionsRef.current.edit.updateFootprint(candidate);
     publish({ error });

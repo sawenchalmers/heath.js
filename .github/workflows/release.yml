@@ -100,8 +100,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # heath-backend first, so it is never older than the app while the VM picks the two up (it updates each image on
-      # its own, up to 5 minutes apart); the same version; its build context is only backend/.
+      # heath-backend first, so it is published before the app that may depend on it (the VM still updates each image
+      # on its own, up to 5 minutes apart); the same version; its build context is only backend/.
       - name: Build the backend image
         uses: docker/build-push-action@v7
         with:

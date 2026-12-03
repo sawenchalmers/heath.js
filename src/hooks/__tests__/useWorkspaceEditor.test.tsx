@@ -275,19 +275,22 @@ describe('workspace interaction ownership',()=>{
   it('hides the building and its windows while an edit clashes, and shows them again (#64)',()=>{
     const h=setup();
     act(()=>{h.result.current.manager.createBuilding(footprint.map(p=>({...p,x:p.x+10})),config)});
-    const id=h.result.current.manager.getBuildings()[0].id, mesh=()=>h.result.current.manager.getBuilding(id)!.mesh;
-    const allWindows=h.windows.glassInstancedMesh.count;
+    const id=h.result.current.manager.getBuildings()[0].id, building=()=>h.result.current.manager.getBuilding(id)!, mesh=()=>building().mesh;
+    const windowCountBefore=h.windows.glassInstancedMesh.count, editedBuildingWindows=h.windows.getBuildingWindowCount(id);
     const corner=h.result.current.edit.draft!.points[1];
     h.start(1);h.move({x:8,y:0,z:-5});
     expect(mesh().visible).toBe(false);
-    expect(h.windows.glassInstancedMesh.count).toBeLessThan(allWindows);
+    expect(building().floorLines?.visible).toBe(false);
+    expect(h.windows.glassInstancedMesh.count).toBe(windowCountBefore-editedBuildingWindows);
     h.move(corner);
     expect(mesh().visible).toBe(true);
-    expect(h.windows.glassInstancedMesh.count).toBe(allWindows);
+    expect(building().floorLines?.visible).toBe(true);
+    expect(h.windows.glassInstancedMesh.count).toBe(windowCountBefore);
     h.move({x:8,y:0,z:-5});h.up({x:8,y:0,z:-5});
     expect(h.result.current.editor.state.error).toMatch(/reverted/);
     expect(mesh().visible).toBe(true);
-    expect(h.windows.glassInstancedMesh.count).toBe(allWindows);
+    expect(building().floorLines?.visible).toBe(true);
+    expect(h.windows.glassInstancedMesh.count).toBe(windowCountBefore);
     h.cleanup();
   });
   it('keeps rotation and property changes independent, preserves facade counts, and scopes deletion',()=>{

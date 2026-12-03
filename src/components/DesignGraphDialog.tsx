@@ -47,10 +47,10 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
   const [graph, setGraph] = useState<DesignExplorationGraph>(designExplorationService.getGraph());
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const cards = designTreeCards(graph, liveDraftOf);
-  // Each opening selects the green card, the one you're on.
-  const [wasOpen, setWasOpen] = useState(false);
-  if (isOpen !== wasOpen) {
-    setWasOpen(isOpen);
+  // Each opening selects the current card.
+  const [previousIsOpen, setPreviousIsOpen] = useState(false);
+  if (isOpen !== previousIsOpen) {
+    setPreviousIsOpen(isOpen);
     if (isOpen) setSelectedCardId(cards.find(card => card.isCurrent)?.id ?? null);
   }
   const selectedCard = cards.find(card => card.id === selectedCardId) ?? null;
@@ -437,7 +437,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
                     <h4 className="text-[12px] font-semibold text-slate-800">Daylight Run</h4>
 
-                    {/* While the study is on its way, a spinner, as the energy card has (#101). */}
+                    {/* A spinner while the daylight study is queued or running, as the energy card has (#101). */}
                     {(selectedNode.daylightRun.status === 'queued' || selectedNode.daylightRun.status === 'running') && (
                       <div className="flex items-center gap-2 text-[11px] font-medium text-blue-700">
                         <Loader2 className="h-4 w-4 animate-spin" />
