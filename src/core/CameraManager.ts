@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export type CameraType = 'perspective' | 'orthographic';
+/** Where the 3D camera starts, looking at the origin; fitting keeps this direction. */
+export const DEFAULT_CAMERA_POSITION = { x: 45, y: 45, z: 45 } as const;
+
 export type CameraView = 'perspective' | 'top' | 'front' | 'bottom' | 'left' | 'right' | 'northeast' | 'southeast' | 'southwest' | 'northwest';
 
 export interface CameraConfig {
@@ -71,7 +74,7 @@ export class CameraManager {
       fov: 35,
       near: 0.1,
       far: 1000,
-      position: { x: 45, y: 45, z: 45 },
+      position: { ...DEFAULT_CAMERA_POSITION },
       target: { x: 0, y: 0, z: 0 },
       orthographicSize: 50,
       ...config
@@ -420,9 +423,10 @@ export class CameraManager {
       this.orthographicCamera.updateProjectionMatrix();
     }
 
-    // Position camera to look at center from current direction
+    // Look at the centre from the camera's direction, or from the one it's heading to while a transition runs.
     const direction = new THREE.Vector3();
     if (this.planMode) direction.set(0, 1, 0.000001).normalize();
+    else if (this.isTransitioning) direction.subVectors(this.toPosition, this.toTarget).normalize();
     else direction.subVectors(this.getCurrentCamera().position, center).normalize();
     if (this.planMode) distance = Math.max(size.y + 20, 80);
     const targetPosition = center.clone().add(direction.multiplyScalar(distance));

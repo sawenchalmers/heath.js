@@ -5,15 +5,13 @@ import type { HeathSession } from './SessionFormat';
 export type ProjectSaveState = 'saving' | 'saved' | 'failed';
 
 export interface SavedProjectEvents {
-  /** A saved project to offer ("Continue where you left off?"), or null when the offer closes. */
-  onOffer: (saved: SavedProject | null) => void;
   /** How the newest save is going. */
   onSave: (state: ProjectSaveState) => void;
 }
 
 /**
- * The user's saved project (#56): looked up once when the app opens, then saved after each run. Saves go out only after
- * the lookup worked and the offer was answered, and only sessions that pass `check` (heath.js's reader).
+ * The user's saved project (#56): looked up once when the app opens and continued (#156), then saved after each run.
+ * Saves go out only after the lookup worked, and only sessions that pass `check` (heath.js's reader).
  */
 export const createSavedProject = (
   client: Pick<ProjectClient, 'read' | 'save'>,
@@ -21,7 +19,6 @@ export const createSavedProject = (
   events: SavedProjectEvents,
 ) => {
   let lookupWorked = false;
-  let offeredProject: SavedProject | null = null;
   /** The newest save failed its check and wasn't sent, so an older save's later answer isn't news. */
   let newestSaveStopped = false;
 
@@ -30,21 +27,17 @@ export const createSavedProject = (
     if ('error' in outcome) console.warn('The project was not saved:', outcome.error);
     events.onSave('error' in outcome ? 'failed' : 'saved');
   });
-  const offer = (saved: SavedProject | null) => {
-    offeredProject = saved;
-    events.onOffer(saved);
-  };
 
   return {
-    /** Look up the saved project and offer it, if there is one; rejects if the backend didn't answer. */
-    lookUp: async (): Promise<void> => {
+    /** The saved project to continue, or null if there is none; rejects if the backend didn't answer. */
+    lookUp: async (): Promise<SavedProject | null> => {
       const saved = await client.read();
       lookupWorked = true;
-      if (saved) offer(saved);
+      return saved;
     },
-    /** Save `session` as the user's project. Ignored before the lookup worked or while the offer is open (Run is disabled then). */
+    /** Save `session` as the user's project. Ignored before the lookup worked (Run is disabled then). */
     save: (session: HeathSession): void => {
-      if (!lookupWorked || offeredProject) return;
+      if (!lookupWorked) return;
       try {
         check(session);
       } catch (problem) {
@@ -57,13 +50,5 @@ export const createSavedProject = (
       events.onSave('saving');
       saver.save(session);
     },
-    /** "Continue": closes the offer and gives its project, to open. */
-    takeOffer: (): SavedProject | null => {
-      const saved = offeredProject;
-      offer(null);
-      return saved;
-    },
-    /** "Start new": closes the offer; the next run's save replaces the saved project. */
-    dismissOffer: (): void => offer(null),
   };
 };

@@ -19,6 +19,7 @@ import { AppVersionBadge } from './ui/AppVersionBadge';
 import { WeatherAndLocationTab } from './WeatherAndLocationTab';
 import { BuildingConfig, BuildingData, BuildingModel, DEFAULT_BUILDING_COLOR } from '../types/building';
 import type { CameraType, CameraView } from '../core/ThreeJSCore';
+import { DEFAULT_CAMERA_POSITION } from '../core/CameraManager';
 import type { SunPosition } from '../utils/sunPosition';
 import { BuildingService } from '../services/BuildingService';
 import { addSampleBuilding } from '../utils/addSampleBuilding';
@@ -47,7 +48,7 @@ import { DaylightLegend } from './model/DaylightLegend';
 import { DesignGraphOverviewCard } from './model/DesignGraphOverviewCard';
 import { EngineUnavailableNotice, SIMULATIONS_UNAVAILABLE_MESSAGE } from './model/EngineUnavailableNotice';
 import { DraftNotice } from './model/DraftNotice';
-import { ContinueProjectNotice, ProjectNotice } from './model/ProjectNotices';
+import { LoadingProjectNotice, ProjectNotice } from './model/ProjectNotices';
 import { createProjectClient, type SavedProject } from '../services/projectClient';
 import { createSavedProject, type ProjectSaveState } from '../services/savedProject';
 import type { EnergyRunMetadata } from '../types/designExploration';
@@ -93,8 +94,6 @@ export const SimpleBuildingCreator: React.FC = () => {
   const [engineUnavailableNoticeKey, setEngineUnavailableNoticeKey] = useState<number | null>(null);
   /** What happened to a draft (#125), and whether undo brings it back; a new key shows it again. */
   const [draftNotice, setDraftNotice] = useState<{ key: number; message: string } | null>(null);
-  /** The saved project offered when the app opens (#56), until the user continues it or starts new. */
-  const [projectOffer, setProjectOffer] = useState<SavedProject | null>(null);
   /** A save, a save that failed, or a saved project that couldn't be opened; a new key shows it again. */
   const [projectNotice, setProjectNotice] = useState<{ key: number; tone: 'saved' | 'problem'; message: string } | null>(null);
   const [simulationProgress, setSimulationProgress] = useState<{ daylight: SimulationTaskState; energy: SimulationTaskState; projectSave?: ProjectSaveState } | null>(null);
@@ -345,8 +344,11 @@ export const SimpleBuildingCreator: React.FC = () => {
   }, [buildings, currentOption]);
 
   // Snapshots, heath.js's own files.
-  /** Open a snapshot (its parsed JSON) as one undo step: its design history, buildings and view replace what's open. */
-  const handleOpenSnapshot = (data: unknown, label = 'Open snapshot') => {
+  /**
+   * Open a snapshot (its parsed JSON) as one undo step: its design history and buildings replace what's open, and its
+   * view too unless `restoreView` is false.
+   */
+  const handleOpenSnapshot = (data: unknown, label = 'Open snapshot', { restoreView = true } = {}) => {
     const opened = openSession(readSession(data), buildingConfig);
     // Undo and redo swap the history with the one open at that moment, so work done in between isn't lost.
     const swapHistory = createHistorySwap(designExplorationService, opened.graph);
@@ -360,19 +362,24 @@ export const SimpleBuildingCreator: React.FC = () => {
     editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
     // The run just cancelled has nothing left to retry in the opened history.
     closeProgressCard();
-    setSceneAppearanceMode({ kind: 'normal' });
-    if (scene) daylightVisualizationService.clear(scene);
-    setDaylightLegend(null); setDaylightResultsByBuildingId({});
-    setShowDaylightResultsDialog(false); setActiveResultsBuildingId(null);
-    suspendedAnalysisModeRef.current = null;
-    // Plan view comes back at its saved place too; without a saved view, the camera fits the buildings.
-    if (opened.view) {
+    clearShownResults();
+    // Plan view comes back at its saved place too; otherwise the camera fits the buildings.
+    if (restoreView && opened.view) {
       editor.view(opened.view.type === 'orthographic');
       moveCameraTo(opened.view.position, opened.view.target);
     } else {
       const meshes = getBuildings().map(building => building.mesh);
       if (meshes.length > 0) fitCameraToObjects(meshes, { duration: 650 });
     }
+  };
+
+  /** Hide every result shown in the view and the dialogs, when the buildings and the history are replaced. */
+  const clearShownResults = () => {
+    setSceneAppearanceMode({ kind: 'normal' });
+    if (scene) daylightVisualizationService.clear(scene);
+    setDaylightLegend(null); setDaylightResultsByBuildingId({});
+    setShowDaylightResultsDialog(false); setActiveResultsBuildingId(null);
+    suspendedAnalysisModeRef.current = null;
   };
 
   /**
@@ -390,8 +397,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     downloadJson(session, snapshotFileName(designExplorationService.getCurrentNode()?.name));
   };
 
-  // The saved project (#56): one per user, on heath-backend, saved when a run starts and when it finishes. When a save
-  // may go out, and the Continue offer, are savedProject.ts's; here they're only shown.
+  // The saved project (#56): one per user, on heath-backend, continued when the app opens (#156) and saved when a run
+  // starts and when it finishes. When a save may go out is savedProject.ts's; here it's only shown.
   const projectClient = useMemo(() => createProjectClient(), []);
   /** Show how a save is going: in the progress card's bottom line while the card is open (a run), otherwise as a notice. */
   const showProjectSave = (projectSave: ProjectSaveState) => {
@@ -404,41 +411,77 @@ export const SimpleBuildingCreator: React.FC = () => {
     }
   };
   // Made once: showProjectSave reads only a ref and state setters, so the first one keeps working.
-  const savedProject = useMemo(() => createSavedProject(projectClient, readSession, { onOffer: setProjectOffer, onSave: showProjectSave }), [projectClient]);
+  const savedProject = useMemo(() => createSavedProject(projectClient, readSession, { onSave: showProjectSave }), [projectClient]);
 
   /** Save what's open as the user's project, as a snapshot would hold it (without results). */
   const saveProject = () => savedProject.save(
     writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION }));
 
-  // When the app is ready, look up the saved project, to offer it. Until the lookup has worked, runs wait: their saves
-  // could otherwise replace a project the user hasn't seen. The backend is next to the app, so it rarely fails.
+  // When the app is ready, look up the saved project and continue it; the welcome building waits for the lookup. Until
+  // the lookup has worked, runs wait: their saves could otherwise come before a project the user hasn't seen. The
+  // backend is next to the app, so it rarely fails.
   const [projectLookup, setProjectLookup] = useState<'pending' | 'done' | 'failed'>('pending');
   const projectLookupStartedRef = useRef(false);
   useEffect(() => {
     if (!isInitialized || projectLookupStartedRef.current) return;
     projectLookupStartedRef.current = true;
-    savedProject.lookUp().then(() => setProjectLookup('done'), error => {
+    savedProject.lookUp().then(saved => {
+      if (saved) continueProject(saved);
+      setProjectLookup('done');
+    }, error => {
       console.warn('The saved project could not be looked up:', error);
       setProjectLookup('failed');
       setProjectNotice({ key: Date.now(), tone: 'problem', message: "Your project can't be loaded or saved right now. Reload the page to try again." });
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the app is ready
   }, [isInitialized, savedProject]);
 
-  /** Why runs can't start yet: the lookup isn't done, or the Continue offer hasn't been answered. */
+  /** While the saved project is looked up, the notice column says so and the scene stays empty. */
+  const projectLoading = isInitialized && projectLookup === 'pending';
+  /** Why runs can't start yet: the lookup isn't done, or it failed. */
   const runBlockedReason = projectLookup === 'pending' ? 'Looking for your saved project'
-    : projectLookup === 'failed' ? "Your project can't be loaded or saved right now: reload the page"
-      : projectOffer ? 'Continue your saved project or start new first' : undefined;
+    : projectLookup === 'failed' ? "Your project can't be loaded or saved right now: reload the page" : undefined;
 
-  /** "Continue": open the saved project like a snapshot, as one undo step. */
-  const handleContinueProject = () => {
-    const saved = savedProject.takeOffer();
-    if (!saved) return;
+  /**
+   * Open the saved project when the app opens, like a snapshot but without an undo step back to an empty scene, and
+   * framed from the default view: the saved view is from the last run, not from when the user left.
+   */
+  const continueProject = (saved: SavedProject) => {
     try {
-      handleOpenSnapshot(saved.session, 'Continue project');
+      handleOpenSnapshot(saved.session, 'Continue project', { restoreView: false });
+      editor.reset();
+      setHasInitializedWithSample(true);
+      const when = new Date(saved.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+      setProjectNotice({ key: Date.now(), tone: 'saved', message: `Continued your project, last saved ${when}.` });
     } catch (problem) {
       setProjectNotice({ key: Date.now(), tone: 'problem', message: `Your saved project couldn't be opened: ${problem instanceof Error ? problem.message : String(problem)} Your next run replaces it.` });
     }
   };
+
+  /** Set by New project, so the welcome building it brings back is saved as the new project once it's there. */
+  const newProjectSavePendingRef = useRef(false);
+  /** "New project": save what's open, then start over with the welcome building and a new design history, not undoable. */
+  const handleNewProject = () => {
+    saveProject();
+    runTracker.cancelCurrentRun();
+    energyAbortControllerRef.current?.abort();
+    closeProgressCard();
+    designExplorationService.startNewHistory();
+    editor.replaceAll([], 'New project');
+    editor.reset();
+    clearShownResults();
+    // The default view: 3D, from the starting direction; the welcome building's fit then frames it.
+    editor.view(false);
+    moveCameraTo([DEFAULT_CAMERA_POSITION.x, DEFAULT_CAMERA_POSITION.y, DEFAULT_CAMERA_POSITION.z], [0, 0, 0]);
+    newProjectSavePendingRef.current = true;
+    setHasInitializedWithSample(false);
+  };
+  useEffect(() => {
+    if (!newProjectSavePendingRef.current || buildings.length === 0) return;
+    newProjectSavePendingRef.current = false;
+    saveProject();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the welcome building has come back
+  }, [buildings]);
 
   // Always one undo step, named by `label`; every building passes the snapshot's own checks first, so it can be
   // saved in a snapshot and opened again.
@@ -950,7 +993,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   // Initialize with a sample rectangular building when the scene is ready (only once)
   useEffect(() => {
-    if (isInitialized && scene && buildings.length === 0 && !hasInitializedWithSample) {
+    if (isInitialized && scene && buildings.length === 0 && !hasInitializedWithSample && projectLookup !== 'pending') {
       console.log('Initializing app with the welcome building...');
       
       try {
@@ -1019,7 +1062,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         console.error('❌ Error creating sample building:', error);
       }
     }
-  }, [isInitialized, scene, buildings.length, windowService, addBuilding, hasInitializedWithSample, fitCameraToObjects, fitShadowsToObjects]);
+  }, [isInitialized, scene, buildings.length, windowService, addBuilding, hasInitializedWithSample, projectLookup, fitCameraToObjects, fitShadowsToObjects]);
 
   // Define tabs
   const tabs = [
@@ -1111,6 +1154,8 @@ export const SimpleBuildingCreator: React.FC = () => {
               hasSelection={Boolean(buildingEdit.draft)}
               onStartDrawing={handleStartDrawing}
               onExport={exportBuildings}
+              onNewProject={handleNewProject}
+              newProjectDisabled={projectLookup === 'pending'}
               onOpenSnapshot={() => setShowOpenSnapshotDialog(true)}
               onDownloadSnapshot={handleDownloadSnapshot}
               onClearAll={editor.remove}
@@ -1206,9 +1251,9 @@ export const SimpleBuildingCreator: React.FC = () => {
             {/* The notice column, top right of the view (left of the building panel while it's open): the run's progress,
                 the engine notice and draft notices stack here instead of covering each other. Below dialogs; the design
                 history shows the latest draft notice in its own footer. */}
-            {(simulationProgress || engineUnavailableNoticeKey !== null || draftNotice || projectOffer || projectNotice) && (
+            {(simulationProgress || engineUnavailableNoticeKey !== null || draftNotice || projectLoading || projectNotice) && (
               <div className="model-notice-column absolute z-40 flex w-[296px] flex-col gap-2">
-                {projectOffer && <ContinueProjectNotice savedAt={projectOffer.savedAt} onContinue={handleContinueProject} onStartNew={savedProject.dismissOffer} />}
+                {projectLoading && <LoadingProjectNotice />}
                 {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} projectSave={simulationProgress.projectSave} fading={progressFading} onDismiss={handleDismissProgress} onRetry={runBlockedReason ? undefined : () => void handleSaveConfigurationConfirm(lastRunNameRef.current)} />}
                 {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
                 {draftNotice && <DraftNotice key={draftNotice.key} message={draftNotice.message} onDismiss={() => setDraftNotice(null)} />}

@@ -19,10 +19,9 @@ const standIn = (project: SavedProject | null | 'down' = null) => {
       saves.push({ session: s, answer: () => resolve({ savedAt: 'now' }), fail: () => reject(new Error('down')) }))),
   };
   const states: ProjectSaveState[] = [];
-  const offers: Array<SavedProject | null> = [];
   const check = vi.fn();
-  const savedProject = createSavedProject(client, check, { onOffer: offer => offers.push(offer), onSave: state => states.push(state) });
-  return { saves, states, offers, check, savedProject };
+  const savedProject = createSavedProject(client, check, { onSave: state => states.push(state) });
+  return { saves, states, check, savedProject };
 };
 
 describe('createSavedProject', () => {
@@ -45,24 +44,16 @@ describe('createSavedProject', () => {
     expect(states).toEqual(['saving', 'saved']);
   });
 
-  it('offers a saved project, and saves nothing until the offer is answered', async () => {
-    const { saves, states, offers, savedProject } = standIn(saved);
-    await savedProject.lookUp();
-    expect(offers).toEqual([saved]);
-    savedProject.save(session('while offered'));
-    expect(saves).toHaveLength(0);
-    expect(states).toEqual([]);
-    savedProject.dismissOffer();
-    savedProject.save(session('after Start new'));
-    expect(saves.map(s => s.session.savedAt)).toEqual(['after Start new']);
+  it('gives the saved project to continue, and saves right after the lookup (#156)', async () => {
+    const { saves, savedProject } = standIn(saved);
+    expect(await savedProject.lookUp()).toBe(saved);
+    savedProject.save(session('continued'));
+    expect(saves.map(s => s.session.savedAt)).toEqual(['continued']);
   });
 
-  it('gives the offered project to Continue, and closes the offer', async () => {
-    const { offers, savedProject } = standIn(saved);
-    await savedProject.lookUp();
-    expect(savedProject.takeOffer()).toBe(saved);
-    expect(offers).toEqual([saved, null]);
-    expect(savedProject.takeOffer()).toBeNull();
+  it('gives null when nothing is saved', async () => {
+    const { savedProject } = standIn(null);
+    expect(await savedProject.lookUp()).toBeNull();
   });
 
   it('sends nothing for a session that fails its check, and an older save answering later changes nothing', async () => {
