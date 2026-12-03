@@ -18,7 +18,7 @@ interface LeftToolbarProps {
   onImportConfiguration: () => void;
   /** Starts a new project, after the File menu's confirmation. */
   onNewProject: () => void;
-  /** New project waits until the saved project was looked up, since it saves first. */
+  /** New project can't start until saving works, since it saves what's open first. */
   newProjectDisabled?: boolean;
   /** Opens the file dialog for a snapshot. */
   onOpenSnapshot: () => void;

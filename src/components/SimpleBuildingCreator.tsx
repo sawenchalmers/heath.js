@@ -77,7 +77,7 @@ export const SimpleBuildingCreator: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'weather' | 'model'>('model');
   const [hasInteracted, setHasInteracted] = useState(false);
   /** The empty scene should get its starting building: when the app opens without a saved project, and after New project. */
-  const [startingSceneWanted, setStartingSceneWanted] = useState(true);
+  const [startingBuildingWanted, setStartingBuildingWanted] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [showSunController, setShowSunController] = useState(false);
@@ -253,8 +253,12 @@ export const SimpleBuildingCreator: React.FC = () => {
     setSceneAppearanceMode({ kind: 'normal' });
   }, [scene, setSceneAppearanceMode, updateDaylightLegend, drawDaylightOverlay]);
 
+  /** The saved project's lookup when the app opens (#56, #156). */
+  const [projectLookup, setProjectLookup] = useState<'pending' | 'done' | 'failed'>('pending');
+  /** While the saved project is looked up, the notice column says so and the scene stays empty: nothing can be drawn. */
+  const projectLoading = isInitialized && projectLookup === 'pending';
   const editor = useWorkspaceEditor({
-    containerRef, enabled: activeTab === 'model' && isInitialized,
+    containerRef, enabled: activeTab === 'model' && isInitialized && !projectLoading,
     getCamera, setPlanMode: plan => { setPlanMode(plan); setCurrentCameraType(plan ? 'orthographic' : 'perspective'); },
     setSpacePan, setCameraControlsEnabled, edit: buildingEdit,
     getBuildings, getBuilding, setBuildingVisible, selectBuilding, createBuilding, deleteBuilding,
@@ -376,8 +380,6 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   /** Hide every result shown in the view and the dialogs, when the buildings and the history are replaced. */
   const clearShownResults = () => {
-    // New buildings can get an earlier building's id, so its cached results mustn't come back.
-    analysisCacheRef.current.clear();
     setSceneAppearanceMode({ kind: 'normal' });
     if (scene) daylightVisualizationService.clear(scene);
     setDaylightLegend(null); setDaylightResultsByBuildingId({});
@@ -420,10 +422,9 @@ export const SimpleBuildingCreator: React.FC = () => {
   const saveProject = () => savedProject.save(
     writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION }));
 
-  // When the app is ready, look up the saved project and continue it; the welcome building waits for the lookup. Until
+  // When the app is ready, look up the saved project and continue it; the starting building waits for the lookup. Until
   // the lookup has worked, runs wait: their saves could otherwise come before a project the user hasn't seen. The
   // backend is next to the app, so it rarely fails.
-  const [projectLookup, setProjectLookup] = useState<'pending' | 'done' | 'failed'>('pending');
   const projectLookupStartedRef = useRef(false);
   useEffect(() => {
     if (!isInitialized || projectLookupStartedRef.current) return;
@@ -439,8 +440,6 @@ export const SimpleBuildingCreator: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the app is ready
   }, [isInitialized, savedProject]);
 
-  /** While the saved project is looked up, the notice column says so and the scene stays empty. */
-  const projectLoading = isInitialized && projectLookup === 'pending';
   /** Why runs can't start yet: the lookup isn't done, or it failed. */
   const runBlockedReason = projectLookup === 'pending' ? 'Looking for your saved project'
     : projectLookup === 'failed' ? "Your project can't be loaded or saved right now: reload the page" : undefined;
@@ -453,7 +452,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     try {
       handleOpenSnapshot(saved.session, 'Continue project', { restoreView: false });
       editor.reset();
-      setStartingSceneWanted(false);
+      setStartingBuildingWanted(false);
       const when = new Date(saved.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
       setProjectNotice({ key: Date.now(), tone: 'saved', message: `Continued your project, last saved ${when}.` });
     } catch (problem) {
@@ -462,8 +461,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   };
 
   /** Set by New project, so the starting building it brings back is saved as the new project once it's there. */
-  const saveStartingSceneRef = useRef(false);
-  /** "New project": save what's open, then start over with the welcome building and a new design history, not undoable. */
+  const saveStartingBuildingRef = useRef(false);
+  /** "New project": save what's open, then start over with the starting building and a new design history, not undoable. */
   const handleNewProject = () => {
     saveProject();
     runTracker.cancelCurrentRun();
@@ -473,17 +472,20 @@ export const SimpleBuildingCreator: React.FC = () => {
     editor.replaceAll([], 'New project');
     editor.reset();
     clearShownResults();
-    // The default view: 3D, from the starting direction; the welcome building's fit then frames it.
+    // New buildings can get an earlier building's id, so its cached results mustn't come back. (Not on Open snapshot,
+    // whose undo brings the earlier buildings back with their results.)
+    analysisCacheRef.current.clear();
+    // The default view: 3D, from the starting direction; the starting building's fit then frames it.
     editor.view(false);
     moveCameraTo([DEFAULT_CAMERA_POSITION.x, DEFAULT_CAMERA_POSITION.y, DEFAULT_CAMERA_POSITION.z], [0, 0, 0]);
-    saveStartingSceneRef.current = true;
-    setStartingSceneWanted(true);
+    saveStartingBuildingRef.current = true;
+    setStartingBuildingWanted(true);
   };
   useEffect(() => {
-    if (!saveStartingSceneRef.current || buildings.length === 0) return;
-    saveStartingSceneRef.current = false;
+    if (!saveStartingBuildingRef.current || buildings.length === 0) return;
+    saveStartingBuildingRef.current = false;
     saveProject();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the welcome building has come back
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the starting building has come back
   }, [buildings]);
 
   // Always one undo step, named by `label`; every building passes the snapshot's own checks first, so it can be
@@ -997,7 +999,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   // The starting building, once the project lookup is done: when the app opens without a saved project, and after New project.
   useEffect(() => {
-    if (isInitialized && scene && buildings.length === 0 && startingSceneWanted && projectLookup !== 'pending') {
+    if (isInitialized && scene && buildings.length === 0 && startingBuildingWanted && projectLookup !== 'pending') {
       console.log('Initializing app with the welcome building...');
       
       try {
@@ -1045,7 +1047,7 @@ export const SimpleBuildingCreator: React.FC = () => {
           if (managedBuilding) {
             console.log('✅ Sample room building added successfully:', managedBuilding.id);
             
-            setStartingSceneWanted(false);
+            setStartingBuildingWanted(false);
 
             designExplorationService.updateNodeSnapshot('baseline', {
               buildings: [managedBuilding],
@@ -1065,7 +1067,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         console.error('❌ Error creating sample building:', error);
       }
     }
-  }, [isInitialized, scene, buildings.length, windowService, addBuilding, startingSceneWanted, projectLookup, fitCameraToObjects, fitShadowsToObjects]);
+  }, [isInitialized, scene, buildings.length, windowService, addBuilding, startingBuildingWanted, projectLookup, fitCameraToObjects, fitShadowsToObjects]);
 
   // Define tabs
   const tabs = [
