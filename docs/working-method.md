@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 13** (4 December 2026). History at the end.
+**Version 14** (4 December 2026). History at the end.
 
 ## The core
 
@@ -89,7 +89,8 @@ Each kind of information has one home; the others link to it.
 - Anything installed on a server by hand gets its lasting version in a pull request to the server's set-up repository right away, merged before that repository is next deployed; otherwise the deploy removes it.
 
 **Branch**
-- One short-lived branch per pull request, from the latest `main`, named after the issue (e.g. `40-deploy`). `main` only changes through pull requests.
+- One short-lived branch per pull request, named after the issue (e.g. `40-deploy`). `main` and `dev` only change through pull requests.
+- **In heath.js, features start from the latest `dev` and go back to `dev`; fixes start from `main` and go to `main`** (#161). `main` is what's live: every merge into it deploys within minutes. `dev` collects features, tested by CI but not published, until a release.
 - The branch being worked on is checked out (`git checkout -b`), so the developer's editor shows it.
 - No tiny pull requests: small documentation changes ride along with a larger one, unless there's a stated reason.
 
@@ -116,7 +117,7 @@ Each kind of information has one home; the others link to it.
 
 **Before the pull request**
 - A manual test of the whole branch, with written steps so it can be repeated; rerun after the review fixes.
-- A version bump on every pull request, by semver (before 1.0: minor for breaking changes, patch for features and fixes). In heath.js, `npm version patch --no-git-tag-version` also updates `CITATION.cff`, and CI checks both. In heath-engine, versions are release tags made when a release is deployed (its `HEATH.md`), not bumps on every pull request.
+- A version bump on every pull request, by semver (before 1.0: minor for breaking changes, patch for features and fixes), and CI checks it. In heath.js (#161): a pull request to `dev` bumps the pre-release number towards the next release (`npm version prerelease --preid dev --no-git-tag-version`: 0.4.0-dev.1, 0.4.0-dev.2…; the first after a release `npm version preminor --preid dev --no-git-tag-version`); a fix to `main` bumps the patch (0.3.5); a release sets the release version (`npm version minor --no-git-tag-version` turns 0.4.0-dev.n into 0.4.0). Merging `main` back into `dev` is a pull request to `dev` too, with its own pre-release bump. In heath.js, `npm version patch --no-git-tag-version` also updates `CITATION.cff`, and CI checks both. In heath-engine, versions are release tags made when a release is deployed (its `HEATH.md`), not bumps on every pull request.
 - If a new AI model was used, add it to the README's "Use of AI".
 - The independent review (above).
 
@@ -126,11 +127,13 @@ Each kind of information has one home; the others link to it.
 - The AI note says what actually happened: "Written with Claude (AI), checked by <developer>" only after an explicit approval of the text; otherwise "Written with Claude (AI), not yet checked by the developer". Never write "checked" on the assistant's own initiative.
 - Use "Closes #n" only when the issue should close. ("Closes #68's first steps" closed #68 by accident.) Parts of the issue left for later move to their own issue first, so they aren't buried in a closed one.
 - CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead.
-- **During a user test, only fixes are merged to `main`.** Every merge goes live within minutes, and a later fix would also ship everything merged before it. Feature work continues on branches and is merged after the test.
+- **A release** is a pull request from `dev` to `main`: the version bump (e.g. 0.4.0), a summary of what it brings with links to the pull requests it gathers, and a check of the whole app on `dev` first.
+- **During a user test, only fixes go to `main`, no releases.** Features keep merging into `dev`.
 
 **After the merge**
 - In heath.js, CI publishes the image and tags the version, and the deployed app updates itself.
-- Pull `main` and delete the local branch (GitHub deletes its copy when the pull request is merged); tick finished items, update the work plan.
+- Pull the branch the pull request went to, and delete the local branch (GitHub deletes its copy when the pull request is merged); tick finished items, update the work plan.
+- **After a fix to `main`, merge `main` into `dev`** by a pull request (a branch from `dev` with `main` merged in and a pre-release bump), so the next release doesn't undo the fix.
 - Compare how the pull request went against this file (see below).
 
 ## Working with other people
@@ -147,6 +150,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 14** (4 December 2026, #161): a `dev` branch in heath.js. Features go to `dev` with a pre-release bump (0.4.0-dev.n); fixes go to `main` with a patch bump and are merged back into `dev`; a release is a pull request from `dev` to `main` that sets the release version. CI checks every bump with `scripts/check-version.ts`. During a user test, no releases.
 - **Version 13** (4 December 2026, preparing test batch 1, #57): user tests with people get their own place, `docs/user-testing/`, apart from the assistant's checks in `docs/audits/`; during a user test only fixes are merged to `main`.
 - **Version 12** (3 December 2026, after PR #155, 0.3.0, and heath-engine's PRs #7 and #9): the review checks names; commit subjects are checked before committing, since commits aren't reworded afterwards; the working branch is checked out where the developer sees it; an issue is a clear-cut action, and ongoing routines become automatic checks or steps of an existing procedure; issues done in practice are closed at each zoom-out and release; GitHub deletes merged branches by itself; a component doesn't know about others, the owner coordinates; a short check for the developer to run when a problem can't be seen; heath-engine versions are release tags. Not followed in this round: four commit subjects weren't imperative (hence the check before committing), merged branches weren't deleted (now automatic), and one branch was created without checking it out.
 - **Version 11** (2 December 2026, after PR #150, the project database, #56): before fixing a finding about a very rare case, ask whether it can be ruled out by design; vague design wording is agreed on before building; code comments short and factual, names that explain; interfaces between separately deployed parts stay backward-compatible; an issue before every pull request (a small change agreed in the chat may ride along; anything that could grow gets an issue), in the core list; commits in each repository's own style. Not followed in #150, and why: acting on an ambiguous "more subtle" before asking, and handovers longer than one line per file.
