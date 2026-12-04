@@ -126,7 +126,7 @@ Each kind of information has one home; the others link to it.
 - The AI note says what actually happened: "Written with Claude (AI), checked by <developer>" only after an explicit approval of the text; otherwise "Written with Claude (AI), not yet checked by the developer". Never write "checked" on the assistant's own initiative.
 - Use "Closes #n" only when the issue should close. ("Closes #68's first steps" closed #68 by accident.) Parts of the issue left for later move to their own issue first, so they aren't buried in a closed one.
 - CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead.
-- **During a user test, only fixes are merged to `main`.** Every merge goes live within minutes, so anything else would change Heath under the testers, and a fix would bring it along. Feature work continues on branches and is merged after the test.
+- **During a user test, only fixes are merged to `main`.** Every merge goes live within minutes, and a later fix would also ship everything merged before it. Feature work continues on branches and is merged after the test.
 
 **After the merge**
 - In heath.js, CI publishes the image and tags the version, and the deployed app updates itself.

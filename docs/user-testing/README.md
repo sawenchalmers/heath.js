@@ -12,13 +12,13 @@ Sessions where people use Heath, as opposed to the assistant's own checks in [`d
 
 - **Start here:** how to fill it in, when to write a row, and the tester's setup (laptop, browser, screen, mouse or trackpad).
 - **Log:** the exercise step by step in the tester's own words (could Heath do it, what was used instead), and everything noticed along the way, by type (frustration, missing feature, bug, confusing, positive, idea) and how much it held them back.
-- **Overall:** eleven closing questions, two of them with a rating from 1 to 6.
+- **Overall:** eleven closing questions, two of them with a rating from 1 to 6 and one with a choice.
 
 ## Analysis
 
 Findings from the log, the closing questions and the observation sessions are coded with the **UX and PX thematic groupings** of Säwén et al. (in preparation): user experience covers the individual interactions with the interface, practitioner experience the tool's place in the relational context of design practice. [UXH-GEDAPP](#references) (Quiñones et al., 2024) is kept for a separate expert review of Heath, which would go in `docs/audits/`.
 
-How the closing questions relate to the two frameworks and to the interview guide behind Säwén et al. (Malakhatka et al., 2025). A dash means no real overlap.
+How the closing questions relate to the two frameworks and to the interview guide developed by Malakhatka et al. (2025) and used in Säwén et al. A dash means no real overlap.
 
 | # | Question | UXH-GEDAPP | Interview guide | UX grouping | PX grouping |
 |---|---|---|---|---|---|
@@ -34,7 +34,7 @@ How the closing questions relate to the two frameworks and to the interview guid
 | 10 | Comparing alternatives (1–6) | H6 Multiplicity of results; H7 Results selection | Interaction and usability (task flow); Value and usefulness (decision support) | – | Evaluative practices (comparing alternatives, parametric analysis) |
 | 11 | Anything else? | Any | Closing open feedback | Any | Any |
 
-Not covered by the questions, and left to the log and the observations: UXH-GEDAPP's H5 Flexibility of use (only partly, through the setup questions); the interview guide's contextualisation, consistency, navigation and confidence; UX's localisation; PX's communicative practices beyond readability.
+Not covered by the questions, and left to the log and the observations: UXH-GEDAPP's H5 Flexibility of use (only partly, through question 4 and the setup questions); the interview guide's contextualisation, consistency, navigation and confidence; UX's localisation; PX's communicative practices beyond readability.
 
 ## References
 
