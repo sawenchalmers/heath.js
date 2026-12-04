@@ -59,11 +59,18 @@ const setup = (building = makeBuilding()) => {
       onCancel={onCancel}
     />
   );
-  fireEvent.click(screen.getByRole('button', { name: /form & massing/i }));
+  // Every section starts closed; the tests open the ones they use.
+  for (const section of [/identity/i, /form & massing/i, /façade/i]) fireEvent.click(screen.getByRole('button', { name: section }));
   return { ...view, onCommit, onCancel };
 };
 
 describe('BuildingEditPanel controlled draft', () => {
+  it('starts with every section closed', () => {
+    render(<ControlledPanel initialDraft={createBuildingEditDraft(makeBuilding())} onCommit={vi.fn()} onCancel={vi.fn()} />);
+    const sections = ['Identity', 'Form & Massing', 'Façade', 'Constructions', 'Program', 'Systems'];
+    for (const name of sections) expect(screen.getByRole('button', { name: new RegExp(name, 'i') })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('renders updates from the parent-owned draft', () => {
     setup();
     fireEvent.change(screen.getAllByRole('slider')[0], { target: { value: '8' } });
@@ -146,7 +153,7 @@ describe('building summary actions', () => {
     const draft = createBuildingEditDraft(makeBuilding());
     const editor = { state: { tool: 'select', vertex: null } } as unknown as WorkspaceEditor;
     render(<BuildingEditPanel draft={draft} baseDraft={draft} editor={editor} onChange={vi.fn()} onReset={vi.fn()} onCommit={vi.fn()} onCancel={vi.fn()} draftOf="5 floors" resultsChangedSince="5 floors" />);
-    expect(screen.getByRole('status')).toHaveTextContent('This draft has no results yet. Run studies to make it a new option, or reinstate “5 floors” to see its results.');
+    expect(screen.getByRole('status')).toHaveTextContent('This draft has no results yet. Run studies to make it a new option, or reinstate “5 floors” to see its results. Your changes are kept as a draft.');
   });
 
   it('says why the results are hidden when an edit made them out of date', () => {

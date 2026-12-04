@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Eye, Trash2, X } from 'lucide-react';
 import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
-import { GeometryInspector } from './model/WorkspaceControls';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
 import { DEFAULT_BUILDING_COLOR } from '../types/building';
 import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
@@ -60,7 +59,7 @@ const Section = ({ title, open, onToggle, children }: { title: string; open: boo
 
 export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults }) => {
   const [collapsed, setCollapsed] = useState(false);
-  const [open, setOpen] = useState({ identity: true, massing: false, facade: true, constructions: false, program: false, systems: false });
+  const [open, setOpen] = useState({ identity: false, massing: false, facade: false, constructions: false, program: false, systems: false });
   const [epsm, setEpsm] = useState<EPSMConstructionOptions | null>(null);
 
   useEffect(() => {
@@ -110,14 +109,13 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
               <button type="button" onClick={editor.deleteSelectedBuilding}><Trash2 size={14} />Delete building</button>
             </div>
             {!hasResults && (draftOf !== undefined
-              ? <p className="editor-results-hint" role="status">This draft has no results yet. Run studies to make it a new option, or reinstate “{draftOf}” to see its results.</p>
+              ? <p className="editor-results-hint" role="status">This draft has no results yet. Run studies to make it a new option, or reinstate “{draftOf}” to see its results. Your changes are kept as a draft.</p>
               : resultsChangedSince !== undefined
               ? <p className="editor-results-hint" role="status">The design has changed since the run “{resultsChangedSince}”, so its results are hidden. Undo your changes to see them again, or run studies to update them.</p>
               : ranBeforeSnapshotAt !== undefined
                 ? <p className="editor-results-hint" role="status">{ranBeforeSnapshotStudies ? `This option's ${ranBeforeSnapshotStudies} ran` : 'This option ran'} on {ranBeforeSnapshotAt}, before it was saved. Saved work doesn't keep results: run studies to see them again.</p>
                 : <p className="editor-results-hint">No current results. Run studies to view analysis.</p>)}
           </>}
-          {editor && <GeometryInspector editor={editor} draft={draft} />}
           <Section title="Identity" open={open.identity} onToggle={() => toggle('identity')}>
             <Field label="Name"><input className={inputClass} value={draft.name} onChange={event => onChange({ ...draft, name: event.target.value })} /></Field>
             <Field label="Description"><textarea className={`${inputClass} h-16 resize-none py-2`} value={draft.description} onChange={event => onChange({ ...draft, description: event.target.value })} /></Field>
