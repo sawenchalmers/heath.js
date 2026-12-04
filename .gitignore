@@ -31,3 +31,6 @@ dist-ssr
 
 # heath-backend's projects file when run locally (npm run backend), with SQLite's side files
 backend/*.db*
+
+# Papers and course documents kept locally for reference; copyrighted or holding personal details
+docs/references/*

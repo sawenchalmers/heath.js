@@ -7,6 +7,6 @@ Where things are:
 - **The plan:** #94 Release 1.0 (goals and dates), #31 Work plan (what's next), #92 Ideas, the "1.0" milestone.
 - **Running the app:** see the README ("Getting Started").
 - **Deployment:** `deploy/README.md`.
-- **Reviews:** `docs/audits/`.
+- **Reviews:** `docs/audits/` (the assistant's checks) and `docs/user-testing/` (sessions with people).
 
 Pass `--repo sawenchalmers/heath.js` to `gh`; without it, `gh` defaults to the parent repository.

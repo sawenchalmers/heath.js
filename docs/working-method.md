@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 12** (3 December 2026). History at the end.
+**Version 13** (4 December 2026). History at the end.
 
 ## The core
 
@@ -44,7 +44,7 @@ Each kind of information has one home; the others link to it.
 | Later | An ideas issue (#92) | Ideas that don't need an issue yet |
 | Progress | A milestone ("1.0") | Every must-have issue; GitHub shows the progress |
 | Picture | A snapshot page (optional) | The plan as a timeline, with a progress chart; updated only at milestones |
-| Evidence | `docs/audits/` | Reviews: what was found, and which issue each finding became |
+| Evidence | `docs/audits/` and `docs/user-testing/` | Reviews: the assistant's checks in `docs/audits/`, sessions with people in `docs/user-testing/`; what was found, and which issue each finding became |
 
 - Every new issue goes into the work plan right away, under its workstream, and gets the milestone if it's a must-have.
 - When a workstream of "do if time" work starts, the ideas issue is reviewed too, and prioritised with it.
@@ -77,6 +77,7 @@ Each kind of information has one home; the others link to it.
 - **A finding about a very rare case** (e.g. a server down at one moment and back the next): before fixing it, ask whether the case can be ruled out by design instead. Patches for rare cases pile up and bring bugs of their own.
 - **Plans get an independent review too:** consistency between the planning layers, dependencies and order, feasibility, gaps. Bookkeeping fixes are made directly; decisions go to the developer one by one.
 - **UX reviews can be run by the assistant:** drive the app in a real browser (Playwright, on the real GPU) as a first-time user, compare with earlier reviews, and file the result in `docs/audits/<date>-<topic>/` with an outcome table and only the screenshots it cites, scaled down.
+- **User tests with people** are planned on their issue (e.g. #57) and kept in `docs/user-testing/`: a versioned feedback template, and one folder per round saying which template version was used and, afterwards, an anonymised summary. Filled-in templates, recordings and notes with names stay outside the repository.
 
 ## Taking a change through a pull request
 
@@ -125,6 +126,7 @@ Each kind of information has one home; the others link to it.
 - The AI note says what actually happened: "Written with Claude (AI), checked by <developer>" only after an explicit approval of the text; otherwise "Written with Claude (AI), not yet checked by the developer". Never write "checked" on the assistant's own initiative.
 - Use "Closes #n" only when the issue should close. ("Closes #68's first steps" closed #68 by accident.) Parts of the issue left for later move to their own issue first, so they aren't buried in a closed one.
 - CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead.
+- **During a user test, only fixes are merged to `main`.** Every merge goes live within minutes, and a later fix would also ship everything merged before it. Feature work continues on branches and is merged after the test.
 
 **After the merge**
 - In heath.js, CI publishes the image and tags the version, and the deployed app updates itself.
@@ -145,6 +147,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 13** (4 December 2026, preparing test batch 1, #57): user tests with people get their own place, `docs/user-testing/`, apart from the assistant's checks in `docs/audits/`; during a user test only fixes are merged to `main`.
 - **Version 12** (3 December 2026, after PR #155, 0.3.0, and heath-engine's PRs #7 and #9): the review checks names; commit subjects are checked before committing, since commits aren't reworded afterwards; the working branch is checked out where the developer sees it; an issue is a clear-cut action, and ongoing routines become automatic checks or steps of an existing procedure; issues done in practice are closed at each zoom-out and release; GitHub deletes merged branches by itself; a component doesn't know about others, the owner coordinates; a short check for the developer to run when a problem can't be seen; heath-engine versions are release tags. Not followed in this round: four commit subjects weren't imperative (hence the check before committing), merged branches weren't deleted (now automatic), and one branch was created without checking it out.
 - **Version 11** (2 December 2026, after PR #150, the project database, #56): before fixing a finding about a very rare case, ask whether it can be ruled out by design; vague design wording is agreed on before building; code comments short and factual, names that explain; interfaces between separately deployed parts stay backward-compatible; an issue before every pull request (a small change agreed in the chat may ride along; anything that could grow gets an issue), in the core list; commits in each repository's own style. Not followed in #150, and why: acting on an ambiguous "more subtle" before asking, and handovers longer than one line per file.
 - **Version 10** (1 December 2026, after PR #147, draft nodes, #125, and the engine warning, #148): a short core list at the top; fixes that can't be separated share a commit listing each; a short further review when fixes are fixed again; the full test suite before every handover; a handover of one line per file; the comparison after a pull request also asks which rules weren't followed; something installed on a server by hand gets its lasting pull request right away. Repeated rules merged.
