@@ -1,6 +1,6 @@
-// Checks a pull request's version bump in CI (#161): to dev, a pre-release above dev's version (e.g. 0.4.0-dev.2 after
-// 0.4.0-dev.1); to main, a plain version above the latest release tag (e.g. 0.3.5 or 0.4.0).
-//   node scripts/check-version.ts <version> <previous version or ""> <dev|main>
+// Checks a pull request's version bump in CI (#161): to dev, a pre-release above dev's version and the latest release
+// (e.g. 0.4.0-dev.2 after 0.4.0-dev.1); to main, a plain version above the latest release tag (e.g. 0.3.5 or 0.4.0).
+//   node scripts/check-version.ts <version> <previous version or ""> <dev|main> [latest release, for dev]
 import { pathToFileURL } from 'node:url';
 
 /** A version's parts: major, minor, patch, and its pre-release identifiers (none for a release). */
@@ -30,19 +30,25 @@ export const compareVersions = (a: string, b: string): number => {
   return left.preRelease.length - right.preRelease.length;
 };
 
-/** Why `version` isn't a valid bump from `previous` for a pull request to `branch`, or null if it is. */
-export const versionBumpProblem = (version: string, previous: string, branch: 'dev' | 'main'): string | null => {
+/**
+ * Why `version` isn't a valid bump from `previous` for a pull request to `branch`, or null if it is. On dev it must also
+ * be above `latestRelease`, so a pre-release never belongs to a version that is already out.
+ */
+export const versionBumpProblem = (version: string, previous: string, branch: 'dev' | 'main', latestRelease = ''): string | null => {
   const preRelease = parseVersion(version).preRelease.length > 0;
   if (branch === 'dev' && !preRelease) return `Pull requests to dev bump a pre-release version, e.g. npm version prerelease --preid dev; ${version} isn't one.`;
   if (branch === 'main' && preRelease) return `Pull requests to main carry a release version, e.g. npm version minor or patch; ${version} is a pre-release.`;
   if (previous && compareVersions(version, previous) <= 0) return `The version ${version} must be higher than ${previous}.`;
+  if (branch === 'dev' && latestRelease && compareVersions(version, latestRelease) <= 0) {
+    return `The version ${version} must be higher than the latest release, ${latestRelease}: start the next line with npm version preminor --preid dev.`;
+  }
   return null;
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [version, previous = '', branch] = process.argv.slice(2);
+  const [version, previous = '', branch, latestRelease = ''] = process.argv.slice(2);
   if (branch !== 'dev' && branch !== 'main') throw new Error('Usage: node scripts/check-version.ts <version> <previous> <dev|main>');
-  const problem = versionBumpProblem(version, previous, branch);
+  const problem = versionBumpProblem(version, previous, branch, latestRelease);
   if (problem) {
     console.log(`::error::${problem}`);
     process.exit(1);

@@ -35,4 +35,10 @@ describe('versionBumpProblem', () => {
     expect(versionBumpProblem('0.4.0-dev.2', '0.3.4', 'main')).toMatch(/release version/);
     expect(versionBumpProblem('0.3.4', '0.3.4', 'main')).toMatch(/must be higher/);
   });
+
+  it('refuses a pre-release on dev that belongs to a version already released', () => {
+    expect(versionBumpProblem('0.4.0-dev.4', '0.4.0-dev.3', 'dev', '0.4.0')).toMatch(/latest release, 0\.4\.0/);
+    expect(versionBumpProblem('0.3.5-dev.0', '0.3.4', 'dev', '0.3.5')).toMatch(/latest release/);
+    expect(versionBumpProblem('0.5.0-dev.0', '0.4.0', 'dev', '0.4.0')).toBeNull();
+  });
 });

@@ -4,7 +4,7 @@
 #   Pull request to main:  test → version check (a release, e.g. 0.3.5) → build the image (not published)
 #   Push to main (merge):  test → version check → build and publish the image → tag vX.Y.Z
 #
-# Features are merged into dev, which nothing publishes; fixes and release pull requests go to main.
+# Features are merged into dev, which nothing publishes; fixes, and release branches made from dev, go to main.
 #
 # Two images: the app (heath.js) and heath-backend, which saves projects (backend/, #56).
 # Publishing uses the run's own GITHUB_TOKEN, so no secrets are needed. The server pulls
@@ -62,20 +62,20 @@ jobs:
         run: npx vitest run
 
       # Every pull request bumps the version (scripts/check-version.ts, #161). To dev: a pre-release above
-      # dev's version. To main, and on merges to main: a release above the latest vX.Y.Z tag, which keeps
-      # a merge from overwriting a published image or moving latest backwards.
+      # dev's version and the latest release. To main, and on merges to main: a release above the latest
+      # vX.Y.Z tag, which keeps a merge from overwriting a published image or moving latest backwards.
       - name: Check the version was bumped
         run: |
           version=$(node -p "require('./package.json').version")
+          latest=$(git tag --list 'v*' --sort=-v:refname | head -n1)
           if [ "${{ github.base_ref }}" = "dev" ]; then
             previous=$(git show origin/dev:package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
-            node scripts/check-version.ts "$version" "$previous" dev
+            node scripts/check-version.ts "$version" "$previous" dev "${latest#v}"
           else
-            latest=$(git tag --list 'v*' --sort=-v:refname | head -n1)
             node scripts/check-version.ts "$version" "${latest#v}" main
           fi
           if ! grep -qxF "version: $version" CITATION.cff; then
-            echo "::error::CITATION.cff's version doesn't match package.json's $version. Bump with npm version patch --no-git-tag-version (or minor), which updates both."
+            echo "::error::CITATION.cff's version doesn't match package.json's $version. Bump with npm version (any increment) --no-git-tag-version, which updates both."
             exit 1
           fi
 
