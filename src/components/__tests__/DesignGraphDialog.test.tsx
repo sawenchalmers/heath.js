@@ -64,13 +64,13 @@ describe('DesignGraphDialog energy cards', () => {
     expect(screen.getByRole('note')).toHaveTextContent('(final daylight)');
   });
 
-  it('shows on the card that energy is running, as daylight does', () => {
+  it('shows on the card that energy is running, as daylight does, and sDA to one decimal', () => {
     designExplorationService.setGraph({ nodes: [{ id: 'energy', name: 'Energy', timestamp: new Date(), buildings: [building('a', 'Building A')],
-      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 40 }, daylightRun: { status: 'complete' }, energyRun: { status: 'running' } }],
+      metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 100 / 3 }, daylightRun: { status: 'complete' }, energyRun: { status: 'running' } }],
       edges: [], currentNodeId: 'energy' });
     const { container } = render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
     const card = container.querySelector('svg.bg-slate-50')!.textContent!.replace(/\s+/g, '');
-    expect(card).toContain('sDA40%');
+    expect(card).toContain('sDA33.3%');
     expect(card).toContain('Energyrunning');
   });
 
@@ -89,7 +89,7 @@ describe('DesignGraphDialog energy cards', () => {
     designExplorationService.setGraph({ nodes: [node('Dark', 'complete'), node('Broken', 'failed')], edges: [], currentNodeId: 'Dark' });
     render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
     fireEvent.click(screen.getAllByText('Dark')[0]);
-    expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('0%');
+    expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('0.0%');
     fireEvent.click(screen.getAllByText('Broken')[0]);
     expect(screen.getByText('Daylight Autonomy:').nextElementSibling).toHaveTextContent('failed');
   });
@@ -101,9 +101,9 @@ describe('DesignGraphDialog energy cards', () => {
     const dialog = (isOpen: boolean) => <DesignGraphDialog isOpen={isOpen} onClose={() => undefined} onReinstateConfiguration={() => undefined} />;
     const { rerender } = render(dialog(true));
     const sda = () => screen.getByText('Daylight Autonomy:').nextElementSibling;
-    expect(sda()).toHaveTextContent('20%');
+    expect(sda()).toHaveTextContent('20.0%');
     fireEvent.click(screen.getAllByText('First')[0]);
-    expect(sda()).toHaveTextContent('40%');
+    expect(sda()).toHaveTextContent('40.0%');
     rerender(dialog(false));
     act(() => designExplorationService.setGraph({ nodes: [node('First', 40, 'complete'), node('Second', 20, 'complete'), node('Third', 0, 'running')],
       edges: [], currentNodeId: 'Third' }));

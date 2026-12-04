@@ -219,7 +219,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       const isDraft = card.kind === 'draft';
       const empty = !isDraft && runBeforeSnapshot(d) ? 'rerun' : '—';
       const sdaState = studyState(d.daylightRun?.status), energyState = studyState(d.energyRun?.status);
-      const sdaStr  = isDraft || sdaState === 'not run' ? empty : sdaState === 'complete' ? `${sda}%` : sdaState;
+      const sdaStr  = isDraft || sdaState === 'not run' ? empty : sdaState === 'complete' ? `${sda.toFixed(1)}%` : sdaState;
       const enrgStr = isDraft || energyState === 'not run' ? empty
         : energyState === 'complete' ? (enrg != null ? `${fmt(enrg)} kWh` : empty) : energyState;
       const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
@@ -398,7 +398,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     <span className="text-[11px] font-semibold text-slate-800 text-right break-words">
                       {(() => {
                         const state = studyState(selectedNode.daylightRun?.status);
-                        if (state === 'complete') return `${selectedNode.metrics.spatialDaylightAutonomy}%`;
+                        if (state === 'complete') return `${selectedNode.metrics.spatialDaylightAutonomy.toFixed(1)}%`;
                         const tone = state === 'running' ? 'text-blue-700' : state === 'failed' ? 'text-red-700' : 'text-slate-400';
                         return <span className={`${tone} italic`}>{state}</span>;
                       })()}
