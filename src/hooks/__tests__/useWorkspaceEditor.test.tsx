@@ -265,7 +265,7 @@ describe('workspace interaction ownership',()=>{
     h.start(1);h.move({x:8,y:0,z:-5});h.up({x:8,y:0,z:-5});
     expect(h.result.current.manager.captureSnapshot()).toEqual(before);
     expect(h.result.current.editor.state.error).toMatch(/overlap another building.*reverted/i);
-    act(()=>h.result.current.editor.setCentroid('x',3));
+    act(()=>h.result.current.editor.rotateBy(45));
     expect(h.result.current.manager.captureSnapshot()).toEqual(before);
     expect(h.result.current.editor.state.error).toMatch(/overlap another building/i);
     expect(h.result.current.editor.canUndo).toBe(false);

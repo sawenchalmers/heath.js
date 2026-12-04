@@ -1,50 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
 import { Undo2, Redo2, MousePointer2, Pentagon, Move, RotateCw } from 'lucide-react';
 import type { WorkspaceEditor } from '../../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../../hooks/useBuildingEditSession';
-import { centroid, rectangle } from '../../utils/footprintInteraction';
+import { rectangle } from '../../utils/footprintInteraction';
 import './workspace-editor.css';
-
-export function ExactField({ label, value, onCommit, reset = false }: { label: string; value: number; onCommit: (value: number) => void; reset?: boolean }) {
-  const skipBlur = useRef(false);
-  const dirty = useRef(false);
-  const [text, setText] = useState(value.toFixed(2));
-  useEffect(() => { setText(value.toFixed(2)); dirty.current = false; }, [value]);
-  const accept = () => {
-    if (skipBlur.current) { skipBlur.current = false; dirty.current = false; return; }
-    if (!dirty.current) return;
-    dirty.current = false;
-    if (text.trim() && Number.isFinite(Number(text))) onCommit(Number(text));
-    setText(reset ? '0.00' : value.toFixed(2));
-  };
-  return <label className="editor-exact"><span>{label}</span><input inputMode="decimal" value={text} onChange={e => { dirty.current = true; setText(e.target.value); }} onBlur={accept} onKeyDown={e => {
-    if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
-    if (e.key === 'Escape') { e.stopPropagation(); skipBlur.current = true; setText(value.toFixed(2)); e.currentTarget.blur(); }
-  }} /></label>;
-}
-
-export function GeometryInspector({ editor, draft }: { editor: WorkspaceEditor; draft: BuildingEditDraft }) {
-  const { state: s } = editor;
-  const selected = s.vertex === null ? null : draft.points[s.vertex];
-  const center = centroid(draft.points);
-  return <section className="editor-geometry">
-    <h3>{selected && s.tool === 'reshape' ? `Point ${s.vertex! + 1}` : s.tool === 'rotate' ? 'Rotation' : 'Footprint'}</h3>
-    {selected && s.tool === 'reshape' ? <>
-      <div className="editor-coordinates"><ExactField label="Point X (m)" value={selected.x} onCommit={v => editor.setVertex('x', v)} /><ExactField label="Point Z (m)" value={selected.z} onCommit={v => editor.setVertex('z', v)} /></div>
-      <button className="editor-text-button mr-4" onClick={() => {
-        const next = draft.points[(s.vertex! + 1) % draft.points.length];
-        editor.insert(s.vertex! + 1, { x: (selected.x + next.x) / 2, y: 0, z: (selected.z + next.z) / 2 });
-      }}>Add point after</button>
-      <button className="editor-text-button" onClick={editor.remove}>Remove point</button>
-      {draft.points.length === 3 && <p>At least three points are required.</p>}
-    </> : <>
-      <div className="editor-coordinates"><ExactField label="Centroid X (m)" value={center.x} onCommit={v => editor.setCentroid('x', v)} /><ExactField label="Centroid Z (m)" value={center.z} onCommit={v => editor.setCentroid('z', v)} /></div>
-      {s.tool === 'rotate' && <ExactField label="Rotate by (°)" value={0} reset onCommit={editor.rotateBy} />}
-      <p>{draft.points.length} points · {s.tool === 'reshape' ? 'Drag points. Hover an edge to add a point.' : s.tool === 'move' ? 'Drag the footprint to move. Shift locks an axis.' : s.tool === 'rotate' ? 'Drag in 5° steps. Shift: 15°. Alt: free rotation.' : 'Choose Reshape to edit the footprint.'}</p>
-    </>}
-    {s.error && <p role="alert" className="editor-error">{s.error}</p>}
-  </section>;
-}
 
 export function WorkspaceControls({ editor, draft, grid, onToggleGridSnap }: { editor: WorkspaceEditor; draft: BuildingEditDraft | null; grid: boolean; onToggleGridSnap: () => void }) {
   const { state: s, projection: p } = editor;
@@ -118,7 +76,7 @@ export function WorkspaceControls({ editor, draft, grid, onToggleGridSnap }: { e
     </div>
     {/* Two rows: the message above, so a longer one doesn't push the settings below it sideways (#102). */}
     {(drawing || (draft && s.tool !== 'select')) && <div className="editor-status">
-      <span role="status" className="editor-status-message">{s.error ?? (s.feedback || (drawing ? (s.points.length ? s.tool === 'rectangle' ? 'Click opposite corner to finish' : 'Click to add · Enter to finish · Esc to exit' : 'Click to place the first point') : s.tool === 'rotate' ? '5° snap · Shift 15° · Alt free' : s.snap ? `${s.snap.kind} snap` : 'Shift constrains · Alt bypasses snapping'))}</span>
+      <span role="status" className="editor-status-message">{s.error ?? (s.feedback || (drawing ? (s.points.length ? s.tool === 'rectangle' ? 'Click opposite corner to finish' : 'Click to add · Enter to finish · Esc to exit' : 'Click to place the first point') : s.tool === 'rotate' ? '5° snap · Shift 15° · Alt free' : s.snap ? `${s.snap.kind} snap` : s.tool === 'reshape' ? 'Drag points · hover an edge to add one · Delete removes a point' : s.tool === 'move' ? 'Drag to move · Shift locks an axis' : 'Shift constrains · Alt bypasses snapping'))}</span>
       <div className="editor-status-settings">
       {s.tool !== 'rotate' && <label title="Constrain polygon segments and movement to X/Z axes. Rectangles already have right angles."><input type="checkbox" checked={editor.ortho} onChange={e => editor.setOrtho(e.target.checked)} /> Ortho 90°</label>}
       <label><input type="checkbox" checked={grid} onChange={onToggleGridSnap} /> Grid snap</label>

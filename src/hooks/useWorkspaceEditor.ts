@@ -487,8 +487,6 @@ export function useWorkspaceEditor(options: Options) {
     },
     selectVertex: (vertex: number) => publish({ vertex, error: null }),
     insert: (index: number, point: Point3D) => { const p = points(); applyPoints([...p.slice(0, index), point, ...p.slice(index)], 'Insert point'); publish({ vertex: index }); },
-    setVertex: (axis: 'x' | 'z', value: number) => { const i = stateRef.current.vertex; if (i !== null) applyPoints(points().map((p, j) => j === i ? { ...p, [axis]: value } : p), 'Position point'); },
-    setCentroid: (axis: 'x' | 'z', value: number) => { const c = centroid(points()); applyPoints(translateFootprint(points(), axis === 'x' ? value - c.x : 0, axis === 'z' ? value - c.z : 0), 'Position building'); },
     rotateBy: (degrees: number) => applyPoints(rotateFootprint(points(), degrees * Math.PI / 180), 'Rotate building'),
     beginProperty: begin,
     changeProperty: (draft: BuildingEditDraft, immediate = false) => { begin(); optionsRef.current.edit.updateDraft(draft); if (immediate) commit(); },
