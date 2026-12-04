@@ -185,7 +185,7 @@ npm run lint
 | -------- | --------------------- |
 | `G`      | Toggle grid           |
 | `S`      | Toggle snap to grid   |
-| `F`      | Toggle FPS counter    |
+| `Shift+F` | Toggle FPS counter |
 | `T`      | Toggle theme          |
 | `R`      | Toggle sun controller |
 
@@ -261,6 +261,16 @@ The main parts of the application are organised roughly as follows:
 * Tailwind CSS
 * Vite
 * Lucide React
+
+## Contributing
+
+- `main` is what's live: every merge into it publishes a new version, which the server picks up within minutes.
+- Features start from `dev` and go back to `dev` by pull request. Fixes start from `main` and go to `main`, and `main` is then merged back into `dev`.
+- A release is a branch from `dev` (e.g. `release-0.4.0`) with a pull request to `main`.
+- Every pull request bumps the version: a pre-release on `dev` (0.4.0-dev.1), a patch or release version on `main`. CI checks it.
+- Each pull request has an issue to check it against, and an independent review before it's opened.
+
+The full routine, from planning to merging, is in [docs/working-method.md](docs/working-method.md).
 
 ## Project Team
 
