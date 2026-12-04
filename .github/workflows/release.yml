@@ -1,7 +1,10 @@
-# Checks pull requests to main, and releases every merge to main as a container image (#40).
+# Checks pull requests to main and dev, and releases every merge to main as a container image (#40).
 #
-#   Pull request to main:  test → version check → build the image (not published)
+#   Pull request to dev:   test → version check (a pre-release, e.g. 0.4.0-dev.2) → build the image (not published)
+#   Pull request to main:  test → version check (a release, e.g. 0.3.5) → build the image (not published)
 #   Push to main (merge):  test → version check → build and publish the image → tag vX.Y.Z
+#
+# Features are merged into dev, which nothing publishes; fixes, and release branches made from dev, go to main.
 #
 # Two images: the app (heath.js) and heath-backend, which saves projects (backend/, #56).
 # Publishing uses the run's own GITHUB_TOKEN, so no secrets are needed. The server pulls
@@ -12,7 +15,7 @@ name: Release
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   push:
     branches: [main]
 
@@ -58,21 +61,21 @@ jobs:
       - name: Run the tests
         run: npx vitest run
 
-      # Fails unless package.json's version is above the latest vX.Y.Z tag (git and sort -V
-      # compare versions numerically, so 0.10.0 > 0.9.0). Catches a forgotten bump on the pull
-      # request, and keeps a merge from overwriting a published image or moving latest backwards.
+      # Every pull request bumps the version (scripts/check-version.ts, #161). To dev: a pre-release above
+      # dev's version and the latest release. To main, and on merges to main: a release above the latest
+      # vX.Y.Z tag, which keeps a merge from overwriting a published image or moving latest backwards.
       - name: Check the version was bumped
         run: |
           version=$(node -p "require('./package.json').version")
           latest=$(git tag --list 'v*' --sort=-v:refname | head -n1)
-          highest=$(printf '%s\n%s\n' "${latest#v}" "$version" | sort -V | tail -n1)
-          if [ "v$version" = "$latest" ] || [ "$highest" != "$version" ]; then
-            echo "::error::package.json version $version must be higher than $latest. Bump it with npm version patch (or minor)."
-            exit 1
+          if [ "${{ github.base_ref }}" = "dev" ]; then
+            previous=$(git show origin/dev:package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+            node scripts/check-version.ts "$version" "$previous" dev "${latest#v}"
+          else
+            node scripts/check-version.ts "$version" "${latest#v}" main
           fi
-          echo "Version $version is higher than ${latest:-any release so far}."
           if ! grep -qxF "version: $version" CITATION.cff; then
-            echo "::error::CITATION.cff's version doesn't match package.json's $version. Bump with npm version patch --no-git-tag-version (or minor), which updates both."
+            echo "::error::CITATION.cff's version doesn't match package.json's $version. Bump with npm version (any increment) --no-git-tag-version, which updates both."
             exit 1
           fi
 
