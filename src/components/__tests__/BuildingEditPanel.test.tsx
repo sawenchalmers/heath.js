@@ -128,6 +128,8 @@ describe('building summary actions', () => {
     expect(screen.getByRole('button', { name: 'View results' })).toBeDisabled();
     expect(screen.getByText('80.0 m²')).toBeInTheDocument();
     expect(screen.getByText('No current results. Run studies to view analysis.')).toBeInTheDocument();
+    // The exact coordinate fields are gone (#36).
+    expect(screen.queryByText(/centroid/i)).toBeNull();
     rerender(<BuildingEditPanel {...props} hasResults />);
     fireEvent.click(screen.getByRole('button', { name: 'View results' }));
     expect(onViewResults).toHaveBeenCalledOnce();
