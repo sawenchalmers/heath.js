@@ -7,6 +7,7 @@ import { designTreeCards, studyState, layoutDesignTree, openingView, type Design
 import { useDesignTreeSettings } from './model/designTreeSettings';
 import { branchConnector } from './model/designGraphOverview';
 import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
+import { ENERGY_PART_COLOURS, INDICATOR_COLOURS } from './model/indicatorColours';
 
 interface DesignGraphDialogProps {
   isOpen: boolean;
@@ -100,7 +101,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
 
     // Card dimensions
     const CW = 148; // card width
-    const CH = 86;  // card height (name row + 3 stacked metric rows)
+    const CH = 98;  // card height (name row, simulated building, 3 stacked metric rows)
     const CHW = CW / 2;
     const CHH = CH / 2;
 
@@ -195,21 +196,30 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       .attr("font-weight", "600")
       .style("pointer-events", "none");
 
+    // The building the option's studies simulated (#126), under its name; drafts and options not run yet have none.
+    nodeElements.append("text")
+      .text((d: DesignTreeCard) => {
+        const name = d.kind === 'option' ? buildingNameOf(d.node.buildings, d.node.energyRun?.buildingId ?? d.node.previousRun?.energy?.buildingId, '') : '';
+        return name.length > 26 ? name.slice(0, 25) + '…' : name;
+      })
+      .attr("x", 0)
+      .attr("y", -CHH + 28)
+      .attr("text-anchor", "middle")
+      .attr("fill", "#64748b")
+      .attr("font-size", "9px")
+      .style("pointer-events", "none");
+
     // Separator line
     nodeElements.append("line")
       .attr("x1", -CHW + 8).attr("x2", CHW - 8)
-      .attr("y1", -CHH + 22).attr("y2", -CHH + 22)
+      .attr("y1", -CHH + 34).attr("y2", -CHH + 34)
       .attr("stroke", "#e2e8f0").attr("stroke-width", 1);
 
-    // Metric badges via foreignObject
+    // Metric rows, drawn as SVG rather than HTML in a foreignObject, which Safari drops or misplaces once the tree is
+    // zoomed or panned (#101).
     nodeElements.each(function(card: DesignTreeCard) {
       const d = card.node;
       const g = d3.select(this);
-      const fo = g.append("foreignObject")
-        .attr("x", -CHW + 4)
-        .attr("y", -CHH + 26)
-        .attr("width", CW - 8)
-        .attr("height", CH - 30);
 
       const sda   = d.metrics.spatialDaylightAutonomy;
       const enrg  = d.metrics.totalEnergy;
@@ -224,22 +234,26 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
         : energyState === 'complete' ? (enrg != null ? `${fmt(enrg)} kWh` : empty) : energyState;
       const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
 
-      fo.append("xhtml:div")
-        .style("display", "flex")
-        .style("flex-direction", "column")
-        .style("gap", "3px")
-        .style("height", "100%")
-        .html(`
-          <span title="Spatial daylight autonomy — higher is better" style="display:flex;align-items:center;gap:4px;background:#e0f2fe;color:#0c4a6e;font-size:9px;font-family:ui-sans-serif,system-ui,sans-serif;border-radius:4px;padding:2px 5px;white-space:nowrap">
-            <span style="opacity:0.8">sDA</span><span style="margin-left:auto;font-weight:700">${sdaStr}</span>
-          </span>
-          <span title="Total energy demand (kWh/m²/year) — lower is better" style="display:flex;align-items:center;gap:4px;background:#dcfce7;color:#14532d;font-size:9px;font-family:ui-sans-serif,system-ui,sans-serif;border-radius:4px;padding:2px 5px;white-space:nowrap">
-            <span style="opacity:0.8">Energy</span><span style="margin-left:auto;font-weight:700">${enrgStr}</span>
-          </span>
-          <span title="Global warming potential (kg CO₂e/m²) — lower is better" style="display:flex;align-items:center;gap:4px;background:#fff7ed;color:#9a3412;font-size:9px;font-family:ui-sans-serif,system-ui,sans-serif;border-radius:4px;padding:2px 5px;white-space:nowrap">
-            <span style="opacity:0.8">GWP</span><span style="margin-left:auto;font-weight:700">${gwpStr}</span>
-          </span>
-        `);
+      const rows = [
+        { label: 'sDA', value: sdaStr, colours: INDICATOR_COLOURS.daylight, tooltip: 'Spatial daylight autonomy — higher is better' },
+        { label: 'Energy', value: enrgStr, colours: INDICATOR_COLOURS.energy, tooltip: 'Total energy demand (kWh/m²/year) — lower is better' },
+        { label: 'GWP', value: gwpStr, colours: INDICATOR_COLOURS.embodiedCarbon, tooltip: 'Global warming potential (kg CO₂e/m²) — lower is better' },
+      ];
+      const ROW_HEIGHT = 16, ROW_GAP = 3, firstRowTop = -CHH + 39;
+      rows.forEach((row, index) => {
+        const top = firstRowTop + index * (ROW_HEIGHT + ROW_GAP);
+        const rowGroup = g.append("g").style("font-family", "ui-sans-serif, system-ui, sans-serif").style("font-size", "9px");
+        rowGroup.append("title").text(row.tooltip);
+        rowGroup.append("rect")
+          .attr("x", -CHW + 4).attr("y", top).attr("width", CW - 8).attr("height", ROW_HEIGHT).attr("rx", 4)
+          .attr("fill", row.colours.background);
+        rowGroup.append("text").text(row.label)
+          .attr("x", -CHW + 9).attr("y", top + ROW_HEIGHT / 2).attr("dominant-baseline", "central")
+          .attr("fill", row.colours.text).attr("opacity", 0.8);
+        rowGroup.append("text").text(row.value)
+          .attr("x", CHW - 9).attr("y", top + ROW_HEIGHT / 2).attr("dominant-baseline", "central").attr("text-anchor", "end")
+          .attr("fill", row.colours.text).attr("font-weight", 700);
+      });
     });
 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cards are derived from graph and liveDraftOf
@@ -387,7 +401,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   
                   <div className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-2 items-start">
                     <span className="text-[11px] text-slate-500">Embodied Carbon:</span>
-                    <span className="text-[11px] font-semibold text-amber-700 text-right break-words">
+                    <span className={`text-[11px] font-semibold ${INDICATOR_COLOURS.embodiedCarbon.textClass} text-right break-words`}>
                       {selectedNode.metrics.globalWarmingPotential > 0
                         ? `${selectedNode.metrics.globalWarmingPotential.toFixed(1)} kg CO₂e/m²`
                         : <span className="text-slate-400 italic">not computed</span>
@@ -398,7 +412,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     <span className="text-[11px] font-semibold text-slate-800 text-right break-words">
                       {(() => {
                         const state = studyState(selectedNode.daylightRun?.status);
-                        if (state === 'complete') return `${selectedNode.metrics.spatialDaylightAutonomy.toFixed(1)}%`;
+                        if (state === 'complete') return <span className={INDICATOR_COLOURS.daylight.textClass}>{selectedNode.metrics.spatialDaylightAutonomy.toFixed(1)}%</span>;
                         const tone = state === 'running' ? 'text-blue-700' : state === 'failed' ? 'text-red-700' : 'text-slate-400';
                         return <span className={`${tone} italic`}>{state}</span>;
                       })()}
@@ -411,7 +425,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                           {buildingNameOf(selectedNode.buildings, selectedNode.energyRun?.buildingId, 'Not recorded')}
                         </span>
                         <span className="text-[11px] text-slate-500">Heating Demand:</span>
-                        <span className="text-[11px] font-semibold text-blue-700 text-right">
+                        <span className={`text-[11px] font-semibold ${ENERGY_PART_COLOURS.heating.textClass} text-right`}>
                           {selectedNode.metrics.heatingDemand.toFixed(1)} kWh/m²/yr
                         </span>
                       </>
@@ -419,7 +433,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     {selectedNode.metrics.coolingDemand !== undefined && (
                       <>
                         <span className="text-[11px] text-slate-500">Cooling Demand:</span>
-                        <span className="text-[11px] font-semibold text-blue-700 text-right">
+                        <span className={`text-[11px] font-semibold ${ENERGY_PART_COLOURS.cooling.textClass} text-right`}>
                           {selectedNode.metrics.coolingDemand.toFixed(1)} kWh/m²/yr
                         </span>
                       </>
@@ -427,7 +441,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     {selectedNode.metrics.totalEnergy !== undefined && (
                       <>
                         <span className="text-[11px] text-slate-500">Total Energy:</span>
-                        <span className="text-[11px] font-semibold text-blue-700 text-right">
+                        <span className={`text-[11px] font-semibold ${ENERGY_PART_COLOURS.total.textClass} text-right`}>
                           {selectedNode.metrics.totalEnergy.toFixed(1)} kWh/m²/yr
                         </span>
                       </>

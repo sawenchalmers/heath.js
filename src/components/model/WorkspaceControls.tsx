@@ -55,7 +55,8 @@ export function WorkspaceControls({ editor, draft, grid, onToggleGridSnap }: { e
         {[0, 1, 2, 3].map(i => <button key={i} className="editor-rotation-handle" aria-label={`Rotate building ${['east', 'south', 'west', 'north'][i]}`} style={{ left: p.pivot!.x + 72 * Math.cos(i * Math.PI / 2), top: p.pivot!.y + 72 * Math.sin(i * Math.PI / 2) }} onPointerDown={e => editor.handlePointer(e, 'rotate')} onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); editor.rotateBy((e.key === 'ArrowRight' ? 1 : -1) * (e.altKey ? 1 : e.shiftKey ? 15 : 5)); } }}><RotateCw size={12} /></button>)}
       </>}
     </div>
-    <div className={`editor-command-bar ${draft ? 'has-selection' : ''}`} role="toolbar" aria-label="Building tools">
+    <div className={`editor-top-row ${draft ? 'has-selection' : ''}`}>
+    <div className="editor-command-bar" role="toolbar" aria-label="Building tools">
       {drawing ? <>
         <button aria-pressed={s.tool === 'polygon'} onClick={() => editor.activate('polygon')}>Polygon</button>
         <button aria-pressed={s.tool === 'rectangle'} onClick={() => editor.activate('rectangle')}>Rectangle</button>
@@ -73,6 +74,7 @@ export function WorkspaceControls({ editor, draft, grid, onToggleGridSnap }: { e
     </div>
     <div className="editor-view-switch" role="group" aria-label="View">
       <button aria-pressed={editor.plan} onClick={() => editor.view(true)}>2D</button><button aria-pressed={!editor.plan} onClick={() => editor.view(false)}>3D</button>
+    </div>
     </div>
     {/* Two rows: the message above, so a longer one doesn't push the settings below it sideways (#102). */}
     {(drawing || (draft && s.tool !== 'select')) && <div className="editor-status">

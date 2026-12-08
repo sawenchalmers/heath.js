@@ -34,3 +34,6 @@ backend/*.db*
 
 # Papers and course documents kept locally for reference; copyrighted or holding personal details
 docs/references/*
+
+# Recordings of user tests: they show testers' names and faces
+docs/user-testing/**/recordings/

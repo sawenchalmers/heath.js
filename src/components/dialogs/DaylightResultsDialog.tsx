@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Sun, Activity, Filter, Zap, Leaf, LayoutDashboard } from 'lucide-react';
 import { DaylightRunSummary, DaylightSensorPoint } from '../../types/daylight';
 import type { EnergyResults } from '../../types/energyResults';
+import type { EmbodiedCarbonElement, EmbodiedCarbonResult } from '../../services/EPSMService';
+import { ENERGY_PART_COLOURS, INDICATOR_COLOURS } from '../model/indicatorColours';
 import { MonthlyHeatBalanceChart } from '../MonthlyHeatBalanceChart';
 
 interface DaylightResultsDialogProps {
@@ -313,9 +315,9 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                 </div>
                 {hasEnergy ? (
                   <div className="grid grid-cols-3 gap-2.5">
-                    <KpiCard label="Heating" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color="text-orange-700" />
-                    <KpiCard label="Cooling" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color="text-blue-700" />
-                    <KpiCard label="Total" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color="text-slate-900" />
+                    <KpiCard label="Heating" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} />
+                    <KpiCard label="Cooling" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} />
+                    <KpiCard label="Total" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} />
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500 bg-slate-50 rounded-md p-2.5 border border-slate-200">
@@ -337,7 +339,7 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                 </div>
                 {hasGwp ? (
                   <div className="grid grid-cols-2 gap-2.5">
-                    <KpiCard label="GWP" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e/m² floor" color="text-orange-700" />
+                    <KpiCard label="GWP" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e/m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} />
                     <KpiCard label="Source" value="EPSM" sub="per construction assembly" color="text-slate-600" />
                   </div>
                 ) : (
@@ -461,9 +463,9 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
               {hasEnergy ? (
                 <>
                   <div className="grid grid-cols-3 gap-2.5">
-                    <KpiCard label="Heating Demand" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color="text-orange-700" />
-                    <KpiCard label="Cooling Demand" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color="text-blue-700" />
-                    <KpiCard label="Total Energy" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color="text-slate-900" />
+                    <KpiCard label="Heating Demand" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} />
+                    <KpiCard label="Cooling Demand" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} />
+                    <KpiCard label="Total Energy" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} />
                   </div>
 
                   {/* Monthly heat balance chart */}
@@ -481,14 +483,14 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                           const hPct = total > 0 ? ((energyResults.heatingDemand ?? 0) / total) * 100 : 50;
                           return (
                             <div className="flex rounded-full overflow-hidden h-4">
-                              <div className="bg-orange-500/70" style={{ width: `${hPct}%` }} title={`Heating ${hPct.toFixed(0)}%`} />
-                              <div className="bg-blue-500/70 flex-1" title={`Cooling ${(100 - hPct).toFixed(0)}%`} />
+                              <div className={ENERGY_PART_COLOURS.heating.barClass} style={{ width: `${hPct}%` }} title={`Heating ${hPct.toFixed(0)}%`} />
+                              <div className={`${ENERGY_PART_COLOURS.cooling.barClass} flex-1`} title={`Cooling ${(100 - hPct).toFixed(0)}%`} />
                             </div>
                           );
                         })()}
                         <div className="flex justify-between text-[10px] text-slate-500">
-                          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-orange-500/70" />Heating</span>
-                          <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-blue-500/70" />Cooling</span>
+                          <span className="flex items-center gap-1"><span className={`inline-block w-2 h-2 rounded-sm ${ENERGY_PART_COLOURS.heating.barClass}`} />Heating</span>
+                          <span className="flex items-center gap-1"><span className={`inline-block w-2 h-2 rounded-sm ${ENERGY_PART_COLOURS.cooling.barClass}`} />Cooling</span>
                         </div>
                       </div>
                     )
@@ -517,7 +519,7 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
               {hasGwp ? (
                 <>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <KpiCard label="Embodied Carbon" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e / m² floor" color="text-orange-700" />
+                    <KpiCard label="Embodied Carbon" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e / m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} />
                     <KpiCard label="Scope" value="A1–A3" sub="Product &amp; transport stages" color="text-slate-600" />
                   </div>
 
@@ -527,16 +529,19 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                       <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-3">Element Breakdown</p>
                       <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                         <span className="text-slate-500">Walls</span>
-                        <span className="text-right text-slate-700">{energyResults.embodiedCarbonBreakdown.wall_gwp_kgco2e.toFixed(0)} kg CO₂e</span>
+                        <ElementGwp breakdown={energyResults.embodiedCarbonBreakdown} element="wall" />
                         <span className="text-slate-500">Floor slabs</span>
-                        <span className="text-right text-slate-700">{energyResults.embodiedCarbonBreakdown.floor_gwp_kgco2e.toFixed(0)} kg CO₂e</span>
+                        <ElementGwp breakdown={energyResults.embodiedCarbonBreakdown} element="floor" />
                         <span className="text-slate-500">Roof</span>
-                        <span className="text-right text-slate-700">{energyResults.embodiedCarbonBreakdown.roof_gwp_kgco2e.toFixed(0)} kg CO₂e</span>
+                        <ElementGwp breakdown={energyResults.embodiedCarbonBreakdown} element="roof" />
                         <span className="text-slate-500">Windows</span>
-                        <span className="text-right text-slate-700">{energyResults.embodiedCarbonBreakdown.window_gwp_kgco2e.toFixed(0)} kg CO₂e</span>
+                        <ElementGwp breakdown={energyResults.embodiedCarbonBreakdown} element="window" />
                         <span className="border-t border-slate-200 pt-2 font-medium text-slate-700">Total</span>
-                        <span className="border-t border-slate-200 pt-2 text-right font-bold text-orange-700">{energyResults.embodiedCarbonBreakdown.total_gwp_kgco2e.toFixed(0)} kg CO₂e</span>
+                        <span className={`border-t border-slate-200 pt-2 text-right font-bold ${INDICATOR_COLOURS.embodiedCarbon.textClass}`}>{energyResults.embodiedCarbonBreakdown.total_gwp_kgco2e.toFixed(0)} kg CO₂e</span>
                       </div>
+                      {(energyResults.embodiedCarbonBreakdown.elementsWithoutData?.length ?? 0) > 0 && (
+                        <p className="mt-3 text-xs text-slate-500">Elements with no data have no GWP value for their construction, so the total leaves them out.</p>
+                      )}
                     </div>
                   )}
 
@@ -572,3 +577,9 @@ const KpiCard: React.FC<{ label: string; value: string; sub?: string; color?: st
     {sub && <div className="text-[10px] text-slate-500">{sub}</div>}
   </div>
 );
+
+/** One element's embodied carbon in the breakdown, or "no data" when its construction has no GWP value (#110). */
+const ElementGwp: React.FC<{ breakdown: EmbodiedCarbonResult; element: EmbodiedCarbonElement }> = ({ breakdown, element }) =>
+  breakdown.elementsWithoutData?.includes(element)
+    ? <span className="text-right italic text-slate-400">no data</span>
+    : <span className="text-right text-slate-700">{breakdown[`${element}_gwp_kgco2e`].toFixed(0)} kg CO₂e</span>;

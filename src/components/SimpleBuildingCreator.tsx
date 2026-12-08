@@ -34,7 +34,7 @@ import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, studiedBuilding, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -191,6 +191,11 @@ export const SimpleBuildingCreator: React.FC = () => {
     hideBuildingTooltip
   } = useBuildingManager(scene, camera as THREE.PerspectiveCamera | null, windowService);
   selectedBuildingRef.current = selectedBuilding;
+  /** The name of the building the run dialog says the studies will simulate, by the same rule as the run (#126). */
+  const studiedBuildingNameForRunDialog = () => {
+    const building = studiedBuilding(captureSnapshot(), selectedBuilding?.id);
+    return building && (building.name || 'Untitled building');
+  };
 
   const buildingEdit = useBuildingEditSession({
     workspaceRevision,
@@ -693,8 +698,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const optionToRerun = designExplorationService.getCurrentNode();
     const rerunNodeId = optionToRerun && (!optionHasRun(optionToRerun) || !modelDiffers(runSnapshot, optionToRerun.buildings))
       ? optionToRerun.id : undefined;
-    const targetBuilding = runSnapshot.find(building => building.id === selectedBuildingRef.current?.id)
-      ?? runSnapshot[0];
+    const targetBuilding = studiedBuilding(runSnapshot, selectedBuildingRef.current?.id);
     if (!targetBuilding) {
       endRun();
       throw new Error('At least one building is required to run daylight analysis.');
@@ -1305,6 +1309,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         onClose={() => setShowSaveConfigDialog(false)}
         onSave={handleSaveConfigurationConfirm}
         rerunOf={!liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption) } : undefined}
+        studiedBuildingName={showSaveConfigDialog ? studiedBuildingNameForRunDialog() : undefined}
         defaultName={showSaveConfigDialog ? nextDesignName(designExplorationService.getGraph().nodes.map(node => node.name)) : ''}
       />
 

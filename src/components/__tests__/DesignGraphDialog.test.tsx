@@ -53,6 +53,17 @@ describe('DesignGraphDialog energy cards', () => {
     expect(screen.getByText('Building:').nextElementSibling).toHaveTextContent('Building B');
   });
 
+  it('shows on the card, under its name, the building its studies simulated', () => {
+    designExplorationService.updateNodeSnapshot('baseline', {
+      name: 'Run 1',
+      buildings: [building('a', 'Building A'), building('b', 'Building B')],
+      energyRun: { status: 'complete', buildingId: 'b' },
+    });
+    const { container } = render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    const cardTexts = [...container.querySelectorAll('svg.bg-slate-50 text')].map(text => text.textContent);
+    expect(cardTexts.slice(0, 2)).toEqual(['Run 1', 'Building B']);
+  });
+
   it('says an option opened from a snapshot ran before it, and needs a rerun', () => {
     designExplorationService.setGraph({ nodes: [{ id: 'opened', name: 'Opened', timestamp: new Date(), buildings: [building('a', 'Building A')],
       metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 },

@@ -44,6 +44,19 @@ describe('embodied carbon of a simulated building', () => {
     const { breakdown } = embodiedCarbonOfBuilding(epsm, { ...building, window_to_wall_ratio: 0.25 }, run);
     expect(breakdown).toMatchObject({ wall_gwp_kgco2e: 270 * 10, window_gwp_kgco2e: 90 * 5 });
   });
+
+  it('lists elements whose construction has no GWP data, or is unknown, instead of passing them off as 0', () => {
+    const withGaps = { ...epsm, byName: new Map([...epsm.byName, construction('Wall without data', 0)]) };
+    const { breakdown } = embodiedCarbonOfBuilding(withGaps, building, { ...run, wall: 'Wall without data', roof: 'Unknown roof' });
+    expect(breakdown?.elementsWithoutData).toEqual(['wall', 'roof']);
+    expect(embodiedCarbonOfBuilding(epsm, building, run).breakdown?.elementsWithoutData).toEqual([]);
+  });
+
+  it("doesn't count an element without area as missing data, e.g. windows at a ratio of 0", () => {
+    const withGaps = { ...epsm, byName: new Map([...epsm.byName, construction('Window without data', 0)]) };
+    const { breakdown } = embodiedCarbonOfBuilding(withGaps, { ...building, window_to_wall_ratio: 0 }, { ...run, window: 'Window without data' });
+    expect(breakdown?.elementsWithoutData).toEqual([]);
+  });
 });
 
 describe('embodied carbon of a design before any study', () => {
