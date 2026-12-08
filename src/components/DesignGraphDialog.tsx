@@ -6,7 +6,7 @@ import { designExplorationService } from '../services/DesignExplorationService';
 import { designTreeCards, studyState, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
 import { useDesignTreeSettings } from './model/designTreeSettings';
 import { branchConnector } from './model/designGraphOverview';
-import { buildingNameOf, formatRunTime, runBeforeSnapshot } from '../utils/resultsForBuilding';
+import { buildingNameOf, formatRunTime, runBeforeSnapshot, simulatedBuildingIdOf } from '../utils/resultsForBuilding';
 import { ENERGY_PART_COLOURS, INDICATOR_COLOURS } from './model/indicatorColours';
 
 interface DesignGraphDialogProps {
@@ -199,7 +199,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
     // The building the option's studies simulated (#126), under its name; drafts and options not run yet have none.
     nodeElements.append("text")
       .text((d: DesignTreeCard) => {
-        const name = d.kind === 'option' ? buildingNameOf(d.node.buildings, d.node.energyRun?.buildingId ?? d.node.previousRun?.energy?.buildingId, '') : '';
+        const name = d.kind === 'option' ? buildingNameOf(d.node.buildings, simulatedBuildingIdOf(d.node), '') : '';
         return name.length > 26 ? name.slice(0, 25) + '…' : name;
       })
       .attr("x", 0)
@@ -422,7 +422,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                       <>
                         <span className="text-[11px] text-slate-500">Energy for:</span>
                         <span className="text-[11px] font-semibold text-slate-800 text-right break-words">
-                          {buildingNameOf(selectedNode.buildings, selectedNode.energyRun?.buildingId, 'Not recorded')}
+                          {buildingNameOf(selectedNode.buildings, simulatedBuildingIdOf(selectedNode), 'Not recorded')}
                         </span>
                         <span className="text-[11px] text-slate-500">Heating Demand:</span>
                         <span className={`text-[11px] font-semibold ${ENERGY_PART_COLOURS.heating.textClass} text-right`}>
@@ -529,7 +529,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                       <span className="text-[11px] font-semibold text-slate-800 capitalize text-right break-words">{selectedNode.energyRun.status}</span>
                       <span className="text-[11px] text-slate-500">Building:</span>
                       <span className="text-[11px] font-semibold text-slate-800 text-right break-words">
-                        {buildingNameOf(selectedNode.buildings, selectedNode.energyRun.buildingId, 'Not recorded')}
+                        {buildingNameOf(selectedNode.buildings, simulatedBuildingIdOf(selectedNode), 'Not recorded')}
                       </span>
                     </div>
                   )}

@@ -34,7 +34,7 @@ import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, studiedBuilding, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, simulatedBuildingIdOf, studiedBuilding, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -1357,7 +1357,7 @@ export const SimpleBuildingCreator: React.FC = () => {
           };
           // Rerun the building the node's energy study simulated; older nodes without an id fall back to the first building.
           // An option opened from a snapshot names its building in its earlier run.
-          const simulatedId = node.energyRun?.buildingId ?? node.previousRun?.energy?.buildingId;
+          const simulatedId = simulatedBuildingIdOf(node);
           const building = node.buildings.find(b => b.id === simulatedId) ?? node.buildings[0];
           if (await daylightApiService.checkEngineStatus() === 'unavailable') {
             writeRerunNode({ energyRun: { status: 'failed', buildingId: building.id, error: SIMULATIONS_UNAVAILABLE_MESSAGE } });

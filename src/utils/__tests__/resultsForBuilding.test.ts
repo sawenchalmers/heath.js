@@ -3,7 +3,7 @@ import { createEnergyInputFingerprint } from '../../services/SimulationFingerpri
 import type { BuildingData } from '../../types/building';
 import type { DaylightRunSummary } from '../../types/daylight';
 import type { DesignNode, EnergyRunMetadata } from '../../types/designExploration';
-import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot, studiedBuilding, studiesBeforeSnapshot } from '../resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, resultsChangedSinceRun, runBeforeSnapshot, simulatedBuildingIdOf, studiedBuilding, studiesBeforeSnapshot } from '../resultsForBuilding';
 
 const point = (x: number, z: number) => ({ x, y: 0, z });
 /** A 10 × 8 m building with its corner at (x, 0); far enough apart that they share no walls. */
@@ -145,5 +145,15 @@ describe('the building a run simulates', () => {
     expect(studiedBuilding(buildings, undefined)?.name).toBe('First');
     expect(studiedBuilding(buildings, 'deleted')?.name).toBe('First');
     expect(studiedBuilding([], 'a')).toBeUndefined();
+  });
+});
+
+describe('the building an option simulated', () => {
+  const option = (fields: Partial<DesignNode>) => ({ id: 'o', name: 'O', timestamp: new Date(), buildings: [], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 }, ...fields }) as DesignNode;
+
+  it("is the energy run's building, or the earlier run's for an option opened from a snapshot", () => {
+    expect(simulatedBuildingIdOf(option({ energyRun: { status: 'complete', buildingId: 'b' } }))).toBe('b');
+    expect(simulatedBuildingIdOf(option({ previousRun: { ranAt: '2026-12-08T10:00:00Z', energy: { status: 'complete', buildingId: 'c' } } }))).toBe('c');
+    expect(simulatedBuildingIdOf(option({}))).toBeUndefined();
   });
 });
