@@ -52,6 +52,13 @@ describe('embodied carbon of a simulated building', () => {
     expect(embodiedCarbonOfBuilding(epsm, building, run).breakdown?.elementsWithoutData).toEqual([]);
   });
 
+  it('counts a negative GWP (e.g. biogenic carbon) as data, not as missing', () => {
+    const withTimber = { ...epsm, byName: new Map([...epsm.byName, construction('Timber wall', -20)]) };
+    const { breakdown } = embodiedCarbonOfBuilding(withTimber, building, { ...run, wall: 'Timber wall' });
+    expect(breakdown?.elementsWithoutData).toEqual([]);
+    expect(breakdown?.wall_gwp_kgco2e).toBe(216 * -20);
+  });
+
   it("doesn't count an element without area as missing data, e.g. windows at a ratio of 0", () => {
     const withGaps = { ...epsm, byName: new Map([...epsm.byName, construction('Window without data', 0)]) };
     const { breakdown } = embodiedCarbonOfBuilding(withGaps, { ...building, window_to_wall_ratio: 0 }, { ...run, window: 'Window without data' });

@@ -186,8 +186,9 @@ export function calculateEmbodiedCarbon(
 
   const elementsWithoutData: EmbodiedCarbonElement[] = [];
   const gwp = (element: EmbodiedCarbonElement, area: number): number => {
+    // A missing or zero value is missing data; a negative one (e.g. biogenic carbon in timber) is real.
     const perM2 = byName.get(constructions[element])?.gwp_kgco2e_per_m2 ?? 0;
-    if (perM2 <= 0 && area > 0) elementsWithoutData.push(element);
+    if (perM2 === 0 && area > 0) elementsWithoutData.push(element);
     return perM2 * area;
   };
 
