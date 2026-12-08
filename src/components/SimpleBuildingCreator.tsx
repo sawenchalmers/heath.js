@@ -191,11 +191,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     hideBuildingTooltip
   } = useBuildingManager(scene, camera as THREE.PerspectiveCamera | null, windowService);
   selectedBuildingRef.current = selectedBuilding;
-  /** The name of the building the run dialog says the studies will simulate, by the same rule as the run (#126). */
-  const studiedBuildingNameForRunDialog = () => {
-    const building = studiedBuilding(captureSnapshot(), selectedBuilding?.id);
-    return building && (building.name || 'Untitled building');
-  };
+  /** The building the run dialog says the studies will simulate, by the same rule as the run (#126). */
+  const buildingForRunDialog = showSaveConfigDialog ? studiedBuilding(getBuildings(), selectedBuilding?.id) : undefined;
 
   const buildingEdit = useBuildingEditSession({
     workspaceRevision,
@@ -1311,7 +1308,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         onClose={() => setShowSaveConfigDialog(false)}
         onSave={handleSaveConfigurationConfirm}
         rerunOf={!liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption) } : undefined}
-        studiedBuildingName={showSaveConfigDialog ? studiedBuildingNameForRunDialog() : undefined}
+        studiedBuildingName={buildingForRunDialog && (buildingForRunDialog.name || 'Untitled building')}
         defaultName={showSaveConfigDialog ? nextDesignName(designExplorationService.getGraph().nodes.map(node => node.name)) : ''}
       />
 

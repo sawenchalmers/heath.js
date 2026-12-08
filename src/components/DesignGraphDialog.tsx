@@ -234,25 +234,25 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
         : energyState === 'complete' ? (enrg != null ? `${fmt(enrg)} kWh` : empty) : energyState;
       const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
 
-      const rows = [
+      const metricRows = [
         { label: 'sDA', value: sdaStr, colours: INDICATOR_COLOURS.daylight, tooltip: 'Spatial daylight autonomy — higher is better' },
         { label: 'Energy', value: enrgStr, colours: INDICATOR_COLOURS.energy, tooltip: 'Total energy demand (kWh/m²/year) — lower is better' },
         { label: 'GWP', value: gwpStr, colours: INDICATOR_COLOURS.embodiedCarbon, tooltip: 'Global warming potential (kg CO₂e/m²) — lower is better' },
       ];
-      const ROW_HEIGHT = 16, ROW_GAP = 3, firstRowTop = -CHH + 39;
-      rows.forEach((row, index) => {
-        const top = firstRowTop + index * (ROW_HEIGHT + ROW_GAP);
+      const rowHeight = 16, rowGap = 3, firstRowTop = -CHH + 39;
+      metricRows.forEach((row, index) => {
+        const top = firstRowTop + index * (rowHeight + rowGap);
         const rowGroup = g.append("g").style("font-family", "ui-sans-serif, system-ui, sans-serif").style("font-size", "9px");
         rowGroup.append("title").text(row.tooltip);
         rowGroup.append("rect")
-          .attr("x", -CHW + 4).attr("y", top).attr("width", CW - 8).attr("height", ROW_HEIGHT).attr("rx", 4)
-          .attr("fill", row.colours.background);
+          .attr("x", -CHW + 4).attr("y", top).attr("width", CW - 8).attr("height", rowHeight).attr("rx", 4)
+          .attr("fill", row.colours.backgroundHex);
         rowGroup.append("text").text(row.label)
-          .attr("x", -CHW + 9).attr("y", top + ROW_HEIGHT / 2).attr("dominant-baseline", "central")
-          .attr("fill", row.colours.text).attr("opacity", 0.8);
+          .attr("x", -CHW + 9).attr("y", top + rowHeight / 2).attr("dominant-baseline", "central")
+          .attr("fill", row.colours.textHex).attr("opacity", 0.8);
         rowGroup.append("text").text(row.value)
-          .attr("x", CHW - 9).attr("y", top + ROW_HEIGHT / 2).attr("dominant-baseline", "central").attr("text-anchor", "end")
-          .attr("fill", row.colours.text).attr("font-weight", 700);
+          .attr("x", CHW - 9).attr("y", top + rowHeight / 2).attr("dominant-baseline", "central").attr("text-anchor", "end")
+          .attr("fill", row.colours.textHex).attr("font-weight", 700);
       });
     });
 

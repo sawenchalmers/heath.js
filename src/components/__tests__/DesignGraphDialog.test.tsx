@@ -64,6 +64,14 @@ describe('DesignGraphDialog energy cards', () => {
     expect(cardTexts.slice(0, 2)).toEqual(['Run 1', 'Building B']);
   });
 
+  it('draws the metric rows as SVG, not as HTML in a foreignObject, which Safari drops when zoomed', () => {
+    designExplorationService.updateNodeSnapshot('baseline', { name: 'Run 1', buildings: [building('a', 'Building A')] });
+    const { container } = render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
+    const svg = container.querySelector('svg.bg-slate-50')!;
+    expect(svg.querySelector('foreignObject')).toBeNull();
+    expect([...svg.querySelectorAll('text')].map(text => text.textContent)).toEqual(expect.arrayContaining(['sDA', 'Energy', 'GWP']));
+  });
+
   it('says an option opened from a snapshot ran before it, and needs a rerun', () => {
     designExplorationService.setGraph({ nodes: [{ id: 'opened', name: 'Opened', timestamp: new Date(), buildings: [building('a', 'Building A')],
       metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 },
