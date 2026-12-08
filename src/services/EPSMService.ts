@@ -109,7 +109,11 @@ export interface EmbodiedCarbonResult {
   total_gwp_kgco2e: number;
   /** Normalised by total floor area */
   gwp_kgco2e_per_m2_floor: number;
+  /** Elements with area whose construction has no GWP data (or isn't in EPSM's list): counted as 0, so shown as "no data" (#110). */
+  elementsWithoutData?: EmbodiedCarbonElement[];
 }
+
+export type EmbodiedCarbonElement = 'wall' | 'floor' | 'roof' | 'window';
 
 // ── Module-level cache (survives re-renders, cleared on page reload) ───────
 
@@ -180,15 +184,18 @@ export function calculateEmbodiedCarbon(
 ): EmbodiedCarbonResult | null {
   const { byName } = options;
 
-  const gwp = (name: string, area: number): number => {
-    const c = byName.get(name);
-    return c ? (c.gwp_kgco2e_per_m2 ?? 0) * area : 0;
+  const elementsWithoutData: EmbodiedCarbonElement[] = [];
+  const gwp = (element: EmbodiedCarbonElement, area: number): number => {
+    // A missing or zero value is missing data; a negative one (e.g. biogenic carbon in timber) is real.
+    const perM2 = byName.get(constructions[element])?.gwp_kgco2e_per_m2 ?? 0;
+    if (perM2 === 0 && area > 0) elementsWithoutData.push(element);
+    return perM2 * area;
   };
 
-  const wall_gwp   = gwp(constructions.wall,   surfaces.wallArea - surfaces.windowArea);
-  const floor_gwp  = gwp(constructions.floor,  surfaces.floorArea);
-  const roof_gwp   = gwp(constructions.roof,   surfaces.roofArea);
-  const window_gwp = gwp(constructions.window, surfaces.windowArea);
+  const wall_gwp   = gwp('wall',   surfaces.wallArea - surfaces.windowArea);
+  const floor_gwp  = gwp('floor',  surfaces.floorArea);
+  const roof_gwp   = gwp('roof',   surfaces.roofArea);
+  const window_gwp = gwp('window', surfaces.windowArea);
   const total      = wall_gwp + floor_gwp + roof_gwp + window_gwp;
 
   return {
@@ -199,6 +206,7 @@ export function calculateEmbodiedCarbon(
     total_gwp_kgco2e:   total,
     gwp_kgco2e_per_m2_floor:
       surfaces.floorArea > 0 ? total / surfaces.floorArea : 0,
+    elementsWithoutData,
   };
 }
 

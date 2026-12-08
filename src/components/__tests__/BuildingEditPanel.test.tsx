@@ -86,6 +86,14 @@ describe('BuildingEditPanel controlled draft', () => {
     expect(onCommit.mock.calls[0][0].window_to_wall_ratio).toBe(0.83);
   });
 
+  it('shows the overhang depth only while the additional overhang is on', () => {
+    setup();
+    const depth = () => screen.queryByRole('slider', { name: 'Additional overhang depth', hidden: true });
+    expect(depth()).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Additional window overhang', hidden: true }));
+    expect(depth()).not.toBeNull();
+  });
+
   it('keeps the canvas unobstructed and closes only through its close control', () => {
     const { onCancel } = setup();
     expect(screen.queryByTestId('building-edit-backdrop')).not.toBeInTheDocument();

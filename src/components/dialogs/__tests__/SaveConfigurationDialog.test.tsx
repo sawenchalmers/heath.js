@@ -57,4 +57,9 @@ describe('SaveConfigurationDialog', () => {
     rerender(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} defaultName="Design 04" />);
     expect(screen.getByLabelText('Design name')).toHaveValue('Taller');
   });
+
+  it('names the building the studies simulate', () => {
+    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={vi.fn(() => Promise.resolve())} studiedBuildingName="Tower" />);
+    expect(screen.getByText('Selected building: “Tower”')).toBeInTheDocument();
+  });
 });

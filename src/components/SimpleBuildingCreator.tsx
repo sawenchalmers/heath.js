@@ -34,7 +34,7 @@ import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, simulatedBuildingIdOf, studiedBuilding, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -191,6 +191,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     hideBuildingTooltip
   } = useBuildingManager(scene, camera as THREE.PerspectiveCamera | null, windowService);
   selectedBuildingRef.current = selectedBuilding;
+  /** The building the run dialog says the studies will simulate, by the same rule as the run (#126). */
+  const buildingForRunDialog = showSaveConfigDialog ? studiedBuilding(getBuildings(), selectedBuilding?.id) : undefined;
 
   const buildingEdit = useBuildingEditSession({
     workspaceRevision,
@@ -666,6 +668,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   }, [scene, buildings, daylightResultsByBuildingId, setSceneAppearanceMode, showDaylightAnalysis]);
 
   const handleSaveConfigurationConfirm = async (name: string) => {
+    // The building the run dialog named; read now, as a click during the engine check below could change the selection.
+    const selectedIdWhenConfirmed = selectedBuildingRef.current?.id;
     // A new run (a run still going is aborted). Run studies is unavailable from here until this run ends.
     const run = runTracker.startRun();
     setIsSaveAndRunInProgress(true);
@@ -693,8 +697,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const optionToRerun = designExplorationService.getCurrentNode();
     const rerunNodeId = optionToRerun && (!optionHasRun(optionToRerun) || !modelDiffers(runSnapshot, optionToRerun.buildings))
       ? optionToRerun.id : undefined;
-    const targetBuilding = runSnapshot.find(building => building.id === selectedBuildingRef.current?.id)
-      ?? runSnapshot[0];
+    const targetBuilding = studiedBuilding(runSnapshot, selectedIdWhenConfirmed);
     if (!targetBuilding) {
       endRun();
       throw new Error('At least one building is required to run daylight analysis.');
@@ -1305,6 +1308,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         onClose={() => setShowSaveConfigDialog(false)}
         onSave={handleSaveConfigurationConfirm}
         rerunOf={!liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption) } : undefined}
+        studiedBuildingName={buildingForRunDialog && (buildingForRunDialog.name || 'Untitled building')}
         defaultName={showSaveConfigDialog ? nextDesignName(designExplorationService.getGraph().nodes.map(node => node.name)) : ''}
       />
 
@@ -1350,7 +1354,7 @@ export const SimpleBuildingCreator: React.FC = () => {
           };
           // Rerun the building the node's energy study simulated; older nodes without an id fall back to the first building.
           // An option opened from a snapshot names its building in its earlier run.
-          const simulatedId = node.energyRun?.buildingId ?? node.previousRun?.energy?.buildingId;
+          const simulatedId = simulatedBuildingIdOf(node);
           const building = node.buildings.find(b => b.id === simulatedId) ?? node.buildings[0];
           if (await daylightApiService.checkEngineStatus() === 'unavailable') {
             writeRerunNode({ energyRun: { status: 'failed', buildingId: building.id, error: SIMULATIONS_UNAVAILABLE_MESSAGE } });
