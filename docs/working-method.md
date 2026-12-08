@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 14** (4 December 2026). History at the end.
+**Version 15** (8 December 2026). History at the end.
 
 ## The core
 
@@ -70,7 +70,7 @@ Each kind of information has one home; the others link to it.
 
 ## Reviews
 
-- **Independent review before a pull request:** a separate agent, without the conversation, reviews the whole branch diff, including whether every new or changed name says what it holds or does without its comment. Every finding is verified, then the confirmed ones are put to the developer one at a time, each with options and a recommendation; the answer is a fix in this pull request, an issue or comment, or nothing. The developer may instead delegate the decisions ("fix as you see fit"); the assistant then reports what it fixed, and what it didn't and why. The fixes can then be reviewed together in one round, in the diff, listing the ones that change behaviour with test steps; each fix still gets its own commit, except fixes that can't be separated, which share one commit whose message lists each.
+- **Independent review before a pull request:** a separate agent, without the conversation, reviews the whole branch diff, including whether every new or changed name says what it holds or does without its comment. Every finding is verified, then the confirmed ones are put to the developer one at a time, each with options and a recommendation; the answer is a fix in this pull request, an issue or comment, or nothing. The developer may instead delegate the decisions ("fix as you see fit"); the assistant then reports what it fixed, and what it didn't and why. The fixes can then be reviewed together in one round, in the diff, listing the ones that change behaviour with test steps; each fix still gets its own commit, except fixes that can't be separated, which share one commit whose message lists each. A pull request that brings only code already reviewed (e.g. merging `main` back into `dev`, with at most a version bump) needs no new review.
 - **A short further review when fixes are fixed again:** if the developer's check or the second review below changes a fix, a fresh agent looks at just that change before the pull request.
 - **A second review of the fixes, when they touch security, deployment or data safety** (certificates, keys, timeouts, anything that runs on a server; anything that could lose a user's work or put results in the wrong place): a fresh agent checks just the fixes before the pull request, since they are new code nobody independent has seen. Ordinary changes need only the one review.
 - **A proportion review** when the developer doubts a change's size: is it over-engineered for what it does?
@@ -84,6 +84,7 @@ Each kind of information has one home; the others link to it.
 **Per change**
 - An issue first: summary, how it works today, requirements as checkboxes, related issues; the branch is named after it. A small change agreed in the chat can ride along in a pull request without one, but anything that could grow gets its own issue. When unsure, ask whether it should have one.
 - **Vague wording about a design** ("more subtle", "cleaner"): agree on what and where before building, e.g. with two or three described options.
+- **New colours are proposed, not picked:** a few options with their hex values and any clashes with colours already in use, and the developer chooses.
 - For anything that runs somewhere else (a server, CI, another service), inspect the target environment early, with read-only checks, before designing what depends on it.
 - Changes on a server are made by the developer, one step at a time: the assistant gives each step's commands with what they do and why, starting with a backup and naming the way back, and checks the output before giving the next step.
 - Anything installed on a server by hand gets its lasting version in a pull request to the server's set-up repository right away, merged before that repository is next deployed; otherwise the deploy removes it.
@@ -125,15 +126,16 @@ Each kind of information has one home; the others link to it.
 - Draft the description (summary, contents, testing, what's next, attribution) and show it in full in the chat, before pushing or opening anything.
 - Open the pull request only after the developer has approved that text, together with the go-ahead to push and open it. If the text changes after approval, show it again.
 - The AI note says what actually happened: "Written with Claude (AI), checked by <developer>" only after an explicit approval of the text; otherwise "Written with Claude (AI), not yet checked by the developer". Never write "checked" on the assistant's own initiative.
+- "Closes #n" only takes effect on the default branch (in heath.js, `dev`). An issue fixed by a pull request to `main` is closed by hand after the merge, or gets a comment saying what the fix covered and what's still open.
 - Use "Closes #n" only when the issue should close. ("Closes #68's first steps" closed #68 by accident.) Parts of the issue left for later move to their own issue first, so they aren't buried in a closed one.
-- CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead.
+- CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead. In a repository without CI, "merge when CI is green" means merging once the pull request is open, and saying that there were no checks.
 - **A release** is a branch from `dev` named after the version (e.g. `release-0.4.0`) that only sets the release version, and a pull request from it to `main`: a summary of what it brings with links to the pull requests it gathers, and a check of the whole app on `dev` first.
 - **During a user test, only fixes go to `main`, no releases.** Features keep merging into `dev`.
 
 **After the merge**
 - In heath.js, CI publishes the image and tags the version, and the deployed app updates itself.
 - Pull the branch the pull request went to, and delete the local branch (GitHub deletes its copy when the pull request is merged); tick finished items, update the work plan.
-- **After a fix or a release to `main`, merge `main` into `dev`** by a pull request: a branch from `dev` with `main` merged in. The version lines conflict (`package.json`, `package-lock.json`, `CITATION.cff`): after a fix, keep `dev`'s version and bump the pre-release (`npm version prerelease --preid dev --no-git-tag-version`); after a release, take `main`'s and start the next line (`npm version preminor --preid dev --no-git-tag-version`: 0.4.0 becomes 0.5.0-dev.0). Without it, the next release would undo the fix, or conflict.
+- **After a fix or a release to `main`, merge `main` into `dev`** by a pull request: a branch from `dev` with `main` merged in. The version lines conflict (`package.json`, `package-lock.json`, `CITATION.cff`): after a fix, keep `dev`'s version and bump the pre-release (`npm version prerelease --preid dev --no-git-tag-version`); after a release, take `main`'s and start the next line (`npm version preminor --preid dev --no-git-tag-version`: 0.4.0 becomes 0.5.0-dev.0). If `dev` has nothing `main` lacks, the merge is a fast-forward with no conflicts; if `dev` has no pre-release yet, start one (`npm version preminor --preid dev --no-git-tag-version`: 0.3.5 becomes 0.4.0-dev.0). Without the merge, the next release would undo the fix, or conflict.
 - Compare how the pull request went against this file (see below).
 
 ## Working with other people
@@ -150,6 +152,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 15** (8 December 2026, after PR #170, 0.3.5, the merge back into `dev`, PR #171, and ace-apps PR #11): issues fixed through `main` are closed by hand, since "Closes" only works on the default branch; new colours are proposed with options and chosen by the developer; the merge back into `dev` can be a fast-forward, starts a pre-release line if `dev` has none, and needs no new review when it brings only reviewed code; a repository without CI is merged once its pull request is open. Not followed in this round: ace-apps PR #11's text wasn't shown before it was opened (the go-ahead covered pushing and merging, but the text should still have been shown), and ace-apps PR #11 (one changed sentence) had no independent review.
 - **Version 14** (4 December 2026, #161): a `dev` branch in heath.js. Features go to `dev` with a pre-release bump (0.4.0-dev.n); fixes go to `main` with a patch bump and are merged back into `dev`; a release is a branch from `dev` that sets the release version, with a pull request to `main`; after a fix or a release, `main` is merged back into `dev`. CI checks every bump with `scripts/check-version.ts`. During a user test, no releases.
 - **Version 13** (4 December 2026, preparing test batch 1, #57): user tests with people get their own place, `docs/user-testing/`, apart from the assistant's checks in `docs/audits/`; during a user test only fixes are merged to `main`.
 - **Version 12** (3 December 2026, after PR #155, 0.3.0, and heath-engine's PRs #7 and #9): the review checks names; commit subjects are checked before committing, since commits aren't reworded afterwards; the working branch is checked out where the developer sees it; an issue is a clear-cut action, and ongoing routines become automatic checks or steps of an existing procedure; issues done in practice are closed at each zoom-out and release; GitHub deletes merged branches by itself; a component doesn't know about others, the owner coordinates; a short check for the developer to run when a problem can't be seen; heath-engine versions are release tags. Not followed in this round: four commit subjects weren't imperative (hence the check before committing), merged branches weren't deleted (now automatic), and one branch was created without checking it out.
