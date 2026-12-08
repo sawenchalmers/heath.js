@@ -671,6 +671,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   }, [scene, buildings, daylightResultsByBuildingId, setSceneAppearanceMode, showDaylightAnalysis]);
 
   const handleSaveConfigurationConfirm = async (name: string) => {
+    // The building the run dialog named; read now, as a click during the engine check below could change the selection.
+    const selectedIdWhenConfirmed = selectedBuildingRef.current?.id;
     // A new run (a run still going is aborted). Run studies is unavailable from here until this run ends.
     const run = runTracker.startRun();
     setIsSaveAndRunInProgress(true);
@@ -698,7 +700,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const optionToRerun = designExplorationService.getCurrentNode();
     const rerunNodeId = optionToRerun && (!optionHasRun(optionToRerun) || !modelDiffers(runSnapshot, optionToRerun.buildings))
       ? optionToRerun.id : undefined;
-    const targetBuilding = studiedBuilding(runSnapshot, selectedBuildingRef.current?.id);
+    const targetBuilding = studiedBuilding(runSnapshot, selectedIdWhenConfirmed);
     if (!targetBuilding) {
       endRun();
       throw new Error('At least one building is required to run daylight analysis.');
