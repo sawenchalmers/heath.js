@@ -55,26 +55,26 @@ export function WorkspaceControls({ editor, draft, grid, onToggleGridSnap }: { e
         {[0, 1, 2, 3].map(i => <button key={i} className="editor-rotation-handle" aria-label={`Rotate building ${['east', 'south', 'west', 'north'][i]}`} style={{ left: p.pivot!.x + 72 * Math.cos(i * Math.PI / 2), top: p.pivot!.y + 72 * Math.sin(i * Math.PI / 2) }} onPointerDown={e => editor.handlePointer(e, 'rotate')} onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); editor.rotateBy((e.key === 'ArrowRight' ? 1 : -1) * (e.altKey ? 1 : e.shiftKey ? 15 : 5)); } }}><RotateCw size={12} /></button>)}
       </>}
     </div>
-    <div className={`editor-top-row ${draft ? 'has-selection' : ''}`}>
-    <div className="editor-command-bar" role="toolbar" aria-label="Building tools">
-      {drawing ? <>
-        <button aria-pressed={s.tool === 'polygon'} onClick={() => editor.activate('polygon')}>Polygon</button>
-        <button aria-pressed={s.tool === 'rectangle'} onClick={() => editor.activate('rectangle')}>Rectangle</button>
-        <button title="Cancel drawing · Esc" onClick={() => editor.activate('select')}>Cancel</button>
-        <button disabled={Boolean(editor.finishError)} className="editor-finish" onClick={editor.finish}>Finish</button>
-      </> : draft ? <>
-        <button aria-label="Select tool" aria-pressed={s.tool === 'select'} onClick={() => editor.activate('select')}><MousePointer2 size={15} /></button>
-        <button aria-pressed={s.tool === 'reshape'} onClick={() => editor.activate('reshape')}><Pentagon size={15} />Reshape</button>
-        <button aria-pressed={s.tool === 'move'} onClick={() => editor.activate('move')}><Move size={15} />Move</button>
-        <button aria-pressed={s.tool === 'rotate'} onClick={() => editor.activate('rotate')}><RotateCw size={15} />Rotate</button>
-      </> : <button onClick={() => editor.activate('polygon')}><Pentagon size={15} />Draw footprint</button>}
-      <span className="editor-separator" />
-      <button aria-label="Undo" title="Undo · Ctrl/Cmd Z" disabled={!editor.canUndo} onClick={editor.undo}><Undo2 size={16} /></button>
-      <button aria-label="Redo" title="Redo · Shift Ctrl/Cmd Z" disabled={!editor.canRedo} onClick={editor.redo}><Redo2 size={16} /></button>
-    </div>
-    <div className="editor-view-switch" role="group" aria-label="View">
-      <button aria-pressed={editor.plan} onClick={() => editor.view(true)}>2D</button><button aria-pressed={!editor.plan} onClick={() => editor.view(false)}>3D</button>
-    </div>
+    <div className={`editor-view-and-tools-row ${draft ? 'has-selection' : ''}`}>
+      <div className="editor-command-bar" role="toolbar" aria-label="Building tools">
+        {drawing ? <>
+          <button aria-pressed={s.tool === 'polygon'} onClick={() => editor.activate('polygon')}>Polygon</button>
+          <button aria-pressed={s.tool === 'rectangle'} onClick={() => editor.activate('rectangle')}>Rectangle</button>
+          <button title="Cancel drawing · Esc" onClick={() => editor.activate('select')}>Cancel</button>
+          <button disabled={Boolean(editor.finishError)} className="editor-finish" onClick={editor.finish}>Finish</button>
+        </> : draft ? <>
+          <button aria-label="Select tool" aria-pressed={s.tool === 'select'} onClick={() => editor.activate('select')}><MousePointer2 size={15} /></button>
+          <button aria-pressed={s.tool === 'reshape'} onClick={() => editor.activate('reshape')}><Pentagon size={15} />Reshape</button>
+          <button aria-pressed={s.tool === 'move'} onClick={() => editor.activate('move')}><Move size={15} />Move</button>
+          <button aria-pressed={s.tool === 'rotate'} onClick={() => editor.activate('rotate')}><RotateCw size={15} />Rotate</button>
+        </> : <button onClick={() => editor.activate('polygon')}><Pentagon size={15} />Draw footprint</button>}
+        <span className="editor-separator" />
+        <button aria-label="Undo" title="Undo · Ctrl/Cmd Z" disabled={!editor.canUndo} onClick={editor.undo}><Undo2 size={16} /></button>
+        <button aria-label="Redo" title="Redo · Shift Ctrl/Cmd Z" disabled={!editor.canRedo} onClick={editor.redo}><Redo2 size={16} /></button>
+      </div>
+      <div className="editor-view-switch" role="group" aria-label="View">
+        <button aria-pressed={editor.plan} onClick={() => editor.view(true)}>2D</button><button aria-pressed={!editor.plan} onClick={() => editor.view(false)}>3D</button>
+      </div>
     </div>
     {/* Two rows: the message above, so a longer one doesn't push the settings below it sideways (#102). */}
     {(drawing || (draft && s.tool !== 'select')) && <div className="editor-status">
