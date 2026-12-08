@@ -9,6 +9,14 @@ export const buildingNameOf = (buildings: readonly BuildingModel[], id: string |
   return building ? building.name || 'Untitled building' : fallback;
 };
 
+/** The id of the building an option's studies simulated; an option opened from a snapshot has it in its earlier run. */
+export const simulatedBuildingIdOf = (node: DesignNode): string | undefined =>
+  node.energyRun?.buildingId ?? node.previousRun?.energy?.buildingId;
+
+/** The building a run simulates, the others being its context: the selected one, or the first when none is (#126). */
+export const studiedBuilding = <B extends { id: string }>(buildings: readonly B[], selectedId: string | undefined): B | undefined =>
+  buildings.find(building => building.id === selectedId) ?? buildings[0];
+
 /**
  * What the energy and embodied-carbon sections show for the building whose results are open (`buildingId`).
  * An energy study simulates one building, so another building's dialog names it instead of showing its figures.

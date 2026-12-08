@@ -10,10 +10,21 @@
 .editor-dimension,.editor-snap-label { position:absolute; white-space:nowrap; font-size:11px; font-variant-numeric:tabular-nums; background:#fffffff2; color:#334155; border:1px solid #e2e8f0; border-radius:4px; padding:2px 5px; transform:translate(-50%,-50%); }
 .editor-snap-label { transform:none; color:#065f46; }
 .editor-snap-label.is-invalid { color:#b91c1c; border-color:#fecaca; }
-.editor-command-bar,.editor-view-switch { position:absolute; z-index:30; top:16px; display:flex; gap:3px; align-items:center; border:1px solid #dbe2ea; background:#fffffff5; padding:4px; border-radius:9px; box-shadow:0 3px 14px #0f172a0b; }
-.editor-command-bar { left:calc(50% - 40px); transform:translateX(-50%); }
-.editor-command-bar.has-selection { left:calc((100% - 304px)/2); }
-.editor-view-switch { left:84px; }
+/* The view switch and the building tools share one row, so they can sit side by side but never overlap (#102): the
+   tools are centred (over the canvas left of the building panel, with one selected) while there's room, and pushed
+   right, next to the switch, when there isn't. The switch lines up with the tool rail's right edge, at 84px. */
+.editor-view-and-tools-row { position:absolute; z-index:30; top:16px; left:16px; right:96px; display:grid; grid-template-columns:1fr auto 1fr; column-gap:8px; align-items:start; pointer-events:none; }
+.editor-view-and-tools-row.has-selection { right:320px; }
+@media(min-width:801px) and (max-width:1023px) { .editor-view-and-tools-row.has-selection { right:304px; } }
+/* Too narrow for the tools beside the switch with the building panel open: the tools go below the switch. */
+@media(min-width:801px) and (max-width:860px) {
+ .editor-view-and-tools-row.has-selection { left:84px; display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+ .editor-view-and-tools-row.has-selection .editor-view-switch { margin-left:0; order:-1; }
+}
+.editor-view-and-tools-row > * { pointer-events:auto; }
+.editor-command-bar,.editor-view-switch { display:flex; gap:3px; align-items:center; border:1px solid #dbe2ea; background:#fffffff5; padding:4px; border-radius:9px; box-shadow:0 3px 14px #0f172a0b; }
+.editor-view-switch { grid-column:1; grid-row:1; justify-self:start; margin-left:68px; }
+.editor-command-bar { grid-column:2; grid-row:1; }
 .editor-command-bar button,.editor-view-switch button { height:32px; display:flex; align-items:center; gap:5px; padding:0 9px; color:#475569; font-size:12px; font-weight:500; border-radius:5px; }
 .editor-command-bar button:hover,.editor-view-switch button:hover { background:#f1f5f9; }
 .editor-command-bar button[aria-pressed=true],.editor-view-switch button[aria-pressed=true] { background:#eff6ff; color:#1d4ed8; }
@@ -29,7 +40,9 @@
 .editor-rotation-handle,.editor-move-handle { border:1px solid #2563eb; background:white; }
 .editor-collapse { display:none; }
 @media(max-width:800px) {
- .editor-command-bar,.editor-command-bar.has-selection { left:84px; top:64px; transform:none; max-width:calc(100% - 94px); }
+ .editor-view-and-tools-row,.editor-view-and-tools-row.has-selection { left:84px; right:10px; display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+ .editor-view-switch { margin-left:0; order:-1; }
+ .editor-command-bar { max-width:100%; }
  .editor-command-bar button { padding:0 6px; font-size:11px; }
  .editor-status { left:84px; right:10px; bottom:calc(36vh + 10px); max-width:none; }
  .editor-status-settings { flex-wrap:wrap; gap:6px; }
@@ -56,7 +69,6 @@
  .model-workspace[data-editing=true] .editor-status { top:114px; bottom:auto; }
  .model-workspace[data-drawing=true] .editor-status { bottom:64px; }
  .model-workspace .model-graph-overview { bottom:64px; left:84px; }
- .model-workspace .editor-command-bar { left:84px; }
 }
 
 @media(max-width:800px) {

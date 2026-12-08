@@ -13,6 +13,8 @@ interface SaveConfigurationDialogProps {
   rerunOf?: { name: string; ran?: { at: string; beforeSnapshot: boolean } };
   /** The name a new option gets if none is typed, e.g. "Design 03". */
   defaultName?: string;
+  /** The name of the building the studies simulate: the selected one, or the first with none selected (#126). */
+  studiedBuildingName?: string;
 }
 
 /** Run studies: a new design option, or, with `rerunOf`, the current option again; the name is filled in and can be changed. */
@@ -22,6 +24,7 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
   onSave,
   rerunOf,
   defaultName = '',
+  studiedBuildingName,
 }) => {
   const fallbackName = rerunOf ? rerunOf.name : defaultName;
   const [configName, setConfigName] = useState(fallbackName);
@@ -95,6 +98,9 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
             />
           </div>
 
+          {studiedBuildingName && (
+            <p className="text-[11px] leading-4 text-slate-700">Selected building: “{studiedBuildingName}”</p>
+          )}
           <div className="text-[11px] leading-4 text-slate-500">
             Daylight and energy run in parallel. Each result appears as soon as it is ready.
           </div>
