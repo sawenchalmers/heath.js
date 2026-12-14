@@ -2,8 +2,14 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export type CameraType = 'perspective' | 'orthographic';
-/** Where the 3D camera starts, looking at the origin; fitting keeps this direction. */
-export const DEFAULT_CAMERA_POSITION = { x: 45, y: 45, z: 45 } as const;
+/** Where the 3D camera starts, looking at the origin; fitting keeps this direction. North-east of the origin, looking
+ * south-west, by the context model's north (-Z); the named views still treat +Z as north (#23). */
+export const DEFAULT_CAMERA_POSITION = { x: 45, y: 45, z: -45 } as const;
+
+/** DEFAULT_CAMERA_POSITION as a new three.js vector. */
+function defaultCameraPosition(): THREE.Vector3 {
+  return new THREE.Vector3(DEFAULT_CAMERA_POSITION.x, DEFAULT_CAMERA_POSITION.y, DEFAULT_CAMERA_POSITION.z);
+}
 
 export type CameraView = 'perspective' | 'top' | 'front' | 'bottom' | 'left' | 'right' | 'northeast' | 'southeast' | 'southwest' | 'northwest';
 
@@ -52,7 +58,7 @@ export class CameraManager {
     } else {
       this.switchCameraType('perspective');
       this.controls.enableRotate = true;
-      this.transitionToView(this.saved3D?.position ?? new THREE.Vector3(45, 45, 45),
+      this.transitionToView(this.saved3D?.position ?? defaultCameraPosition(),
         this.saved3D?.target ?? new THREE.Vector3(), { duration: 280 });
     }
   }
@@ -252,7 +258,7 @@ export class CameraManager {
         this.switchCameraType('perspective');
       }
       this.transitionToView(
-        new THREE.Vector3(45, 45, 45),
+        defaultCameraPosition(),
         new THREE.Vector3(0, 0, 0),
         options
       );
@@ -284,7 +290,7 @@ export class CameraManager {
     const distance = 80; // Distance for orthographic views
     
     const positions: Record<CameraView, THREE.Vector3> = {
-      perspective: new THREE.Vector3(45, 45, 45),
+      perspective: defaultCameraPosition(),
       top: new THREE.Vector3(0, distance, 0),
       bottom: new THREE.Vector3(0, -distance, 0),
       front: new THREE.Vector3(0, 0, distance),
