@@ -75,7 +75,8 @@ export const createEnergyInputFingerprint = (building: BuildingModel, buildings:
   windowConstruction: building.window_construction ?? null,
   // The HVAC and structural system settings aren't sent to the engine, so they don't make an energy result out of date.
   buildingProgram: building.building_program ?? null,
-  naturalVentilation: building.natural_ventilation ?? false
+  // The natural ventilation setting is hidden for now (#178) and always sent as off, so it counts as off here too.
+  naturalVentilation: false
 });
 
 /**

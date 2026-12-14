@@ -3,6 +3,14 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 
 export const DEFAULT_BUILDING_COLOR = 0xEEEAE2;
 
+// The building panel's choices. Until the engine lists what it supports (#215), keep these in step with it by hand.
+/** Programs the energy study accepts: a subset of heath-engine's `Program` (api/schemas.py), which also has 'Industrial'. */
+export const BUILDING_PROGRAMS = ['Office', 'Residential', 'Retail', 'School', 'Hospital'] as const;
+/** Structural systems; not sent to the engine. */
+export const STRUCTURAL_SYSTEMS = ['Concrete', 'Timber', 'Masonry'] as const;
+/** HVAC systems; not sent to the engine yet, which always simulates an ideal system (#178, #215). */
+export const HVAC_SYSTEMS = ['Default HVAC', 'VAV', 'CAV', 'Radiant', 'Split System'] as const;
+
 export interface Point3D {
   x: number;
   y: number;

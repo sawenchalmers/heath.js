@@ -37,3 +37,6 @@ docs/references/*
 
 # Recordings of user tests: they show testers' names and faces
 docs/user-testing/**/recordings/
+
+# Files from testers (their models, scripts): kept locally as references, not published
+docs/user-testing/**/tester-files/

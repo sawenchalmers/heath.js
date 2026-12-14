@@ -156,7 +156,8 @@ export class EnergyApiService {
       energy: {
         constructions: options.constructions,
         building_program: options.building_program ?? building.building_program ?? 'Office',
-        natural_ventilation: options.natural_ventilation ?? building.natural_ventilation ?? false,
+        // Not read from the building: the natural ventilation setting is hidden for now (#178), so it defaults to off.
+        natural_ventilation: options.natural_ventilation ?? false,
       },
       pack: true,
     };

@@ -102,6 +102,11 @@ describe('energy request options', () => {
     expect(request.energy).not.toHaveProperty('hvac_system');
   });
 
+  it('ignores a natural ventilation setting saved on the building, while the setting is hidden', () => {
+    const request = energyApiService.buildEnergyRequest({ ...makeBuilding(), natural_ventilation: true }, options);
+    expect(request.energy.natural_ventilation).toBe(false);
+  });
+
   it('sends the constructions it is given, and falls back to the building\'s own program', () => {
     // The caller resolves EPSM names (resolveEnergyConstructions); the building's own fields aren't used for them.
     const building = { ...makeBuilding(), wall_construction: 'Brick', building_program: 'Retail' };

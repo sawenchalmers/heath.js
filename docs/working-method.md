@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 14** (4 December 2026). History at the end.
+**Version 16** (14 December 2026). History at the end.
 
 ## The core
 
@@ -39,7 +39,7 @@ Each kind of information has one home; the others link to it.
 | Layer | Where (in heath.js) | Holds |
 |---|---|---|
 | Goal | A release issue (#94 "Release 1.0") | The why and when: dates, workstreams with criticality and key issues, requests to others with needed-by dates |
-| Order | A pinned work plan issue (#31) | What's next: every open issue, in order, under its workstream |
+| Order | A pinned work plan issue (#31) | What's next: every open issue, in order by tier (see "Scoping a release"), each marked with its workstream |
 | Work | The issues | Details: requirements, decisions, steps |
 | Later | An ideas issue (#92) | Ideas that don't need an issue yet |
 | Progress | A milestone ("1.0") | Every must-have issue; GitHub shows the progress |
@@ -51,6 +51,19 @@ Each kind of information has one home; the others link to it.
 - **Issues done in practice are closed.** At each zoom-out and after each release, check the plan's open issues for ones that are done in practice; move what's left of them to other issues, then close them, so the plan shows the real state.
 - **Zoom out before the next issue.** Before starting a new issue or workstream, check the priorities against the release plan: where we are against its dates, what is on the critical path, and what the next deadline actually needs. Propose any re-ordering, then update the plan; don't just take the next item in line.
 - No separate tool (e.g. a Trello board) alongside GitHub: one place for planning.
+- **A feature freeze stops features, not fixes.** Features are merged before it; fixes can still come after it, up to the release.
+
+### Scoping a release
+
+When the work left exceeds the time before a release, the milestone's issues are walked through one at a time:
+
+1. The assistant says briefly what the issue is about, from the issue itself, without reading the code.
+2. The developer answers with how critical it is and what its **low-hanging version** is; the **full version** is the rest.
+3. The issues are grouped in **tiers** (critical features, critical fixes, the release candidate period, do if time, after the release); tiers can change along the way.
+4. At the end of each tier, the assistant lists the filing and asks for a go-ahead: a "1.0 scope" section on each issue, with the full version under "Later"; a split into a new issue when the full version is substantial or clearly after the release; issues moved in or out of the milestone, each with a note why.
+5. The work plan is reordered by tier. The low-hanging versions are done tier by tier, then the full versions if time.
+
+Something the developer puts in a low-hanging version (e.g. "investigate what it would take") is part of the scope, not an instruction to start it now.
 
 ## Issues
 
@@ -66,11 +79,12 @@ Each kind of information has one home; the others link to it.
 - **Notes from the developer's own testing** go to the issue they belong to (a finding or a comment). If none fits, the assistant asks whether to create one. They are never folded into the pull request in progress, and a note says nothing about its priority.
 - Findings are presented **one at a time**, briefly; the developer answers each with an action: an issue, part of an issue, an idea for the ideas issue, "investigate", or nothing.
 - Then the developer's answers are **cross-checked** against the assistant's own proposal, naming real disagreements (not just differences in scope).
-- The same works for planning: workstreams one by one, each answered with how critical it is and when.
+- The same works for planning: workstreams one by one, each answered with how critical it is and when; for issues before a release, see "Scoping a release".
+- **A review issue's concrete findings become their own issues;** the review issue keeps the holistic review and the hunches, and usually moves after the release. A review never feels done, while each change can be built, tested and closed on its own.
 
 ## Reviews
 
-- **Independent review before a pull request:** a separate agent, without the conversation, reviews the whole branch diff, including whether every new or changed name says what it holds or does without its comment. Every finding is verified, then the confirmed ones are put to the developer one at a time, each with options and a recommendation; the answer is a fix in this pull request, an issue or comment, or nothing. The developer may instead delegate the decisions ("fix as you see fit"); the assistant then reports what it fixed, and what it didn't and why. The fixes can then be reviewed together in one round, in the diff, listing the ones that change behaviour with test steps; each fix still gets its own commit, except fixes that can't be separated, which share one commit whose message lists each.
+- **Independent review before a pull request:** a separate agent, without the conversation, reviews the whole branch diff, including whether every new or changed name says what it holds or does without its comment. Every finding is verified, then the confirmed ones are put to the developer one at a time, each with options and a recommendation; the answer is a fix in this pull request, an issue or comment, or nothing. The developer may instead delegate the decisions ("fix as you see fit"); the assistant then reports what it fixed, and what it didn't and why. The fixes can then be reviewed together in one round, in the diff, listing the ones that change behaviour with test steps; each fix still gets its own commit, except fixes that can't be separated, which share one commit whose message lists each. A pull request that brings only code already reviewed (e.g. merging `main` back into `dev`, with at most a version bump) needs no new review.
 - **A short further review when fixes are fixed again:** if the developer's check or the second review below changes a fix, a fresh agent looks at just that change before the pull request.
 - **A second review of the fixes, when they touch security, deployment or data safety** (certificates, keys, timeouts, anything that runs on a server; anything that could lose a user's work or put results in the wrong place): a fresh agent checks just the fixes before the pull request, since they are new code nobody independent has seen. Ordinary changes need only the one review.
 - **A proportion review** when the developer doubts a change's size: is it over-engineered for what it does?
@@ -84,6 +98,7 @@ Each kind of information has one home; the others link to it.
 **Per change**
 - An issue first: summary, how it works today, requirements as checkboxes, related issues; the branch is named after it. A small change agreed in the chat can ride along in a pull request without one, but anything that could grow gets its own issue. When unsure, ask whether it should have one.
 - **Vague wording about a design** ("more subtle", "cleaner"): agree on what and where before building, e.g. with two or three described options.
+- **New colours are proposed, not picked:** a few options with their hex values and any clashes with colours already in use, and the developer chooses.
 - For anything that runs somewhere else (a server, CI, another service), inspect the target environment early, with read-only checks, before designing what depends on it.
 - Changes on a server are made by the developer, one step at a time: the assistant gives each step's commands with what they do and why, starting with a backup and naming the way back, and checks the output before giving the next step.
 - Anything installed on a server by hand gets its lasting version in a pull request to the server's set-up repository right away, merged before that repository is next deployed; otherwise the deploy removes it.
@@ -125,15 +140,16 @@ Each kind of information has one home; the others link to it.
 - Draft the description (summary, contents, testing, what's next, attribution) and show it in full in the chat, before pushing or opening anything.
 - Open the pull request only after the developer has approved that text, together with the go-ahead to push and open it. If the text changes after approval, show it again.
 - The AI note says what actually happened: "Written with Claude (AI), checked by <developer>" only after an explicit approval of the text; otherwise "Written with Claude (AI), not yet checked by the developer". Never write "checked" on the assistant's own initiative.
+- "Closes #n" only takes effect on the default branch (in heath.js, `dev`). An issue fixed by a pull request to `main` is closed by hand after the merge, or gets a comment saying what the fix covered and what's still open.
 - Use "Closes #n" only when the issue should close. ("Closes #68's first steps" closed #68 by accident.) Parts of the issue left for later move to their own issue first, so they aren't buried in a closed one.
-- CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead.
+- CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead. In a repository without CI, "merge when CI is green" means merging once the pull request is open, and saying that there were no checks.
 - **A release** is a branch from `dev` named after the version (e.g. `release-0.4.0`) that only sets the release version, and a pull request from it to `main`: a summary of what it brings with links to the pull requests it gathers, and a check of the whole app on `dev` first.
 - **During a user test, only fixes go to `main`, no releases.** Features keep merging into `dev`.
 
 **After the merge**
 - In heath.js, CI publishes the image and tags the version, and the deployed app updates itself.
 - Pull the branch the pull request went to, and delete the local branch (GitHub deletes its copy when the pull request is merged); tick finished items, update the work plan.
-- **After a fix or a release to `main`, merge `main` into `dev`** by a pull request: a branch from `dev` with `main` merged in. The version lines conflict (`package.json`, `package-lock.json`, `CITATION.cff`): after a fix, keep `dev`'s version and bump the pre-release (`npm version prerelease --preid dev --no-git-tag-version`); after a release, take `main`'s and start the next line (`npm version preminor --preid dev --no-git-tag-version`: 0.4.0 becomes 0.5.0-dev.0). Without it, the next release would undo the fix, or conflict.
+- **After a fix or a release to `main`, merge `main` into `dev`** by a pull request: a branch from `dev` with `main` merged in. The version lines conflict (`package.json`, `package-lock.json`, `CITATION.cff`): after a fix, keep `dev`'s version and bump the pre-release (`npm version prerelease --preid dev --no-git-tag-version`); after a release, take `main`'s and start the next line (`npm version preminor --preid dev --no-git-tag-version`: 0.4.0 becomes 0.5.0-dev.0). If `dev` has nothing `main` lacks, the merge is a fast-forward with no conflicts; if `dev` has no pre-release yet, start one (`npm version preminor --preid dev --no-git-tag-version`: 0.3.5 becomes 0.4.0-dev.0). Without the merge, the next release would undo the fix, or conflict.
 - Compare how the pull request went against this file (see below).
 
 ## Working with other people
@@ -142,7 +158,7 @@ Each kind of information has one home; the others link to it.
 - Public text never claims someone's review or approval ("checked by …", "approved by …") unless that person has actually given it in this session.
 - Public repositories hold no server details: no hostnames, addresses, user names or keys in issues, commits or files.
 - Secrets never pass through the chat: keys go from machine to machine at hidden prompts (`read -s`), and checks print names or `<hidden>` instead of values.
-- Messages to others: the plain first draft is usually best.
+- Messages to others: the plain first draft is usually best, and short: what it's about, the facts the reader needs, and numbered questions.
 
 ## Keeping this file up to date
 
@@ -150,6 +166,8 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 16** (14 December 2026, the zoom-out and the 1.0 walk-through after test batch 1's check-ins): scoping a release issue by issue, with a low-hanging and a full version, tiers, filing at the end of each tier, and the work plan in tier order; a feature freeze stops features, not fixes; a review issue's concrete findings become their own issues; messages to others short. Not followed in this round: asked for #178's low-hanging version, the developer said "investigate what it would take", and the assistant started reading the engine's code: the investigation was part of the scope, not an instruction (now written down above).
+- **Version 15** (8 December 2026, after PR #170, 0.3.5, the merge back into `dev`, PR #171, and ace-apps PR #11): issues fixed through `main` are closed by hand, since "Closes" only works on the default branch; new colours are proposed with options and chosen by the developer; the merge back into `dev` can be a fast-forward, starts a pre-release line if `dev` has none, and needs no new review when it brings only reviewed code; a repository without CI is merged once its pull request is open. Not followed in this round: ace-apps PR #11's text wasn't shown before it was opened (the go-ahead covered pushing and merging, but the text should still have been shown), and ace-apps PR #11 (one changed sentence) had no independent review.
 - **Version 14** (4 December 2026, #161): a `dev` branch in heath.js. Features go to `dev` with a pre-release bump (0.4.0-dev.n); fixes go to `main` with a patch bump and are merged back into `dev`; a release is a branch from `dev` that sets the release version, with a pull request to `main`; after a fix or a release, `main` is merged back into `dev`. CI checks every bump with `scripts/check-version.ts`. During a user test, no releases.
 - **Version 13** (4 December 2026, preparing test batch 1, #57): user tests with people get their own place, `docs/user-testing/`, apart from the assistant's checks in `docs/audits/`; during a user test only fixes are merged to `main`.
 - **Version 12** (3 December 2026, after PR #155, 0.3.0, and heath-engine's PRs #7 and #9): the review checks names; commit subjects are checked before committing, since commits aren't reworded afterwards; the working branch is checked out where the developer sees it; an issue is a clear-cut action, and ongoing routines become automatic checks or steps of an existing procedure; issues done in practice are closed at each zoom-out and release; GitHub deletes merged branches by itself; a component doesn't know about others, the owner coordinates; a short check for the developer to run when a problem can't be seen; heath-engine versions are release tags. Not followed in this round: four commit subjects weren't imperative (hence the check before committing), merged branches weren't deleted (now automatic), and one branch was created without checking it out.
