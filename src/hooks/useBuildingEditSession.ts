@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_BUILDING_COLOR, type BuildingConfig, type BuildingData, type BuildingModel, type Point3D } from '../types/building';
+import { DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, type BuildingConfig, type BuildingData, type BuildingModel, type Point3D } from '../types/building';
 import { validateFootprint } from '../utils/buildingMetrics';
 import { clampWwr } from '../services/FacadeGeometry';
 
@@ -44,7 +44,7 @@ export const createBuildingEditDraft = (building: BuildingModel): BuildingEditDr
   window_construction: building.window_construction ?? 'Default Window',
   structural_system: building.structural_system ?? 'Concrete',
   building_program: building.building_program ?? 'Office',
-  hvac_system: building.hvac_system ?? 'Default HVAC',
+  hvac_system: building.hvac_system ?? HVAC_SYSTEMS[0],
   natural_ventilation: building.natural_ventilation ?? false,
 });
 

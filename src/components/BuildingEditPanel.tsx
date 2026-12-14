@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Eye, Trash2, X } from 'lucide-react';
 import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
-import { DEFAULT_BUILDING_COLOR } from '../types/building';
+import { BUILDING_PROGRAMS, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, STRUCTURAL_SYSTEMS } from '../types/building';
 import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
 import { getEPSMConstructionOptions, type EPSMConstructionOptions } from '../services/EPSMService';
 import { calculateBuildingMetrics, validateFootprint } from '../utils/buildingMetrics';
@@ -153,13 +153,14 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
           </Section>
 
           <Section title="Program" open={open.program} onToggle={() => toggle('program')}>
-            <Field label="Building program"><select className={inputClass} value={draft.building_program} onChange={event => onChange({ ...draft, building_program: event.target.value })}>{['Office', 'Residential', 'Retail', 'School', 'Hospital'].map(value => <option key={value}>{value}</option>)}</select></Field>
-            <Field label="Structural system"><select className={inputClass} value={draft.structural_system} onChange={event => onChange({ ...draft, structural_system: event.target.value })}>{['Concrete', 'Timber', 'Masonry'].map(value => <option key={value}>{value}</option>)}</select></Field>
+            <Field label="Building program"><select className={inputClass} value={draft.building_program} onChange={event => onChange({ ...draft, building_program: event.target.value })}>{BUILDING_PROGRAMS.map(value => <option key={value}>{value}</option>)}</select></Field>
+            <Field label="Structural system"><select className={inputClass} value={draft.structural_system} onChange={event => onChange({ ...draft, structural_system: event.target.value })}>{STRUCTURAL_SYSTEMS.map(value => <option key={value}>{value}</option>)}</select></Field>
           </Section>
 
           <Section title="Systems" open={open.systems} onToggle={() => toggle('systems')}>
-            <Field label="HVAC"><select className={inputClass} value={draft.hvac_system} onChange={event => onChange({ ...draft, hvac_system: event.target.value })}>{['Default HVAC', 'VAV', 'CAV', 'Radiant', 'Split System'].map(value => <option key={value}>{value}</option>)}</select></Field>
-            <label className="flex items-center gap-2 text-[11px] text-slate-700"><input type="checkbox" checked={draft.natural_ventilation ?? false} onChange={event => onChange({ ...draft, natural_ventilation: event.target.checked })} /> Natural ventilation</label>
+            {/* Not used yet (#178): the engine always simulates an ideal system. Natural ventilation is hidden until it's modelled (#179). */}
+            <Field label="HVAC · not used yet"><select disabled className={`${inputClass} cursor-not-allowed opacity-60`} value={HVAC_SYSTEMS[0]}>{HVAC_SYSTEMS.map(value => <option key={value}>{value}</option>)}</select></Field>
+            <p className="text-[10px] leading-4 text-slate-500">Energy studies use an ideal system with unlimited heating and cooling.</p>
           </Section>
         </div>
 

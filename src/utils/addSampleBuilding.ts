@@ -1,4 +1,4 @@
-import { Point3D, BuildingConfig, BuildingData, DEFAULT_BUILDING_COLOR } from '../types/building';
+import { Point3D, BuildingConfig, BuildingData, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS } from '../types/building';
 import { BuildingService } from '../services/BuildingService';
 import { ensureCounterClockwise } from './geometry';
 import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
@@ -89,7 +89,7 @@ export function addSampleBuilding(
       window_construction: 'Default Window',
       structural_system: 'Concrete',
       building_program: 'Office',
-      hvac_system: 'VAV',
+      hvac_system: HVAC_SYSTEMS[0],
       natural_ventilation: false
     };
 

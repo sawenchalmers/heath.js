@@ -63,7 +63,8 @@ export class SimulationCoordinator {
       {
         constructions,
         building_program: building.building_program ?? 'Office',
-        natural_ventilation: building.natural_ventilation ?? false,
+        // The natural ventilation setting is hidden for now (#178): always send it as off, also for buildings saved with it on.
+        natural_ventilation: false,
         neighbours: buildings,
       },
       callbacks,
