@@ -159,8 +159,8 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
 
           <Section title="Systems" open={open.systems} onToggle={() => toggle('systems')}>
             {/* Not used yet (#178): the engine always simulates an ideal system. Natural ventilation is hidden until it's modelled (#179). */}
-            <Field label="HVAC · not used yet"><select disabled className={`${inputClass} cursor-not-allowed opacity-60`} value={HVAC_SYSTEMS[0]}>{HVAC_SYSTEMS.map(value => <option key={value}>{value}</option>)}</select></Field>
-            <p className="text-[10px] leading-4 text-slate-500">Energy studies use an ideal system with unlimited heating and cooling.</p>
+            <Field label="HVAC · not used yet"><select disabled aria-describedby="hvac-not-used-note" className={`${inputClass} cursor-not-allowed opacity-60`} value={HVAC_SYSTEMS[0]}>{HVAC_SYSTEMS.map(value => <option key={value}>{value}</option>)}</select></Field>
+            <p id="hvac-not-used-note" className="text-[10px] leading-4 text-slate-500">Energy studies use an ideal system with unlimited heating and cooling.</p>
           </Section>
         </div>
 
