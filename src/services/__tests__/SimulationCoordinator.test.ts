@@ -61,4 +61,18 @@ describe('daylight study coordination', () => {
     expect(run).toHaveBeenCalledTimes(2);
     expect(run.mock.calls.map(call => call[1]?.run_sda)).toEqual([true, true]);
   });
+
+  it('sends each building the context meshes near it', async () => {
+    const run = vi.spyOn(daylightApiService, 'runStudyForBuilding').mockResolvedValue({} as DaylightRunSummary);
+    const buildings = [makeBuilding('a', 0), makeBuilding('b', 500)];
+    // A context building just east of 'a', 490 m from 'b'.
+    const context = [{
+      mesh: { vertices: [[15, 0, 0], [20, 0, 0], [20, 5, 10]] as [number, number, number][], faces: [[0, 1, 2]] },
+      bounds: { minX: 15, maxX: 20, minZ: 0, maxZ: 5 },
+    }];
+
+    await simulationCoordinator.runDaylightStudySet({ buildings, context, signal: new AbortController().signal });
+
+    expect(run.mock.calls.map(call => call[1]?.context_meshes)).toEqual([[context[0].mesh], []]);
+  });
 });

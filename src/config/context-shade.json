@@ -1,0 +1,7 @@
+{
+  "modelFile": "context-chalmers.3dm",
+  "radius": 200,
+  "maxFaces": 50000,
+  "maxVertices": 200000,
+  "denseObjectFaces": 2000
+}

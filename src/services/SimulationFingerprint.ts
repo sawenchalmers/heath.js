@@ -4,6 +4,7 @@ import type { EnergyRunMetadata } from '../types/designExploration';
 import { ensureHoneybeeCounterClockwise, getBuildingFacadeParameters } from './FacadeGeometry';
 import type { AdjacencyInput } from './BuildingAdjacency';
 import { buildSimulationFootprint, sharedFloorsByEdge } from './SimulationFootprint';
+import { CONTEXT_MODEL_FILE, CONTEXT_SHADE_RADIUS } from './ContextShade';
 
 const stableSerialize = (value: unknown): string => {
   if (Array.isArray(value)) {
@@ -49,7 +50,9 @@ export const createDaylightInputFingerprint = (
   context: allBuildings
     .filter(building => building.id !== target.id)
     .map(massingInput)
-    .sort((left, right) => stableSerialize(left).localeCompare(stableSerialize(right)))
+    .sort((left, right) => stableSerialize(left).localeCompare(stableSerialize(right))),
+  // The surrounding buildings that shade the study (#3): results from before they did, or from another model, are out of date.
+  contextShade: { model: CONTEXT_MODEL_FILE, radius: CONTEXT_SHADE_RADIUS }
 });
 
 /**

@@ -25,6 +25,7 @@ import { BuildingService } from '../services/BuildingService';
 import { addSampleBuilding } from '../utils/addSampleBuilding';
 import { designExplorationService, nextDesignName } from '../services/DesignExplorationService';
 import { daylightApiService } from '../services/DaylightApiService';
+import { readContextShadeMeshes } from '../services/ContextShade';
 import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForResults } from '../services/DaylightVisualizationService';
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
@@ -169,6 +170,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     setCameraControlsEnabled,
     getViewState,
     moveCameraTo,
+    getContextModel,
   } = useThreeJS(containerRef, showGrid);
     // Initialize building management
   const { 
@@ -602,9 +604,15 @@ export const SimpleBuildingCreator: React.FC = () => {
       if (import.meta.env.DEV && import.meta.env.VITE_SKIP_DAYLIGHT === 'true') {
         throw new Error('Daylight skipped (VITE_SKIP_DAYLIGHT is set).');
       }
+      // The surrounding buildings shade the study (#3); without them the results would be too bright.
+      const contextModel = getContextModel();
+      if (!contextModel) {
+        throw new Error('The surrounding buildings haven\'t loaded, so the study would miss their shade. Reload the page and try again.');
+      }
       const resultsById = await simulationCoordinator.runDaylightStudySet({
         buildings: snapshotBuildings,
         signal: run.daylight.signal,
+        context: readContextShadeMeshes(contextModel),
         onStatus: (_building, { status, error }) => {
           setSimulationProgress(previous => previous ? {
             ...previous,
@@ -665,7 +673,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
       throw error;
     }
-  }, [scene, buildings, daylightResultsByBuildingId, setSceneAppearanceMode, showDaylightAnalysis]);
+  }, [scene, buildings, daylightResultsByBuildingId, setSceneAppearanceMode, showDaylightAnalysis, getContextModel]);
 
   const handleSaveConfigurationConfirm = async (name: string) => {
     // The building the run dialog named; read now, as a click during the engine check below could change the selection.

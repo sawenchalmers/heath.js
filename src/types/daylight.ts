@@ -1,6 +1,7 @@
 import { BuildingModel } from './building';
 import type { EngineSensorGrid } from './engine';
 import type { AdjacencyInput } from '../services/BuildingAdjacency';
+import type { EngineContextMesh } from '../services/ContextShade';
 
 export type DaylightStudyStatus = 'queued' | 'running' | 'complete' | 'failed';
 
@@ -55,6 +56,8 @@ export type DaylightQuality = 'final' | 'preview';
 export interface DaylightStudyRequest {
   room: DaylightRoomInput;
   context_buildings: DaylightContextBuildingInput[];
+  /** Surrounding buildings as meshes; they shade the study. An engine without this field ignores it. */
+  context_meshes: EngineContextMesh[];
   daylight: DaylightOptions;
   /** Large arrays as packed typed arrays (see EngineArrayUnpacking.ts). */
   pack: boolean;
@@ -121,6 +124,7 @@ export interface DaylightBuildRequestOptions {
   selected_floor_number?: number;
   simulate_all_floors?: boolean;
   context_buildings?: DaylightContextBuildingInput[];
+  context_meshes?: EngineContextMesh[];
   /** Other buildings, used to find walls shared with the simulated building. */
   neighbours?: readonly AdjacencyInput[];
 }
