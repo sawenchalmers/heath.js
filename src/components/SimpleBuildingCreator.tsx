@@ -42,7 +42,7 @@ const DevPresetMenu = import.meta.env.DEV
   : null;
 import { energyRunAfterRerunError } from '../services/EnergyRunUpdates';
 import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
-import { SimulationProgressCard, type SimulationTaskState } from './model/SimulationProgressCard';
+import { PROGRESS_CARD_DURATION_MS, PROGRESS_CARD_FADE_MS, SimulationProgressCard, type SimulationTaskState } from './model/SimulationProgressCard';
 import { isSimulationInProgress } from '../utils/simulationProgress';
 import { RunTracker, type Run } from '../utils/runTracker';
 import { DaylightLegend } from './model/DaylightLegend';
@@ -133,8 +133,8 @@ export const SimpleBuildingCreator: React.FC = () => {
       .every(status => status === 'complete' || status === 'skipped')
       && (!simulationProgress.projectSave || simulationProgress.projectSave === 'saved');
     if (!settled) return;
-    const fade = window.setTimeout(() => setProgressFading(true), 3000);
-    const close = window.setTimeout(closeProgressCard, 3200);
+    const fade = window.setTimeout(() => setProgressFading(true), PROGRESS_CARD_DURATION_MS);
+    const close = window.setTimeout(closeProgressCard, PROGRESS_CARD_DURATION_MS + PROGRESS_CARD_FADE_MS);
     return () => { window.clearTimeout(fade); window.clearTimeout(close); };
   }, [simulationProgress]);
 
@@ -599,6 +599,8 @@ export const SimpleBuildingCreator: React.FC = () => {
       : { kind: 'normal' });
     daylightVisualizationService.clear(scene);
 
+    // How long the daylight studies take, shown in the progress panel once complete (#219).
+    const daylightStartedAt = performance.now();
     try {
       // Dev aid (#28): skip daylight so energy can run on its own. Off by default; start with VITE_SKIP_DAYLIGHT=true to enable.
       if (import.meta.env.DEV && import.meta.env.VITE_SKIP_DAYLIGHT === 'true') {
@@ -654,7 +656,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         });
       }
 
-      setSimulationProgress(previous => previous ? { ...previous, daylight: { status: 'complete', message: 'Daylight results are ready.' } } : previous);
+      setSimulationProgress(previous => previous ? { ...previous, daylight: { status: 'complete', message: 'Daylight results are ready.', durationMs: performance.now() - daylightStartedAt } } : previous);
 
       return result;
     } catch (error) {
@@ -742,6 +744,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     saveProject();
     const energyPromise = (async () => {
       setSimulationProgress(previous => previous ? { ...previous, energy: { status: 'queued', message: 'Sending energy study…' } } : previous);
+      // How long the energy study takes, shown in the progress panel once complete (#219).
+      const energyStartedAt = performance.now();
       return simulationCoordinator.runEnergyStudy({
         building: targetBuilding,
         buildings: runSnapshot,
@@ -749,7 +753,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         signal: energyAbortController.signal,
         callbacks: {
           onStatusUpdate: () => setSimulationProgress(previous => previous ? { ...previous, energy: { status: 'running', message: 'Running energy… this can take a minute.' } } : previous),
-          onComplete: () => setSimulationProgress(previous => previous ? { ...previous, energy: { status: 'complete', message: 'Energy results are ready.' } } : previous),
+          onComplete: () => setSimulationProgress(previous => previous ? { ...previous, energy: { status: 'complete', message: 'Energy results are ready.', durationMs: performance.now() - energyStartedAt } } : previous),
           onError: error => setSimulationProgress(previous => previous ? { ...previous, energy: { status: 'failed', message: error.message } } : previous),
         },
       });

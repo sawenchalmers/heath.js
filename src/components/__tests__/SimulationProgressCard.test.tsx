@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SimulationProgressCard } from '../model/SimulationProgressCard';
+import { formatSimulationDuration } from '../../utils/simulationProgress';
 
 describe('SimulationProgressCard', () => {
   it('shows daylight complete while energy remains running without redundant daylight messaging', () => {
@@ -33,5 +34,27 @@ describe('SimulationProgressCard', () => {
     expect(screen.getByText(/Not saved/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+  });
+
+  it('shows how long a completed study took under its status, and nothing while it runs', () => {
+    const { rerender } = render(<SimulationProgressCard daylight={{ status: 'running', durationMs: 3200 }} energy={{ status: 'running' }} onDismiss={() => undefined} />);
+    expect(screen.queryByText('3.2 s')).not.toBeInTheDocument();
+    rerender(<SimulationProgressCard daylight={{ status: 'complete', durationMs: 3200 }} energy={{ status: 'running' }} onDismiss={() => undefined} />);
+    expect(screen.getByText('3.2 s')).toBeInTheDocument();
+  });
+
+  it('shows the energy study\'s own time under its row', () => {
+    render(<SimulationProgressCard daylight={{ status: 'complete', durationMs: 3200 }} energy={{ status: 'complete', durationMs: 42_400 }} onDismiss={() => undefined} />);
+    expect(screen.getByText('3.2 s')).toBeInTheDocument();
+    expect(screen.getByText('42 s')).toBeInTheDocument();
+  });
+});
+
+describe('formatSimulationDuration', () => {
+  it('gives tenths of a second under 10 s, whole seconds under a minute, then minutes and seconds', () => {
+    expect(formatSimulationDuration(3240)).toBe('3.2 s');
+    expect(formatSimulationDuration(9960)).toBe('10 s');
+    expect(formatSimulationDuration(42_400)).toBe('42 s');
+    expect(formatSimulationDuration(125_000)).toBe('2 min 5 s');
   });
 });

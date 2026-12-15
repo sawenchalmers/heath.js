@@ -1,13 +1,20 @@
 import React from 'react';
 import { AlertCircle, Check, Cloud, CloudOff, Loader2, X } from 'lucide-react';
-import { isSimulationInProgress } from '../../utils/simulationProgress';
+import { formatSimulationDuration, isSimulationInProgress } from '../../utils/simulationProgress';
 import type { ProjectSaveState } from '../../services/savedProject';
+
+/** How long the card stays once every study is done, before it fades out and closes. */
+export const PROGRESS_CARD_DURATION_MS = 8000;
+/** The fade before it closes; matches the card's `duration-200` transition. */
+export const PROGRESS_CARD_FADE_MS = 200;
 
 export type SimulationTaskStatus = 'preparing' | 'queued' | 'running' | 'complete' | 'failed' | 'skipped';
 
 export interface SimulationTaskState {
   status: SimulationTaskStatus;
   message?: string;
+  /** How long the study took, shown under "Complete". */
+  durationMs?: number;
 }
 
 
@@ -25,6 +32,7 @@ interface SimulationProgressCardProps {
 const TaskRow = ({ label, task }: { label: string; task: SimulationTaskState }) => {
   const done = task.status === 'complete' || task.status === 'skipped';
   const failed = task.status === 'failed';
+  const duration = task.status === 'complete' ? task.durationMs : undefined;
   return (
     <div className="flex items-start gap-2.5 py-2.5">
       <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100">
@@ -35,7 +43,13 @@ const TaskRow = ({ label, task }: { label: string; task: SimulationTaskState }) 
           <span className="text-[12px] font-semibold text-slate-800">{label}</span>
           <span className={`text-[10px] font-semibold uppercase tracking-wide ${failed ? 'text-rose-600' : done ? 'text-emerald-600' : 'text-blue-600'}`}>{task.status}</span>
         </div>
-        {task.message && <p className="mt-0.5 text-[11px] leading-4 text-slate-500">{task.message}</p>}
+        {(task.message || duration !== undefined) && (
+          // The time sits under the status, on the message's line, so it adds no row of its own.
+          <div className="mt-0.5 flex items-baseline justify-between gap-3">
+            <p className="min-w-0 text-[11px] leading-4 text-slate-500">{task.message}</p>
+            {duration !== undefined && <span className="shrink-0 text-[10px] leading-4 text-slate-500" title="From sending the study to its result">{formatSimulationDuration(duration)}</span>}
+          </div>
+        )}
       </div>
     </div>
   );
