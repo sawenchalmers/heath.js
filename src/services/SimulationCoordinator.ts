@@ -5,10 +5,13 @@ import { resolveEnergyConstructions } from './EPSMService';
 import { daylightApiService } from './DaylightApiService';
 import { energyApiService, type EnergyRunCallbacks, type EnergyStudyResult } from './EnergyApiService';
 import { createDaylightInputFingerprint } from './SimulationFingerprint';
+import { selectContextMeshesNear, type ContextShadeMesh } from './ContextShade';
 
 interface DaylightStudySetOptions {
   buildings: BuildingModel[];
   signal: AbortSignal;
+  /** The surrounding buildings; those near each studied building shade its study. */
+  context?: readonly ContextShadeMesh[];
   onStatus?: (building: BuildingModel, status: DaylightRunState) => void;
 }
 
@@ -28,7 +31,7 @@ export interface CoordinatedEnergyResult {
 
 /** Owns simulation submission/polling details so the workspace remains UI orchestration only. */
 export class SimulationCoordinator {
-  async runDaylightStudySet({ buildings, signal, onStatus }: DaylightStudySetOptions): Promise<Record<string, DaylightRunSummary>> {
+  async runDaylightStudySet({ buildings, signal, context = [], onStatus }: DaylightStudySetOptions): Promise<Record<string, DaylightRunSummary>> {
     const results = await Promise.all(buildings.map(building => daylightApiService.runStudyForBuilding(
       building,
       {
@@ -37,8 +40,9 @@ export class SimulationCoordinator {
         selected_floor_number: Math.max(1, building.floors),
         simulate_all_floors: true,
         context_buildings: buildings
-          .filter(context => context.id !== building.id)
-          .map(context => daylightApiService.buildContextBuilding(context)),
+          .filter(other => other.id !== building.id)
+          .map(other => daylightApiService.buildContextBuilding(other)),
+        context_meshes: selectContextMeshesNear(context, building.points),
         neighbours: buildings,
       },
       { signal, onStatus: status => onStatus?.(building, status) },

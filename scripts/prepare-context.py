@@ -5,15 +5,28 @@ Reads the buildings from a Rhino model and writes a mesh-only .3dm that ContextM
 - turns polysurfaces and extrusions into meshes, from the render meshes saved in the file (no Rhino needed);
 - lowers everything onto flat ground, since Heath's ground is flat (sloping terrain is #173): an object resting on
   another (e.g. an upper volume on its podium) moves with it, and every other object goes down to 0;
-- moves --origin to 0,0 (Rhino's +Y must already be north).
+- moves --origin to 0,0 (Rhino's +Y must already be north);
+- checks the model's density against src/config/context-shade.json, which the app uses too: daylight studies send
+  the buildings within its radius as shade, up to the engine's limits. It warns when the model is dense, and
+  fails when a single object is over the limit by itself, since a study could never send it.
 
-Usage (Python with rhino3dm 9.2.0: pip install rhino3dm==9.2.0):
+Only tried on the Chalmers campus model, and only lightly: don't expect it to work for other context models generally,
+e.g. ones imported by users. It relies on that model's conventions: buildings on one layer, render meshes saved in the
+file, metres, +Y as north, and buildings that sit on the ones below them.
+
+Usage (Python with the packages in scripts/requirements.txt: pip install -r scripts/requirements.txt):
     python scripts/prepare-context.py model/261214campus_model.3dm public/model/context-chalmers.3dm --origin 410 785
 """
 import argparse
+import json
 import sys
+from pathlib import Path
 
 import rhino3dm as r
+
+REPO = Path(__file__).resolve().parents[1]  # the repo folder: this script is in scripts/
+# Shared with the app (src/services/ContextShade.ts), so both agree on the radius and the engine's limits.
+SETTINGS = json.loads((REPO / 'src/config/context-shade.json').read_text())
 
 
 def object_mesh(geometry):
@@ -64,6 +77,35 @@ def drops_to_flat_ground(boxes, heights, tolerance=0.5):
     return drops
 
 
+def triangle_count(mesh):
+    """The mesh's faces as the app sends them: quads split into two triangles."""
+    return mesh.Faces.TriangleCount + 2 * mesh.Faces.QuadCount
+
+
+def too_large_objects(names, triangles, vertices, max_faces=SETTINGS['maxFaces'], max_vertices=SETTINGS['maxVertices']):
+    """Objects over the engine's limit by themselves: a study could never send them."""
+    return [f'{name} ({faces:,} triangles, {count:,} vertices)'
+            for name, faces, count in zip(names, triangles, vertices) if faces > max_faces or count > max_vertices]
+
+
+def density_warnings(names, triangles, total_limit=SETTINGS['maxFaces'], object_limit=SETTINGS['denseObjectTriangles'],
+                     radius=SETTINGS['radius']):
+    """Warnings for a model too dense for daylight studies: over the engine's limit in all, or single dense objects
+    (the five densest, by name)."""
+    warnings = []
+    total = sum(triangles)
+    if total > total_limit:
+        warnings.append(f'The model has {total:,} triangles; a daylight study sends at most {total_limit:,}, '
+                        f'so near dense areas it leaves out the farthest buildings within {radius} m.')
+    dense = sorted((count, name) for name, count in zip(names, triangles) if count > object_limit)[::-1]
+    if dense:
+        listed = ', '.join(f'{name} ({count:,})' for count, name in dense[:5])
+        more = f' and {len(dense) - 5} more' if len(dense) > 5 else ''
+        warnings.append(f'Objects with more than {object_limit:,} triangles: {listed}{more}. '
+                        'Simplify them in Rhino if studies near them leave buildings out.')
+    return warnings
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('source', help='the Rhino model')
@@ -95,6 +137,13 @@ def main():
         names.append(layer.split('::')[-1])
         meshes.append(mesh)
 
+    triangles = [triangle_count(mesh) for mesh in meshes]
+    # Rhino's vertex count; three.js may unweld some, but the face limit always binds first (3 vertices a triangle).
+    too_large = too_large_objects(names, triangles, [len(mesh.Vertices) for mesh in meshes])
+    if too_large:
+        sys.exit('Over the engine\'s limit by themselves, so no daylight study could send them; simplify them in '
+                 f'Rhino: {", ".join(too_large)}')
+
     drops = drops_to_flat_ground([mesh.GetBoundingBox(True) for mesh in meshes],
                                  [vertex_heights(mesh) for mesh in meshes])
     origin_x, origin_y = args.origin
@@ -112,6 +161,8 @@ def main():
     if not target.Write(args.target, 7):
         sys.exit(f'Could not write {args.target}')
     print(f'{len(meshes)} objects written to {args.target}; {skipped} skipped')
+    for warning in density_warnings(names, triangles):
+        print(f'Warning: {warning}', file=sys.stderr)
 
 
 if __name__ == '__main__':

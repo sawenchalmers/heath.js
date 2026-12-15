@@ -6,6 +6,7 @@ import { probeEngine, type EngineStatus } from './EngineStatus';
 import { proxyUrl } from './proxyUrl';
 import { unpackPoints, unpackValues } from './EngineArrayUnpacking';
 import type { EngineDaylightResult } from '../types/engine';
+import { fromEnginePoint, toEnginePlanPoint } from './EngineCoordinates';
 import {
   DaylightApiError,
   DaylightBuildRequestOptions,
@@ -77,6 +78,7 @@ class DaylightApiService {
         sensor_grid
       },
       context_buildings: options.context_buildings ?? [],
+      context_meshes: options.context_meshes ?? [],
       daylight: {
         run_sda: options.run_sda ?? false,
         da_lux: options.thresholds?.da_lux ?? 300,
@@ -95,9 +97,9 @@ class DaylightApiService {
     };
   }
 
-  /** Convert an already simplified, counter-clockwise footprint to [x, z] pairs, rejecting footprints the backend can't use. */
+  /** Convert an already simplified, counter-clockwise footprint to engine plan pairs, rejecting footprints the backend can't use. */
   private toValidatedCoordinates(points: readonly Point3D[]): [number, number][] {
-    const footprint = points.map((point) => [point.x, point.z] as [number, number]);
+    const footprint = points.map(toEnginePlanPoint);
 
     if (footprint.length < 3) {
       throw new Error('Building footprint must contain at least 3 unique points for daylight analysis.');
@@ -306,7 +308,7 @@ export function summariseDaylightResult(
   }
 
   const toScene = (values: number[]): DaylightSensorPoint[] =>
-    positions.map(([x, y, z], index) => ({ x, y: z, z: y, value: values[index] }));
+    positions.map((position, index) => ({ ...fromEnginePoint(position), value: values[index] }));
   const sdaTargetPct = request.daylight.sda_target_pct;
 
   return {

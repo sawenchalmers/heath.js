@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 16** (14 December 2026). History at the end.
+**Version 17** (14 December 2026). History at the end.
 
 ## The core
 
@@ -132,7 +132,7 @@ Something the developer puts in a low-hanging version (e.g. "investigate what it
 
 **Before the pull request**
 - A manual test of the whole branch, with written steps so it can be repeated; rerun after the review fixes.
-- A version bump on every pull request, by semver, and CI checks it. In heath.js (#161): a pull request to `dev` bumps the pre-release number towards the next release (`npm version prerelease --preid dev --no-git-tag-version`: 0.4.0-dev.1, 0.4.0-dev.2…); a fix to `main` bumps the patch (0.3.5); a release sets the release version (`npm version minor --no-git-tag-version` turns 0.4.0-dev.n into 0.4.0; before 1.0, a release is a minor version). On `dev`, CI requires a pre-release above both `dev`'s version and the latest release. Any `npm version …` also updates `CITATION.cff`, and CI checks both. In heath-engine, versions are release tags made when a release is deployed (its `HEATH.md`), not bumps on every pull request.
+- A version bump on every pull request, by semver, and CI checks it. In heath.js (#161): a pull request to `dev` bumps the pre-release number towards the next release (`npm version prerelease --preid dev --no-git-tag-version`: 0.4.0-dev.1, 0.4.0-dev.2…); a fix to `main` bumps the patch (0.3.5); a release sets the release version (`npm version minor --no-git-tag-version` turns 0.4.0-dev.n into 0.4.0; before 1.0, a release is a minor version). On `dev`, CI requires a pre-release above both `dev`'s version and the latest release. Any `npm version …` also updates `CITATION.cff`, and CI checks both. In heath-engine, versions are release tags made when a release is deployed (its `FORK_README.md`), not bumps on every pull request.
 - If a new AI model was used, add it to the README's "Use of AI".
 - The independent review (above).
 
@@ -144,6 +144,7 @@ Something the developer puts in a low-hanging version (e.g. "investigate what it
 - Use "Closes #n" only when the issue should close. ("Closes #68's first steps" closed #68 by accident.) Parts of the issue left for later move to their own issue first, so they aren't buried in a closed one.
 - CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead. In a repository without CI, "merge when CI is green" means merging once the pull request is open, and saying that there were no checks.
 - **A release** is a branch from `dev` named after the version (e.g. `release-0.4.0`) that only sets the release version, and a pull request from it to `main`: a summary of what it brings with links to the pull requests it gathers, and a check of the whole app on `dev` first.
+- **The engine goes first.** A release that needs engine changes names the heath-engine version it needs in its summary, and before merging it into `main`, check that the deployed engine has that version (until heath-engine#5 reports it: that the engine's `/openapi.json` lists the new fields). Engine changes are additions only, so a newer engine also works with the live app; the engine changes for a release wait on heath-engine's `main` and are deployed together, as one tagged engine release, before the app release goes live. A new app on an old engine fails quietly: the engine ignores fields it doesn't know.
 - **During a user test, only fixes go to `main`, no releases.** Features keep merging into `dev`.
 
 **After the merge**
@@ -166,6 +167,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 17** (14 December 2026, during #3 and heath-engine#10, the first engine change since the `dev` branch): the engine goes first: a release names the engine version it needs and checks that it's deployed before merging into `main`; engine changes are additions, held on heath-engine's `main` and deployed together before the app release. heath-engine's commits use Conventional Commits too, and its own notes move from `HEATH.md` to `FORK_README.md`, linked from the top of its README.
 - **Version 16** (14 December 2026, the zoom-out and the 1.0 walk-through after test batch 1's check-ins): scoping a release issue by issue, with a low-hanging and a full version, tiers, filing at the end of each tier, and the work plan in tier order; a feature freeze stops features, not fixes; a review issue's concrete findings become their own issues; messages to others short. Not followed in this round: asked for #178's low-hanging version, the developer said "investigate what it would take", and the assistant started reading the engine's code: the investigation was part of the scope, not an instruction (now written down above).
 - **Version 15** (8 December 2026, after PR #170, 0.3.5, the merge back into `dev`, PR #171, and ace-apps PR #11): issues fixed through `main` are closed by hand, since "Closes" only works on the default branch; new colours are proposed with options and chosen by the developer; the merge back into `dev` can be a fast-forward, starts a pre-release line if `dev` has none, and needs no new review when it brings only reviewed code; a repository without CI is merged once its pull request is open. Not followed in this round: ace-apps PR #11's text wasn't shown before it was opened (the go-ahead covered pushing and merging, but the text should still have been shown), and ace-apps PR #11 (one changed sentence) had no independent review.
 - **Version 14** (4 December 2026, #161): a `dev` branch in heath.js. Features go to `dev` with a pre-release bump (0.4.0-dev.n); fixes go to `main` with a patch bump and are merged back into `dev`; a release is a branch from `dev` that sets the release version, with a pull request to `main`; after a fix or a release, `main` is merged back into `dev`. CI checks every bump with `scripts/check-version.ts`. During a user test, no releases.

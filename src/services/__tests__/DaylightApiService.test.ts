@@ -44,6 +44,12 @@ describe('DaylightApiService requests', () => {
     });
   });
 
+  it('sends the context meshes it is given, and none by default', () => {
+    const mesh = { vertices: [[0, 0, 0], [1, 0, 0], [1, 1, 1]] as [number, number, number][], faces: [[0, 1, 2]] };
+    expect(daylightApiService.buildRequestFromBuilding(makeBuilding(), { context_meshes: [mesh] }).context_meshes).toEqual([mesh]);
+    expect(daylightApiService.buildRequestFromBuilding(makeBuilding()).context_meshes).toEqual([]);
+  });
+
   it('preserves zero WWR and stored overhang depth while ignoring a disabled addition', () => {
     const building = {
       ...makeBuilding(),

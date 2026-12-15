@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { Rhino3dmLoader } from 'three/examples/jsm/loaders/3DMLoader.js';
 import { SceneManager } from '../core/SceneManager';
 import { getThemeColorAsHex } from '../utils/themeColors';
+import { CONTEXT_MODEL_FILE } from './ContextShade';
 
 export class ContextModelLoader {
   private sceneManager: SceneManager;
   private modelPath: string;
   private contextMesh: THREE.Object3D | null = null;
 
-  constructor(sceneManager: SceneManager, modelPath: string = `${import.meta.env.BASE_URL}model/context-chalmers.3dm`) {
+  constructor(sceneManager: SceneManager, modelPath: string = `${import.meta.env.BASE_URL}model/${CONTEXT_MODEL_FILE}`) {
     this.sceneManager = sceneManager;
     this.modelPath = modelPath;
   }
@@ -93,7 +94,8 @@ export class ContextModelLoader {
     }
   }
 
-  getContextMesh(): THREE.Object3D | null {
+  /** The loaded context model (all its meshes), or null before it has loaded. */
+  getContextModel(): THREE.Object3D | null {
     return this.contextMesh;
   }
 

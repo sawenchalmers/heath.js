@@ -1,0 +1,2 @@
+# Python packages for the scripts in this folder (prepare-context.py): pip install -r scripts/requirements.txt
+rhino3dm==9.2.0
