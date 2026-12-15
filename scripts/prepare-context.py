@@ -10,6 +10,10 @@ Reads the buildings from a Rhino model and writes a mesh-only .3dm that ContextM
   the buildings within its radius as shade, up to the engine's limits. It warns when the model is dense, and
   fails when a single object is over the limit by itself, since a study could never send it.
 
+Only tried on the Chalmers campus model, and only lightly: don't expect it to work for other context models generally,
+e.g. ones imported by users. It relies on that model's conventions: buildings on one layer, render meshes saved in the
+file, metres, +Y as north, and buildings that sit on the ones below them.
+
 Usage (Python with the packages in scripts/requirements.txt: pip install -r scripts/requirements.txt):
     python scripts/prepare-context.py model/261214campus_model.3dm public/model/context-chalmers.3dm --origin 410 785
 """
