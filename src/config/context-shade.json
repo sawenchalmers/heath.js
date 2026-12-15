@@ -3,5 +3,5 @@
   "radius": 200,
   "maxFaces": 50000,
   "maxVertices": 200000,
-  "denseObjectFaces": 2000
+  "denseObjectTriangles": 2000
 }

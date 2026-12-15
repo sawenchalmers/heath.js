@@ -9,15 +9,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 
 const folder = process.env.HEATH_ENGINE_DIR || '~/heath-engine';
-const update = process.argv[2] === 'update';
-const composeArguments = process.argv.slice(update ? 3 : 2);
+const updateRequested = process.argv[2] === 'update';
+const composeArguments = process.argv.slice(updateRequested ? 3 : 2);
 
 /** The command and arguments that run a bash command where Docker runs: in WSL on Windows, else here. */
-const inEngineShell = command => process.platform === 'win32' ? ['wsl', ['-e', 'bash', '-c', command]] : ['bash', ['-c', command]];
+const engineShellCommand = command => process.platform === 'win32' ? ['wsl', ['-e', 'bash', '-c', command]] : ['bash', ['-c', command]];
 
 /** Run a bash command in the engine's folder and wait for it; output shown unless `quiet`. */
-const runInFolder = (command, { quiet = false } = {}) => {
-  const [program, args] = inEngineShell(`cd ${folder} && ${command}`);
+const runInEngineFolder = (command, { quiet = false } = {}) => {
+  const [program, args] = engineShellCommand(`cd ${folder} && ${command}`);
   return spawnSync(program, args, { stdio: quiet ? 'pipe' : 'inherit', encoding: 'utf8', timeout: quiet ? 20_000 : 0 });
 };
 
@@ -26,9 +26,10 @@ const runInFolder = (command, { quiet = false } = {}) => {
  * doesn't know, so new features fail quietly. The engine still starts; offline, the check is skipped with a note.
  */
 const warnIfOutOfDate = () => {
-  const check = runInFolder('git fetch -q origin main && git rev-parse --abbrev-ref HEAD && git rev-list --count HEAD..origin/main', { quiet: true });
+  const check = runInEngineFolder('git fetch -q origin main && git rev-parse --abbrev-ref HEAD && git rev-list --count HEAD..origin/main', { quiet: true });
   if (check.status !== 0) {
-    console.warn(`Couldn't check whether the engine in ${folder} is up to date (offline?); starting it anyway.`);
+    const reason = check.stderr?.trim() || check.error?.message || 'no answer';
+    console.warn(`Couldn't check whether the engine in ${folder} is up to date (${reason}); starting it anyway.`);
     return;
   }
   const [branch, behind] = check.stdout.trim().split('\n');
@@ -44,21 +45,21 @@ const warnIfOutOfDate = () => {
 /** Bring the engine's copy to the latest main, only by fast-forward, so local changes are never overwritten. */
 const updateEngine = () => {
   console.log(`Updating the engine in ${folder} to GitHub's main…`);
-  const result = runInFolder('git checkout main && git pull --ff-only origin main');
+  const result = runInEngineFolder('git checkout main && git pull --ff-only origin main');
   if (result.status !== 0) {
     console.error(`Could not update the engine in ${folder}; see git's message above. Nothing was started.`);
     process.exit(result.status ?? 1);
   }
 };
 
-if (update) {
+if (updateRequested) {
   updateEngine();
 } else {
   warnIfOutOfDate();
 }
 
-const upArguments = update && !composeArguments.includes('--build') ? ['--build', ...composeArguments] : composeArguments;
-const [program, args] = inEngineShell(['cd', folder, '&&', 'docker', 'compose', 'up', ...upArguments].join(' '));
+const upArguments = updateRequested && !composeArguments.includes('--build') ? ['--build', ...composeArguments] : composeArguments;
+const [program, args] = engineShellCommand(['cd', folder, '&&', 'docker', 'compose', 'up', ...upArguments].join(' '));
 const engine = spawn(program, args, { stdio: 'inherit' });
 
 engine.on('error', error => {

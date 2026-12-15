@@ -48,6 +48,21 @@ describe('reading the context model', () => {
     expect(shade.bounds).toEqual({ minX: 100, maxX: 101, minZ: -20, maxZ: -20 });
   });
 
+  it('places the mesh with its parent\'s rotation and scale', () => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([1, 0, 0, 0, 0, 1, 0, 1, 0], 3));
+    const root = new THREE.Group();
+    root.rotation.y = Math.PI / 2; // a quarter turn about the vertical: scene x goes to -z
+    root.scale.set(2, 2, 2);
+    root.add(contextMesh(geometry));
+
+    const [shade] = readContextShadeMeshes(root);
+
+    // Scene (1, 0, 0) → (0, 0, -2) after the turn and scale → engine [0, -2, 0].
+    shade.mesh.vertices[0].forEach((value, axis) => expect(value).toBeCloseTo([0, -2, 0][axis]));
+    expect(shade.mesh.vertices[2][2]).toBeCloseTo(2);
+  });
+
   it('reads unindexed meshes three corners at a time and skips meshes not marked as context', () => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1], 3));
@@ -104,6 +119,12 @@ describe('picking the context near a building', () => {
   it('keeps within the vertex limit', () => {
     const meshes = [shadeAt(20, 30, 0, 10), shadeAt(40, 50, 0, 10)];
     expect(selectContextMeshesNear(meshes, square, { maxVertices: 5 })).toEqual([meshes[0].mesh]);
+  });
+
+  it('leaves out a mesh over the vertex limit alone and still sends a later one that fits', () => {
+    const manyVertices = { ...shadeAt(20, 30, 0, 10), mesh: { vertices: Array.from({ length: 9 }, () => [20, 0, 0] as [number, number, number]), faces: [[0, 1, 2]] } };
+    const later = shadeAt(40, 50, 0, 10);
+    expect(selectContextMeshesNear([manyVertices, later], square, { maxVertices: 5 })).toEqual([later.mesh]);
   });
 
   it('leaves out a mesh too large to fit and still sends the smaller ones behind it', () => {

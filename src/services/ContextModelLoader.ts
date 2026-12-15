@@ -94,7 +94,8 @@ export class ContextModelLoader {
     }
   }
 
-  getContextMesh(): THREE.Object3D | null {
+  /** The loaded context model (all its meshes), or null before it has loaded. */
+  getContextModel(): THREE.Object3D | null {
     return this.contextMesh;
   }
 

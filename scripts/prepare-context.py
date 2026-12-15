@@ -84,7 +84,7 @@ def too_large_objects(names, triangles, vertices, max_faces=SETTINGS['maxFaces']
             for name, faces, count in zip(names, triangles, vertices) if faces > max_faces or count > max_vertices]
 
 
-def density_warnings(names, triangles, total_limit=SETTINGS['maxFaces'], object_limit=SETTINGS['denseObjectFaces'],
+def density_warnings(names, triangles, total_limit=SETTINGS['maxFaces'], object_limit=SETTINGS['denseObjectTriangles'],
                      radius=SETTINGS['radius']):
     """Warnings for a model too dense for daylight studies: over the engine's limit in all, or single dense objects
     (the five densest, by name)."""
@@ -134,6 +134,7 @@ def main():
         meshes.append(mesh)
 
     triangles = [triangle_count(mesh) for mesh in meshes]
+    # Rhino's vertex count; three.js may unweld some, but the face limit always binds first (3 vertices a triangle).
     too_large = too_large_objects(names, triangles, [len(mesh.Vertices) for mesh in meshes])
     if too_large:
         sys.exit('Over the engine\'s limit by themselves, so no daylight study could send them; simplify them in '

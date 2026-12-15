@@ -42,7 +42,7 @@ const DevPresetMenu = import.meta.env.DEV
   : null;
 import { energyRunAfterRerunError } from '../services/EnergyRunUpdates';
 import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
-import { PROGRESS_CARD_DURATION_MS, PROGRESS_CARD_FADE_MS, SimulationProgressCard, type SimulationTaskState } from './model/SimulationProgressCard';
+import { PROGRESS_CARD_LINGER_MS, PROGRESS_CARD_FADE_MS, SimulationProgressCard, type SimulationTaskState } from './model/SimulationProgressCard';
 import { isSimulationInProgress } from '../utils/simulationProgress';
 import { RunTracker, type Run } from '../utils/runTracker';
 import { DaylightLegend } from './model/DaylightLegend';
@@ -133,8 +133,8 @@ export const SimpleBuildingCreator: React.FC = () => {
       .every(status => status === 'complete' || status === 'skipped')
       && (!simulationProgress.projectSave || simulationProgress.projectSave === 'saved');
     if (!settled) return;
-    const fade = window.setTimeout(() => setProgressFading(true), PROGRESS_CARD_DURATION_MS);
-    const close = window.setTimeout(closeProgressCard, PROGRESS_CARD_DURATION_MS + PROGRESS_CARD_FADE_MS);
+    const fade = window.setTimeout(() => setProgressFading(true), PROGRESS_CARD_LINGER_MS);
+    const close = window.setTimeout(closeProgressCard, PROGRESS_CARD_LINGER_MS + PROGRESS_CARD_FADE_MS);
     return () => { window.clearTimeout(fade); window.clearTimeout(close); };
   }, [simulationProgress]);
 
@@ -606,10 +606,9 @@ export const SimpleBuildingCreator: React.FC = () => {
       if (import.meta.env.DEV && import.meta.env.VITE_SKIP_DAYLIGHT === 'true') {
         throw new Error('Daylight skipped (VITE_SKIP_DAYLIGHT is set).');
       }
-      // The surrounding buildings shade the study (#3); without them the results would be too bright.
       const contextModel = getContextModel();
       if (!contextModel) {
-        throw new Error('The surrounding buildings haven\'t loaded, so the study would miss their shade. Reload the page and try again.');
+        throw new Error('The surrounding buildings couldn\'t be loaded (see the browser console), so the study would miss their shade.');
       }
       const resultsById = await simulationCoordinator.runDaylightStudySet({
         buildings: snapshotBuildings,

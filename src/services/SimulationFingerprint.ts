@@ -4,7 +4,7 @@ import type { EnergyRunMetadata } from '../types/designExploration';
 import { ensureHoneybeeCounterClockwise, getBuildingFacadeParameters } from './FacadeGeometry';
 import type { AdjacencyInput } from './BuildingAdjacency';
 import { buildSimulationFootprint, sharedFloorsByEdge } from './SimulationFootprint';
-import { CONTEXT_MODEL_FILE, CONTEXT_SHADE_RADIUS } from './ContextShade';
+import { CONTEXT_MODEL_FILE, CONTEXT_SHADE_RADIUS, MAX_CONTEXT_MESH_FACES, MAX_CONTEXT_MESH_VERTICES } from './ContextShade';
 
 const stableSerialize = (value: unknown): string => {
   if (Array.isArray(value)) {
@@ -52,7 +52,7 @@ export const createDaylightInputFingerprint = (
     .map(massingInput)
     .sort((left, right) => stableSerialize(left).localeCompare(stableSerialize(right))),
   // The surrounding buildings that shade the study (#3): results from before they did, or from another model, are out of date.
-  contextShade: { model: CONTEXT_MODEL_FILE, radius: CONTEXT_SHADE_RADIUS }
+  contextShade: { model: CONTEXT_MODEL_FILE, radius: CONTEXT_SHADE_RADIUS, maxFaces: MAX_CONTEXT_MESH_FACES, maxVertices: MAX_CONTEXT_MESH_VERTICES }
 });
 
 /**

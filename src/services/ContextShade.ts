@@ -7,8 +7,9 @@ import contextShadeSettings from '../config/context-shade.json';
 export const CONTEXT_MODEL_FILE = contextShadeSettings.modelFile;
 /** Context buildings closer than this to a studied building (in plan, metres) shade its daylight study. */
 export const CONTEXT_SHADE_RADIUS = contextShadeSettings.radius;
-/** The engine's limits for one request's context meshes; they match MAX_CONTEXT_MESH_FACES and _VERTICES in heath-engine's api/schemas.py. */
+/** The engine's face limit for one request's context meshes; matches MAX_CONTEXT_MESH_FACES in heath-engine's api/schemas.py. */
 export const MAX_CONTEXT_MESH_FACES = contextShadeSettings.maxFaces;
+/** The engine's vertex limit for one request's context meshes; matches MAX_CONTEXT_MESH_VERTICES there. */
 export const MAX_CONTEXT_MESH_VERTICES = contextShadeSettings.maxVertices;
 
 /** One context mesh as the engine takes it: [x, y, z] in metres, z up, and faces as vertex indices. */
@@ -23,11 +24,11 @@ export interface ContextShadeMesh {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
 
-const readMeshesCache = new WeakMap<THREE.Object3D, ContextShadeMesh[]>();
+const contextShadeMeshCache = new WeakMap<THREE.Object3D, ContextShadeMesh[]>();
 
 /** Read every context mesh under `root` (meshes marked `isContextMesh`) in the engine's frame; cached per model. */
 export function readContextShadeMeshes(root: THREE.Object3D): ContextShadeMesh[] {
-  const cached = readMeshesCache.get(root);
+  const cached = contextShadeMeshCache.get(root);
   if (cached) return cached;
 
   root.updateMatrixWorld(true);
@@ -70,7 +71,7 @@ export function readContextShadeMeshes(root: THREE.Object3D): ContextShadeMesh[]
   if (unusable.length > 0) {
     console.warn(`Context meshes left out of daylight studies (invalid coordinates or faces): ${unusable.join(', ')}`);
   }
-  readMeshesCache.set(root, meshes);
+  contextShadeMeshCache.set(root, meshes);
   return meshes;
 }
 

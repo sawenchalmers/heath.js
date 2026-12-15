@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BuildingData } from '../../types/building';
 import type { DaylightRunSummary } from '../../types/daylight';
 import { createDaylightInputFingerprint, createEnergyInputFingerprint, isEnergyRunCurrent, retainValidDaylightResults } from '../SimulationFingerprint';
@@ -69,6 +69,29 @@ describe('simulation input fingerprints', () => {
     expect(retainValidDaylightResults(historicalNodeResults, [{ ...original, floors: 4 }]))
       .toEqual({});
     expect(historicalNodeResults).toEqual({ [original.id]: historicalResult });
+  });
+});
+
+describe('daylight fingerprint and the context shade', () => {
+  afterEach(() => { vi.doUnmock('../../config/context-shade.json'); vi.resetModules(); });
+
+  /** The daylight fingerprint of the same scene, with the context settings changed as given. */
+  const fingerprintWithContextSettings = async (changes: Record<string, number | string>) => {
+    const { default: settings } = await vi.importActual<{ default: Record<string, unknown> }>('../../config/context-shade.json');
+    vi.resetModules();
+    vi.doMock('../../config/context-shade.json', () => ({ default: { ...settings, ...changes } }));
+    const { createDaylightInputFingerprint: fingerprint } = await import('../SimulationFingerprint');
+    const target = building('target');
+    return fingerprint(target, [target]);
+  };
+
+  it('makes earlier daylight results out of date when the context model, radius or limits change', async () => {
+    const original = await fingerprintWithContextSettings({});
+    expect(await fingerprintWithContextSettings({})).toBe(original);
+    const changed: Record<string, number | string>[] = [{ modelFile: 'other.3dm' }, { radius: 100 }, { maxFaces: 20_000 }, { maxVertices: 80_000 }];
+    for (const changes of changed) {
+      expect(await fingerprintWithContextSettings(changes)).not.toBe(original);
+    }
   });
 });
 

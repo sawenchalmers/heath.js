@@ -349,7 +349,7 @@ export class ThreeJSCore {
 
   /** The loaded context model (the surrounding buildings), or null if it didn't load. */
   getContextModel(): THREE.Object3D | null {
-    return this.contextModelLoader.getContextMesh();
+    return this.contextModelLoader.getContextModel();
   }
 
   getCamera(): THREE.Camera {

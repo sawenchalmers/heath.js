@@ -4,7 +4,7 @@ import { formatSimulationDuration, isSimulationInProgress } from '../../utils/si
 import type { ProjectSaveState } from '../../services/savedProject';
 
 /** How long the card stays once every study is done, before it fades out and closes. */
-export const PROGRESS_CARD_DURATION_MS = 8000;
+export const PROGRESS_CARD_LINGER_MS = 8000;
 /** The fade before it closes; matches the card's `duration-200` transition. */
 export const PROGRESS_CARD_FADE_MS = 200;
 
@@ -47,7 +47,7 @@ const TaskRow = ({ label, task }: { label: string; task: SimulationTaskState }) 
           // The time sits under the status, on the message's line, so it adds no row of its own.
           <div className="mt-0.5 flex items-baseline justify-between gap-3">
             <p className="min-w-0 text-[11px] leading-4 text-slate-500">{task.message}</p>
-            {duration !== undefined && <span className="shrink-0 text-[10px] leading-4 text-slate-500" title="From sending the study to its result">{formatSimulationDuration(duration)}</span>}
+            {duration !== undefined && <span className="shrink-0 text-[10px] leading-4 text-slate-500" title="From starting the study to showing its result">{formatSimulationDuration(duration)}</span>}
           </div>
         )}
       </div>
