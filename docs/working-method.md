@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 18** (21 December 2026). History at the end.
+**Version 19** (21 December 2026). History at the end.
 
 ## The core
 
@@ -43,7 +43,7 @@ Each kind of information has one home; the others link to it.
 | Work | The issues | Details: requirements, decisions, steps |
 | Later | An ideas issue (#92) | Ideas that don't need an issue yet |
 | Progress | A milestone ("1.0") | Every must-have issue; GitHub shows the progress |
-| Picture | A snapshot page (optional) | The plan as a timeline, with a progress chart; updated only at milestones |
+| Picture | A snapshot page (optional) | The plan as a timeline, with a progress chart; updated at milestones and at the end of each working day |
 | Evidence | `docs/audits/` and `docs/user-testing/` | Reviews: the assistant's checks in `docs/audits/`, sessions with people in `docs/user-testing/`; what was found, and which issue each finding became |
 
 - Every new issue goes into the work plan right away, under its workstream, and gets the milestone if it's a must-have.
@@ -137,9 +137,9 @@ Something the developer puts in a low-hanging version (e.g. "investigate what it
 - The independent review (above).
 
 **The pull request**
-- Draft the description (summary, contents, testing, what's next, attribution) and show it in full in the chat, before pushing or opening anything.
+- Draft the description (summary, contents, testing, what's next, the AI note, attribution) and show it in full in the chat, before pushing or opening anything.
 - Open the pull request only after the developer has approved that text, together with the go-ahead to push and open it. If the text changes after approval, show it again.
-- The AI note says what actually happened: "Written with Claude (AI), checked by <developer>" only after an explicit approval of the text; otherwise "Written with Claude (AI), not yet checked by the developer". Never write "checked" on the assistant's own initiative.
+- **Every pull request carries the AI note,** as a sign that pull requests in this repository are always checked by a person; the tool's own attribution line doesn't say that. The note says what actually happened: "Written with Claude (AI), checked by <developer>" only after an explicit approval of the text; otherwise "Written with Claude (AI), not yet checked by the developer". Never write "checked" on the assistant's own initiative.
 - "Closes #n" only takes effect on the default branch (in heath.js, `dev`). An issue fixed by a pull request to `main` is closed by hand after the merge, or gets a comment saying what the fix covered and what's still open.
 - Use "Closes #n" only when the issue should close. ("Closes #68's first steps" closed #68 by accident.) Parts of the issue left for later move to their own issue first, so they aren't buried in a closed one.
 - CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead. In a repository without CI, "merge when CI is green" means merging once the pull request is open, and saying that there were no checks.
@@ -152,6 +152,11 @@ Something the developer puts in a low-hanging version (e.g. "investigate what it
 - Pull the branch the pull request went to, and delete the local branch (GitHub deletes its copy when the pull request is merged); tick finished items, update the work plan.
 - **After a fix or a release to `main`, merge `main` into `dev`** by a pull request: a branch from `dev` with `main` merged in. The version lines conflict (`package.json`, `package-lock.json`, `CITATION.cff`): after a fix, keep `dev`'s version and bump the pre-release (`npm version prerelease --preid dev --no-git-tag-version`); after a release, take `main`'s and start the next line (`npm version preminor --preid dev --no-git-tag-version`: 0.4.0 becomes 0.5.0-dev.0). If `dev` has nothing `main` lacks, the merge is a fast-forward with no conflicts; if `dev` has no pre-release yet, start one (`npm version preminor --preid dev --no-git-tag-version`: 0.3.5 becomes 0.4.0-dev.0). Without the merge, the next release would undo the fix, or conflict.
 - Compare how the pull request went against this file (see below).
+
+**End of the day** (the "end-of-day ritual")
+- After a merged pull request, its steps above come first.
+- Update the snapshot page: the day's counts in the progress chart, what changed, the tiers.
+- A conversation map of the day: a page that draws each of the developer's messages, git-log style, on the thread of work it was about, to show where the attention went.
 
 ## Working with other people
 
@@ -167,6 +172,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 19** (21 December 2026, after PR #231): every pull request carries the AI note, which is part of the drafted description (it had slipped in PRs #221 and #231, where only the tool's attribution line was left); the end of the day gets its steps (the "end-of-day ritual": the snapshot page and a conversation map), and the snapshot page is updated then as well as at milestones.
 - **Version 18** (21 December 2026, during #184): the full test suite runs once per pull request, before it's opened (and in CI), not before every handover and commit, which run the type check, the linter and the touched code's tests; the full suite had become too slow to run that often.
 - **Version 17** (14 December 2026, during #3 and heath-engine#10, the first engine change since the `dev` branch): the engine goes first: a release names the engine version it needs and checks that it's deployed before merging into `main`; engine changes are additions, held on heath-engine's `main` and deployed together before the app release. heath-engine's commits use Conventional Commits too, and its own notes move from `HEATH.md` to `FORK_README.md`, linked from the top of its README.
 - **Version 16** (14 December 2026, the zoom-out and the 1.0 walk-through after test batch 1's check-ins): scoping a release issue by issue, with a low-hanging and a full version, tiers, filing at the end of each tier, and the work plan in tier order; a feature freeze stops features, not fixes; a review issue's concrete findings become their own issues; messages to others short. Not followed in this round: asked for #178's low-hanging version, the developer said "investigate what it would take", and the assistant started reading the engine's code: the investigation was part of the scope, not an instruction (now written down above).
