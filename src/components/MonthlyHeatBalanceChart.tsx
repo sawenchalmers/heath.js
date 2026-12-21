@@ -47,6 +47,8 @@ interface Props {
   compareName?: string;
   /** The open option's name, for the bar labels and the hover card. */
   currentName?: string;
+  /** With `compareData`: one bar per month of each part's difference, the compared option minus the open one (#184). */
+  deltaMode?: boolean;
 }
 
 type Segment = { key: string; label: string; color: string; from: number; to: number; value: number };
@@ -79,7 +81,29 @@ const stackMonths = (data: MonthlyHeatBalance, monthCount: number) =>
     return { posSegs, negSegs, posTop, negBot };
   });
 
-export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, compareName, currentName }) => {
+/**
+ * Each month's differences, the compared option minus the open one: each part stacks upwards when it's larger in the
+ * compared option and downwards when it's smaller, gains and losses alike (e.g. more cooling stacks upwards), so the
+ * bars read like the hover card and the figure cards. The bar's total is not the change in the net balance.
+ */
+const stackDeltaMonths = (data: MonthlyHeatBalance, compareData: MonthlyHeatBalance, monthCount: number) =>
+  Array.from({ length: monthCount }, (_, mi) => {
+    let posTop = 0, negBot = 0;
+    const posSegs: Segment[] = [], negSegs: Segment[] = [];
+    for (const c of ALL_COMPONENTS) {
+      const change = valueOf(compareData, c.key, mi) - valueOf(data, c.key, mi);
+      if (change > 0.0001) {
+        posSegs.push({ ...c, from: posTop, to: posTop + change, value: change });
+        posTop += change;
+      } else if (change < -0.0001) {
+        negSegs.push({ ...c, from: negBot, to: negBot + change, value: change });
+        negBot += change;
+      }
+    }
+    return { posSegs, negSegs, posTop, negBot };
+  });
+
+export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, compareName, currentName, deltaMode = false }) => {
   const [hoveredMonth, setHoveredMonth] = useState<number | null>(null);
 
   const MONTHS = data.months ?? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -87,13 +111,18 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
 
   // SVG layout
   const W = 560, H = 280;
-  // Comparing, the top margin leaves room for the labels that name the two bars.
-  const ml = 50, mr = 16, mt = compareData ? 16 + LABEL_ROOM : 16, mb = 76;
+  // Comparing side by side (paired bars) or as differences (one Δ bar per month).
+  const showDelta = Boolean(compareData && deltaMode);
+  const paired = Boolean(compareData && !deltaMode);
+  // Paired, the top margin leaves room for the labels that name the two bars.
+  const ml = 50, mr = 16, mt = paired ? 16 + LABEL_ROOM : 16, mb = 76;
   const pw = W - ml - mr;
   const ph = H - mt - mb;
 
-  const monthData = useMemo(() => stackMonths(data, n), [data, n]);
-  const comparedMonthData = useMemo(() => compareData ? stackMonths(compareData, n) : null, [compareData, n]);
+  const monthData = useMemo(
+    () => showDelta ? stackDeltaMonths(data, compareData!, n) : stackMonths(data, n),
+    [data, compareData, showDelta, n]);
+  const comparedMonthData = useMemo(() => paired ? stackMonths(compareData!, n) : null, [compareData, paired, n]);
   const allMonths = comparedMonthData ? [...monthData, ...comparedMonthData] : monthData;
 
   const maxPos = Math.max(0.5, ...allMonths.map(d => d.posTop));
@@ -129,7 +158,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
   const labelName = (name: string) => name.length > LABEL_NAME_LENGTH ? `${name.slice(0, LABEL_NAME_LENGTH - 1)}…` : name;
 
   // Build tooltip content + position for hovered month
-  const tooltipWidth = compareData ? 250 : 162;
+  const tooltipWidth = paired ? 250 : 162;
   const tooltip = useMemo(() => {
     if (hoveredMonth === null) return null;
     const d = monthData[hoveredMonth];
@@ -141,7 +170,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
         other: compareData ? valueOf(compareData, c.key, hoveredMonth) : undefined,
       }))
       .filter(r => r.value > 0.0001 || (r.other ?? 0) > 0.0001);
-    const tooltipH = cardHeight(rows.length + (compareData ? 1 : 0));
+    const tooltipH = cardHeight(rows.length + (paired ? 1 : 0));
     const top = Math.max(d.posTop, comparedMonthData?.[hoveredMonth].posTop ?? 0);
     // Prefer above the tallest stack; clamp to SVG bounds
     const ty = Math.max(mt + 2,
@@ -149,7 +178,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
     let tx = cx(hoveredMonth) - tooltipWidth / 2;
     tx = Math.max(ml, Math.min(W - mr - tooltipWidth, tx));
     return { tx, ty, tooltipH, rows };
-  }, [hoveredMonth, monthData, comparedMonthData]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hoveredMonth, monthData, comparedMonthData, paired]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** One month's stacked bar, the open option's or, paler, the compared option's. */
   const renderBar = (d: (typeof monthData)[number], mi: number, compared: boolean, hovered: boolean) => {
@@ -190,7 +219,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
           );
         })}
         <text transform={`translate(11,${mt + ph / 2}) rotate(-90)`}
-          textAnchor="middle" fontSize={9} fill="#6b7280">kWh/m²</text>
+          textAnchor="middle" fontSize={9} fill="#6b7280">{showDelta ? 'Δ kWh/m²' : 'kWh/m²'}</text>
 
         {/* Bars */}
         {monthData.map((d, mi) => {
@@ -257,10 +286,10 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
               fontFamily: 'ui-sans-serif,system-ui,sans-serif',
             }}>
               <div style={{ color: '#f1f5f9', fontWeight: 700, marginBottom: `${CARD_TITLE_GAP}px`, fontSize: '11px' }}>
-                {MONTHS[hoveredMonth]} <span style={{ color: '#64748b', fontWeight: 400, fontSize: '10px' }}>kWh/m²</span>
+                {MONTHS[hoveredMonth]} <span style={{ color: '#64748b', fontWeight: 400, fontSize: '10px' }}>{showDelta ? 'Δ kWh/m²' : 'kWh/m²'}</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: compareData ? '1fr auto auto auto' : '1fr auto', columnGap: '8px', rowGap: `${CARD_ROW_GAP}px`, alignItems: 'center' }}>
-                {compareData && (
+              <div style={{ display: 'grid', gridTemplateColumns: paired ? '1fr auto auto auto' : '1fr auto', columnGap: '8px', rowGap: `${CARD_ROW_GAP}px`, alignItems: 'center' }}>
+                {paired && (
                   <>
                     <span />
                     <span style={{ color: '#94a3b8', textAlign: 'right', maxWidth: '60px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentName}</span>
@@ -277,8 +306,8 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
                       }} />
                       {r.label}
                     </span>
-                    <span style={cellStyle}>{r.value.toFixed(1)}</span>
-                    {r.other !== undefined && (
+                    <span style={cellStyle}>{showDelta ? formatDifference(r.other!, r.value) : r.value.toFixed(1)}</span>
+                    {paired && r.other !== undefined && (
                       <>
                         <span style={cellStyle}>{r.other.toFixed(1)}</span>
                         <span style={cellStyle}>{formatDifference(r.other, r.value)}</span>

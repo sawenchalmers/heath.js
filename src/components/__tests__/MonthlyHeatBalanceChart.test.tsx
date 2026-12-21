@@ -34,4 +34,33 @@ describe('MonthlyHeatBalanceChart', () => {
     expect(screen.getByText('6.0')).toBeTruthy();
     expect(screen.getByText('−4.0')).toBeTruthy();
   });
+
+  it('draws one Δ bar per month in Δ mode, the compared option minus the open one (#184)', () => {
+    const { container } = render(
+      <MonthlyHeatBalanceChart data={balance(10)} compareData={balance(6)} compareName="Option B" currentName="Option A" deltaMode />,
+    );
+    // No paired bars and no labels naming them.
+    expect(container.querySelectorAll('rect[opacity="0.4"]')).toHaveLength(0);
+    expect(screen.queryByText('Option A')).toBeNull();
+    expect(screen.getAllByText('Δ kWh/m²').length).toBeGreaterThan(0);
+
+    // January: heating 10 here, 6 there; cooling is the same in both, so it has no segment.
+    fireEvent.mouseEnter(container.querySelectorAll('rect[fill="transparent"]')[0]);
+    expect(screen.getByText('−4.0')).toBeTruthy();
+    expect(screen.queryByText('10.0')).toBeNull();
+  });
+
+  it('stacks a loss that grew upwards in Δ mode, like a gain that grew', () => {
+    const open = { months: ['Jan'], solar: [2], cooling: [1] };
+    const more = { months: ['Jan'], solar: [3], cooling: [4] };
+    const { container } = render(<MonthlyHeatBalanceChart data={open} compareData={more} deltaMode />);
+    // Both segments sit above the zero line (the 0 tick's y).
+    const zeroLine = Number(container.querySelector('line[stroke="#4b5563"]')?.getAttribute('y1'));
+    const bottoms = Array.from(container.querySelectorAll('rect'))
+      .filter(rect => rect.getAttribute('fill') === '#fde047' || rect.getAttribute('fill') === '#1d4ed8')
+      .filter(rect => rect.getAttribute('opacity') !== null)
+      .map(rect => Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')));
+    expect(bottoms).toHaveLength(2);
+    for (const bottom of bottoms) expect(bottom).toBeLessThanOrEqual(zeroLine + 0.01);
+  });
 });

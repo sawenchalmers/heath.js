@@ -193,11 +193,39 @@ describe('ResultsExplorerDialog', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: /show δ/i }));
       expect(screen.getByText('Δ: Option B − Option A')).toBeInTheDocument();
       expect(screen.getByText('Range: −9.0 to −9.0 %-points')).toBeInTheDocument();
+      expect(screen.getByText('Above 0: more in Option B than in Option A. Below 0: less.')).toBeInTheDocument();
       expect(screen.queryByText(/room range/i)).toBeNull();
       unmount();
 
       renderComparing({ daylight: makeResult({ points: [{ x: 4, y: 0, z: 0, value: 3 }] }) });
       fireEvent.click(screen.getByRole('button', { name: /^daylight$/i }));
+      expect(screen.getByRole('checkbox', { name: /show δ/i })).toBeDisabled();
+    });
+
+    it("swaps the energy chart's paired bars for the differences when Show Δ is ticked, if both have monthly figures", () => {
+      const monthly = (heating: number) => ({ months: ['Jan'], heating: [heating] });
+      const withMonthly = (total: number, heating?: number) =>
+        ({ ...energy(total, 1200), ...(heating !== undefined ? { monthlyHeatBalance: monthly(heating) } : {}) });
+      const renderEnergy = (comparedHeating?: number) => render(
+        <ResultsExplorerDialog
+          isOpen onClose={() => undefined} buildingName="Building A" result={makeResult()} onApplyVisualization={() => undefined}
+          energyResults={withMonthly(45, 10)}
+          comparisonOptions={options} comparedOptionId="b" onSelectComparedOption={() => undefined}
+          compared={{ name: 'Option B', energy: withMonthly(50, comparedHeating) }}
+          currentOptionName="Option A"
+        />,
+      );
+
+      const { unmount } = renderEnergy(6);
+      fireEvent.click(screen.getByRole('button', { name: /^energy$/i }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /show δ/i }));
+      expect(screen.getByText('Monthly Heat Balance Δ')).toBeInTheDocument();
+      expect(screen.getByText('Above 0: more in Option B than in Option A. Below 0: less.')).toBeInTheDocument();
+      expect(screen.getByText('Δ: Option B − Option A')).toHaveAttribute('title', 'Difference: Option B minus Option A');
+      unmount();
+
+      renderEnergy();
+      fireEvent.click(screen.getByRole('button', { name: /^energy$/i }));
       expect(screen.getByRole('checkbox', { name: /show δ/i })).toBeDisabled();
     });
 

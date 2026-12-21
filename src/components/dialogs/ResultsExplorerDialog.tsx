@@ -56,6 +56,8 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
   const [showPassingOnly, setShowPassingOnly] = useState(false);
   // The plan's Δ view instead of the two plans side by side (#184).
   const [showDelta, setShowDelta] = useState(false);
+  // The energy chart's Δ view instead of paired bars, like the plan's (#184).
+  const [showEnergyDelta, setShowEnergyDelta] = useState(false);
   const [selectedSensorGridIndex, setSelectedSensorGridIndex] = useState(0);
 
   // Stable ref so the effect below doesn't re-fire when the parent re-creates the callback inline
@@ -195,6 +197,7 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
   // The compared option's name where it has the results to compare, per kind (#184).
   const otherDaylight = compared?.daylight;
   const otherEnergy = compared?.energy;
+  const energyDeltaShown = showEnergyDelta && Boolean(otherEnergy?.monthlyHeatBalance);
   const daylightName = otherDaylight ? compared?.name : undefined;
   const energyName = otherEnergy ? compared?.name : undefined;
   const otherGwp = otherEnergy?.globalWarmingPotential;
@@ -443,15 +446,14 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                     <h3 className="text-sm font-semibold text-slate-800">Plan View {deltaShown ? 'Δ' : mode === 'df' ? 'DF Heatmap' : 'sDA Map'}</h3>
                     <div className="flex items-center gap-3 text-xs text-slate-500">
                       {otherDaylight && (
-                        <label
-                          className={`flex items-center gap-1.5 ${deltaPlanView ? 'cursor-pointer text-slate-600' : 'cursor-not-allowed text-slate-400'}`}
+                        <DeltaToggle
+                          checked={deltaShown}
+                          onChange={setShowDelta}
                           title={deltaPlanView
                             ? `Difference: ${compared!.name} minus ${currentName}, per sensor`
                             : 'Difference unavailable: grids differ'}
-                        >
-                          <input type="checkbox" checked={deltaShown} disabled={!deltaPlanView} onChange={e => setShowDelta(e.target.checked)} className="rounded border-slate-300 bg-white" />
-                          Show Δ
-                        </label>
+                          disabled={!deltaPlanView}
+                        />
                       )}
                       <span>
                         {activeSensorGrid.floor_number === null
@@ -502,8 +504,34 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                   {/* Monthly heat balance chart */}
                   {energyResults?.monthlyHeatBalance ? (
                     <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
-                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Monthly Heat Balance</p>
-                      <MonthlyHeatBalanceChart data={energyResults.monthlyHeatBalance} compareData={otherEnergy?.monthlyHeatBalance} compareName={compared?.name} currentName={currentName} />
+                      <div className="flex items-center justify-between gap-3 mb-2">
+                        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Monthly Heat Balance{energyDeltaShown ? ' Δ' : ''}</p>
+                        {otherEnergy && (
+                          <DeltaToggle
+                            checked={energyDeltaShown}
+                            onChange={setShowEnergyDelta}
+                            title={otherEnergy.monthlyHeatBalance
+                              ? `Difference: ${compared!.name} minus ${currentName}, per month`
+                              : 'Difference unavailable: no monthly figures'}
+                            disabled={!otherEnergy.monthlyHeatBalance}
+                          />
+                        )}
+                      </div>
+                      {energyDeltaShown && (
+                        <div className="mb-1">
+                          <p className="text-xs font-medium text-slate-700 truncate" title={`Difference: ${compared!.name} minus ${currentName}`}>
+                            Δ: {compared!.name} − {currentName}
+                          </p>
+                          <DeltaReading comparedName={compared!.name} currentName={currentName} />
+                        </div>
+                      )}
+                      <MonthlyHeatBalanceChart
+                        data={energyResults.monthlyHeatBalance}
+                        compareData={otherEnergy?.monthlyHeatBalance}
+                        compareName={compared?.name}
+                        currentName={currentName}
+                        deltaMode={energyDeltaShown}
+                      />
                     </div>
                   ) : (
                     energyResults?.heatingDemand != null && energyResults?.coolingDemand != null && (
@@ -644,8 +672,24 @@ const DeltaFigure: React.FC<{ comparedName: string; currentName: string; view: P
         <span>{formatDifference(maxAbs, 0)} %-points</span>
       </div>
       <p className="text-[10px] text-slate-500">Range: {formatDifference(view.minValue, 0)} to {formatDifference(view.maxValue, 0)} %-points</p>
+      <DeltaReading comparedName={comparedName} currentName={currentName} />
     </div>
   </figure>
+);
+
+/** How to read a Δ view's signs, in the options' names (#184). */
+const DeltaReading: React.FC<{ comparedName: string; currentName: string }> = ({ comparedName, currentName }) => (
+  <p className="text-[10px] text-slate-500">Above 0: more in {comparedName} than in {currentName}. Below 0: less.</p>
+);
+
+/** The "Show Δ" checkbox that swaps a comparison for its differences (#184), with a "Difference: …" hover text. */
+const DeltaToggle: React.FC<{ checked: boolean; onChange: (checked: boolean) => void; title: string; disabled?: boolean }> = ({
+  checked, onChange, title, disabled = false,
+}) => (
+  <label className={`flex items-center gap-1.5 text-xs ${disabled ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-600'}`} title={title}>
+    <input type="checkbox" checked={checked && !disabled} disabled={disabled} onChange={e => onChange(e.target.checked)} className="rounded border-slate-300 bg-white" />
+    Show Δ
+  </label>
 );
 
 /** A plan's drawing, or a note in its place when none of its sensors is shown (e.g. none passes sDA). */
