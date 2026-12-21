@@ -31,7 +31,7 @@ const CARD_BOX_ROOM = 2;
 
 /** Height above a month's bars for the two labels naming them when comparing (#184). */
 const LABEL_ROOM = 24;
-/** The longest compared option name the bar label shows in full. */
+/** The longest option name a bar label shows in full. */
 const LABEL_NAME_LENGTH = 24;
 
 /** The hover card's height for `rowCount` rows (a header row when comparing counts as one). */
@@ -42,12 +42,12 @@ const cardHeight = (rowCount: number) =>
 interface Props {
   data: MonthlyHeatBalance;
   /** Another design option's heat balance, drawn as a paler bar beside each month's bar (#184). */
-  compareData?: MonthlyHeatBalance;
+  comparedData?: MonthlyHeatBalance;
   /** The compared option's name, for the bar labels and the hover card. */
-  compareName?: string;
+  comparedName?: string;
   /** The open option's name, for the bar labels and the hover card. */
   currentName?: string;
-  /** With `compareData`: one bar per month of each part's difference, the compared option minus the open one (#184). */
+  /** With `comparedData`: one bar per month of each part's difference, the compared option minus the open one (#184). */
   deltaMode?: boolean;
 }
 
@@ -86,12 +86,12 @@ const stackMonths = (data: MonthlyHeatBalance, monthCount: number) =>
  * compared option and downwards when it's smaller, gains and losses alike (e.g. more cooling stacks upwards), so the
  * bars read like the hover card and the figure cards. The bar's total is not the change in the net balance.
  */
-const stackDeltaMonths = (data: MonthlyHeatBalance, compareData: MonthlyHeatBalance, monthCount: number) =>
+const stackDeltaMonths = (data: MonthlyHeatBalance, comparedData: MonthlyHeatBalance, monthCount: number) =>
   Array.from({ length: monthCount }, (_, mi) => {
     let posTop = 0, negBot = 0;
     const posSegs: Segment[] = [], negSegs: Segment[] = [];
     for (const c of ALL_COMPONENTS) {
-      const change = valueOf(compareData, c.key, mi) - valueOf(data, c.key, mi);
+      const change = valueOf(comparedData, c.key, mi) - valueOf(data, c.key, mi);
       if (change > 0.0001) {
         posSegs.push({ ...c, from: posTop, to: posTop + change, value: change });
         posTop += change;
@@ -103,7 +103,7 @@ const stackDeltaMonths = (data: MonthlyHeatBalance, compareData: MonthlyHeatBala
     return { posSegs, negSegs, posTop, negBot };
   });
 
-export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, compareName, currentName, deltaMode = false }) => {
+export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, comparedData, comparedName, currentName, deltaMode = false }) => {
   const [hoveredMonth, setHoveredMonth] = useState<number | null>(null);
 
   const MONTHS = data.months ?? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -112,17 +112,17 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
   // SVG layout
   const W = 560, H = 280;
   // Comparing side by side (paired bars) or as differences (one Δ bar per month).
-  const showDelta = Boolean(compareData && deltaMode);
-  const paired = Boolean(compareData && !deltaMode);
+  const deltaVisible = Boolean(comparedData && deltaMode);
+  const paired = Boolean(comparedData && !deltaMode);
   // Paired, the top margin leaves room for the labels that name the two bars.
   const ml = 50, mr = 16, mt = paired ? 16 + LABEL_ROOM : 16, mb = 76;
   const pw = W - ml - mr;
   const ph = H - mt - mb;
 
   const monthData = useMemo(
-    () => showDelta ? stackDeltaMonths(data, compareData!, n) : stackMonths(data, n),
-    [data, compareData, showDelta, n]);
-  const comparedMonthData = useMemo(() => paired ? stackMonths(compareData!, n) : null, [compareData, paired, n]);
+    () => deltaVisible ? stackDeltaMonths(data, comparedData!, n) : stackMonths(data, n),
+    [data, comparedData, deltaVisible, n]);
+  const comparedMonthData = useMemo(() => paired ? stackMonths(comparedData!, n) : null, [comparedData, paired, n]);
   const allMonths = comparedMonthData ? [...monthData, ...comparedMonthData] : monthData;
 
   const maxPos = Math.max(0.5, ...allMonths.map(d => d.posTop));
@@ -148,7 +148,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
     ticks.push(parseFloat(t.toFixed(6)));
 
   const visibleComponents = ALL_COMPONENTS.filter(
-    c => MONTHS.some((_, mi) => valueOf(data, c.key, mi) > 0.001 || (compareData && valueOf(compareData, c.key, mi) > 0.001))
+    c => MONTHS.some((_, mi) => valueOf(data, c.key, mi) > 0.001 || (comparedData && valueOf(comparedData, c.key, mi) > 0.001))
   );
 
   // Comparing, the first month where both options have bars gets labels naming them; the rest follow the same order.
@@ -167,7 +167,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
         label: c.label,
         color: c.color,
         value: valueOf(data, c.key, hoveredMonth),
-        other: compareData ? valueOf(compareData, c.key, hoveredMonth) : undefined,
+        other: comparedData ? valueOf(comparedData, c.key, hoveredMonth) : undefined,
       }))
       .filter(r => r.value > 0.0001 || (r.other ?? 0) > 0.0001);
     const tooltipH = cardHeight(rows.length + (paired ? 1 : 0));
@@ -219,7 +219,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
           );
         })}
         <text transform={`translate(11,${mt + ph / 2}) rotate(-90)`}
-          textAnchor="middle" fontSize={9} fill="#6b7280">{showDelta ? 'Δ kWh/m²' : 'kWh/m²'}</text>
+          textAnchor="middle" fontSize={9} fill="#6b7280">{deltaVisible ? 'Δ kWh/m²' : 'kWh/m²'}</text>
 
         {/* Bars */}
         {monthData.map((d, mi) => {
@@ -266,7 +266,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
           return (
             <g pointerEvents="none">
               {label(currentX, currentTop, mt - LABEL_ROOM + 9, labelName(currentName || 'The open option'))}
-              {label(comparedX, comparedTop, mt - 6, labelName(compareName || 'Compared option'))}
+              {label(comparedX, comparedTop, mt - 6, labelName(comparedName || 'Compared option'))}
             </g>
           );
         })()}
@@ -286,14 +286,14 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
               fontFamily: 'ui-sans-serif,system-ui,sans-serif',
             }}>
               <div style={{ color: '#f1f5f9', fontWeight: 700, marginBottom: `${CARD_TITLE_GAP}px`, fontSize: '11px' }}>
-                {MONTHS[hoveredMonth]} <span style={{ color: '#64748b', fontWeight: 400, fontSize: '10px' }}>{showDelta ? 'Δ kWh/m²' : 'kWh/m²'}</span>
+                {MONTHS[hoveredMonth]} <span style={{ color: '#64748b', fontWeight: 400, fontSize: '10px' }}>{deltaVisible ? 'Δ kWh/m²' : 'kWh/m²'}</span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: paired ? '1fr auto auto auto' : '1fr auto', columnGap: '8px', rowGap: `${CARD_ROW_GAP}px`, alignItems: 'center' }}>
                 {paired && (
                   <>
                     <span />
                     <span style={{ color: '#94a3b8', textAlign: 'right', maxWidth: '60px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentName}</span>
-                    <span style={{ color: '#94a3b8', textAlign: 'right', maxWidth: '60px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{compareName}</span>
+                    <span style={{ color: '#94a3b8', textAlign: 'right', maxWidth: '60px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{comparedName}</span>
                     <span style={{ color: '#94a3b8', textAlign: 'right' }}>Δ</span>
                   </>
                 )}
@@ -306,7 +306,7 @@ export const MonthlyHeatBalanceChart: React.FC<Props> = ({ data, compareData, co
                       }} />
                       {r.label}
                     </span>
-                    <span style={cellStyle}>{showDelta ? formatDifference(r.other!, r.value) : r.value.toFixed(1)}</span>
+                    <span style={cellStyle}>{deltaVisible ? formatDifference(r.other!, r.value) : r.value.toFixed(1)}</span>
                     {paired && r.other !== undefined && (
                       <>
                         <span style={cellStyle}>{r.other.toFixed(1)}</span>

@@ -18,7 +18,7 @@ describe('MonthlyHeatBalanceChart', () => {
 
   it('draws the compared option as paler bars beside each month, and its values on hover (#184)', () => {
     const { container } = render(
-      <MonthlyHeatBalanceChart data={balance(10)} compareData={balance(6)} compareName="Option B" currentName="Option A" />,
+      <MonthlyHeatBalanceChart data={balance(10)} comparedData={balance(6)} comparedName="Option B" currentName="Option A" />,
     );
     // Jan: heating; Feb: heating and cooling.
     expect(container.querySelectorAll('rect[opacity="0.4"]')).toHaveLength(3);
@@ -37,7 +37,7 @@ describe('MonthlyHeatBalanceChart', () => {
 
   it('draws one Δ bar per month in Δ mode, the compared option minus the open one (#184)', () => {
     const { container } = render(
-      <MonthlyHeatBalanceChart data={balance(10)} compareData={balance(6)} compareName="Option B" currentName="Option A" deltaMode />,
+      <MonthlyHeatBalanceChart data={balance(10)} comparedData={balance(6)} comparedName="Option B" currentName="Option A" deltaMode />,
     );
     // No paired bars and no labels naming them.
     expect(container.querySelectorAll('rect[opacity="0.4"]')).toHaveLength(0);
@@ -53,7 +53,7 @@ describe('MonthlyHeatBalanceChart', () => {
   it('stacks a loss that grew upwards in Δ mode, like a gain that grew', () => {
     const open = { months: ['Jan'], solar: [2], cooling: [1] };
     const more = { months: ['Jan'], solar: [3], cooling: [4] };
-    const { container } = render(<MonthlyHeatBalanceChart data={open} compareData={more} deltaMode />);
+    const { container } = render(<MonthlyHeatBalanceChart data={open} comparedData={more} deltaMode />);
     // Both segments sit above the zero line (the 0 tick's y).
     const zeroLine = Number(container.querySelector('line[stroke="#4b5563"]')?.getAttribute('y1'));
     const bottoms = Array.from(container.querySelectorAll('rect'))

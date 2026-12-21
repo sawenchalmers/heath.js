@@ -31,6 +31,11 @@ interface ResultsExplorerDialogProps {
 }
 
 type MetricMode = 'df' | 'sda';
+
+/** The open option's label when it has no name, i.e. without a design history; comparing always has a name. */
+const OPEN_OPTION_LABEL = 'The open option';
+/** An option's name for use mid-sentence, e.g. "more in Design 23 than in the open option". */
+const inSentence = (name: string) => name === OPEN_OPTION_LABEL ? 'the open option' : name;
 type Tab = 'overview' | 'daylight' | 'energy' | 'lca';
 
 export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
@@ -50,21 +55,31 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
   currentOptionName,
 }) => {
   const [tab, setTab] = useState<Tab>('overview');
-  // Only without a design history; comparing always has an open option.
-  const currentName = currentOptionName || 'The open option';
+  const currentName = currentOptionName || OPEN_OPTION_LABEL;
   const [mode, setMode] = useState<MetricMode>('df');
   const [showPassingOnly, setShowPassingOnly] = useState(false);
   // The plan's Δ view instead of the two plans side by side (#184).
-  const [showDelta, setShowDelta] = useState(false);
+  const [planDeltaRequested, setPlanDeltaRequested] = useState(false);
   // The energy chart's Δ view instead of paired bars, like the plan's (#184).
-  const [showEnergyDelta, setShowEnergyDelta] = useState(false);
+  const [energyDeltaRequested, setEnergyDeltaRequested] = useState(false);
   const [selectedSensorGridIndex, setSelectedSensorGridIndex] = useState(0);
+
+  // Each comparison starts on the side-by-side views, also after closing and reopening the dialog.
+  useEffect(() => {
+    setPlanDeltaRequested(false);
+    setEnergyDeltaRequested(false);
+  }, [comparedOptionId, isOpen]);
 
   // Stable ref so the effect below doesn't re-fire when the parent re-creates the callback inline
   const onApplyVisualizationRef = useRef(onApplyVisualization);
   useEffect(() => { onApplyVisualizationRef.current = onApplyVisualization; });
 
   const hasSda = Boolean(result.sdaPoints && result.sdaPoints.length > 0);
+  // A compared option without sDA results has nothing to show in the sDA view, so it's off while comparing with it.
+  const comparedLacksSda = Boolean(compared?.daylight && !compared.daylight.sdaPoints?.length);
+  useEffect(() => {
+    if (comparedLacksSda) setMode('df');
+  }, [comparedLacksSda]);
 
   useEffect(() => {
     setSelectedSensorGridIndex(0);
@@ -101,33 +116,38 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
     [visiblePointEntries]
   );
 
-  // The compared option's sensors on the same floor; null if it has no such floor (#184).
+  // The compared option's sensors on the same floor; null if it has no such floor (#184). A floor with several grids
+  // is matched grid by grid, in order. A run that doesn't record its floors only matches another such run.
   const comparedFloorArrays = useMemo(() => {
     const other = compared?.daylight;
     if (!other) return undefined;
-    const grids = other.sensorGrids?.length ? other.sensorGrids : null;
-    const grid = grids
-      ? grids.find(each => each.floor_number === activeSensorGrid.floor_number)
-      : { start_sensor_index: 0, sensor_count: other.points.length };
+    const otherGrids = other.sensorGrids?.length ? other.sensorGrids : null;
+    const openGrids = result.sensorGrids?.length ? result.sensorGrids : null;
+    if (!otherGrids || !openGrids) {
+      return !otherGrids && !openGrids ? floorArraysOf(other, { start_sensor_index: 0, sensor_count: other.points.length }) : null;
+    }
+    const sameFloor = (grid: { floor_number: number | null }) => grid.floor_number === activeSensorGrid.floor_number;
+    const indexOnFloor = openGrids.filter(sameFloor).indexOf(activeSensorGrid);
+    const grid = otherGrids.filter(sameFloor)[indexOnFloor];
     return grid ? floorArraysOf(other, grid) : null;
-  }, [compared, activeSensorGrid]);
+  }, [compared, result.sensorGrids, activeSensorGrid]);
 
-  const comparedEntries = useMemo(
+  const comparedVisibleEntries = useMemo(
     () => comparedFloorArrays ? floorEntriesOf(comparedFloorArrays, mode, showPassingOnly) : [],
     [comparedFloorArrays, mode, showPassingOnly]);
 
   // All of each floor's sensors, which frame its plan, so hiding the failing ones doesn't move or rescale it.
-  const floorEntries = useMemo(() => floorEntriesOf(floorResultArrays, mode, false), [floorResultArrays, mode]);
-  const comparedFloorEntries = useMemo(
+  const allFloorEntries = useMemo(() => floorEntriesOf(floorResultArrays, mode, false), [floorResultArrays, mode]);
+  const allComparedFloorEntries = useMemo(
     () => comparedFloorArrays ? floorEntriesOf(comparedFloorArrays, mode, false) : [],
     [comparedFloorArrays, mode]);
 
   // Δ per sensor, the compared option minus the open one, when both have their sensors in the same places (#184).
   const deltaEntries = useMemo(() => {
-    if (comparedFloorEntries.length === 0) return null;
-    const deltas = sensorDeltas(floorEntries.map(({ point }) => point), comparedFloorEntries.map(({ point }) => point));
+    if (allComparedFloorEntries.length === 0) return null;
+    const deltas = sensorDeltas(allFloorEntries.map(({ point }) => point), allComparedFloorEntries.map(({ point }) => point));
     return deltas ? deltas.map(point => ({ point })) : null;
-  }, [floorEntries, comparedFloorEntries]);
+  }, [allFloorEntries, allComparedFloorEntries]);
   const deltaMaxAbs = useMemo(
     () => deltaEntries ? deltaEntries.reduce((max, { point }) => Math.max(max, Math.abs(point.value)), 0) : 0,
     [deltaEntries]);
@@ -149,28 +169,28 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
 
   // Side by side, both plans are drawn at the smaller of their scales, so a metre is as long in both.
   const sharedPlanScale = useMemo(() => {
-    if (comparedFloorEntries.length === 0) return undefined;
+    if (allComparedFloorEntries.length === 0) return undefined;
     const scales = [
-      planFitScale(floorEntries, cellSize),
-      planFitScale(comparedFloorEntries, comparedCellSize),
+      planFitScale(allFloorEntries, cellSize),
+      planFitScale(allComparedFloorEntries, comparedCellSize),
     ].filter((scale): scale is number => scale !== null);
     return scales.length ? Math.min(...scales) : undefined;
-  }, [floorEntries, comparedFloorEntries, cellSize, comparedCellSize]);
+  }, [allFloorEntries, allComparedFloorEntries, cellSize, comparedCellSize]);
 
   const planView = useMemo(
-    () => buildPlanView(visiblePointEntries, metricColour(mode), cellSize, { scale: sharedPlanScale, frame: floorEntries }),
-    [visiblePointEntries, mode, cellSize, sharedPlanScale, floorEntries]);
+    () => buildPlanView(visiblePointEntries, metricColour(mode), cellSize, { scale: sharedPlanScale, frame: allFloorEntries }),
+    [visiblePointEntries, mode, cellSize, sharedPlanScale, allFloorEntries]);
 
   const comparedPlanView = useMemo(
-    () => buildPlanView(comparedEntries, metricColour(mode), comparedCellSize, { scale: sharedPlanScale, frame: comparedFloorEntries }),
-    [comparedEntries, mode, comparedCellSize, sharedPlanScale, comparedFloorEntries]);
+    () => buildPlanView(comparedVisibleEntries, metricColour(mode), comparedCellSize, { scale: sharedPlanScale, frame: allComparedFloorEntries }),
+    [comparedVisibleEntries, mode, comparedCellSize, sharedPlanScale, allComparedFloorEntries]);
 
   // The Δ map uses all sensors and the open option's grid, at the plans' shared scale.
   const deltaPlanView = useMemo(
     () => deltaEntries ? buildPlanView(deltaEntries, deltaColour(deltaMaxAbs), cellSize, { scale: sharedPlanScale }) : null,
     [deltaEntries, deltaMaxAbs, cellSize, sharedPlanScale]);
   // Only while there's a Δ to show, e.g. not on a floor where the sensors differ.
-  const deltaShown = showDelta && deltaPlanView !== null;
+  const planDeltaVisible = planDeltaRequested && deltaPlanView !== null;
 
   const activeLegendStats = useMemo(() => {
     if (visiblePoints.length === 0) {
@@ -197,11 +217,11 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
   // The compared option's name where it has the results to compare, per kind (#184).
   const otherDaylight = compared?.daylight;
   const otherEnergy = compared?.energy;
-  const energyDeltaShown = showEnergyDelta && Boolean(otherEnergy?.monthlyHeatBalance);
-  const daylightName = otherDaylight ? compared?.name : undefined;
-  const energyName = otherEnergy ? compared?.name : undefined;
+  const energyDeltaVisible = energyDeltaRequested && Boolean(otherEnergy?.monthlyHeatBalance);
+  const comparedDaylightName = otherDaylight ? compared?.name : undefined;
+  const comparedEnergyName = otherEnergy ? compared?.name : undefined;
   const otherGwp = otherEnergy?.globalWarmingPotential;
-  const gwpName = otherGwp ? compared?.name : undefined;
+  const comparedGwpName = otherGwp ? compared?.name : undefined;
   // A chosen option that has nothing for this building, e.g. after switching buildings.
   const comparedUnavailable = comparedOptionId && !compared
     ? comparisonOptions.find(option => option.id === comparedOptionId)
@@ -309,9 +329,9 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                   >Details →</button>
                 </div>
                 <div className="grid grid-cols-3 gap-2.5">
-                  <KpiCard label="Mean DF" value={`${result.meanDF.toFixed(2)}%`} sub="Daylight Factor" color="text-cyan-700" comparison={compareNumbers(currentName, daylightName, result.meanDF, otherDaylight?.meanDF, 2, '%')} />
-                  <KpiCard label="sDA" value={`${result.sda.toFixed(1)}%`} sub="300 lux / 50% yr" color={result.sda >= 55 ? 'text-emerald-700' : 'text-rose-600'} comparison={compareNumbers(currentName, daylightName, result.sda, otherDaylight?.sda, 1, '%')} />
-                  <KpiCard label="Sensors" value={String(result.points.length)} sub="grid points" comparison={compareNumbers(currentName, daylightName, result.points.length, otherDaylight?.points.length, 0)} />
+                  <KpiCard label="Mean DF" value={`${result.meanDF.toFixed(2)}%`} sub="Daylight Factor" color="text-cyan-700" comparison={cardComparisonOf(currentName, comparedDaylightName, result.meanDF, otherDaylight?.meanDF, 2, '%')} />
+                  <KpiCard label="sDA" value={`${result.sda.toFixed(1)}%`} sub="300 lux / 50% yr" color={result.sda >= 55 ? 'text-emerald-700' : 'text-rose-600'} comparison={cardComparisonOf(currentName, comparedDaylightName, result.sda, otherDaylight?.sda, 1, '%')} />
+                  <KpiCard label="Sensors" value={String(result.points.length)} sub="grid points" comparison={cardComparisonOf(currentName, comparedDaylightName, result.points.length, otherDaylight?.points.length, 0)} />
                 </div>
               </div>
 
@@ -324,9 +344,9 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                 </div>
                 {hasEnergy ? (
                   <div className="grid grid-cols-3 gap-2.5">
-                    <KpiCard label="Heating" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.heatingDemand, otherEnergy?.heatingDemand, 1)} />
-                    <KpiCard label="Cooling" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.coolingDemand, otherEnergy?.coolingDemand, 1)} />
-                    <KpiCard label="Total" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.totalEnergy, otherEnergy?.totalEnergy, 1)} />
+                    <KpiCard label="Heating" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} comparison={cardComparisonOf(currentName, comparedEnergyName, energyResults?.heatingDemand, otherEnergy?.heatingDemand, 1)} />
+                    <KpiCard label="Cooling" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} comparison={cardComparisonOf(currentName, comparedEnergyName, energyResults?.coolingDemand, otherEnergy?.coolingDemand, 1)} />
+                    <KpiCard label="Total" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} comparison={cardComparisonOf(currentName, comparedEnergyName, energyResults?.totalEnergy, otherEnergy?.totalEnergy, 1)} />
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500 bg-slate-50 rounded-md p-2.5 border border-slate-200">
@@ -348,7 +368,7 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                 </div>
                 {hasGwp ? (
                   <div className="grid grid-cols-2 gap-2.5">
-                    <KpiCard label="GWP" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e/m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} comparison={compareNumbers(currentName, gwpName, energyResults?.globalWarmingPotential, otherGwp, 1)} />
+                    <KpiCard label="GWP" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e/m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} comparison={cardComparisonOf(currentName, comparedGwpName, energyResults?.globalWarmingPotential, otherGwp, 1)} />
                     <KpiCard label="Source" value="EPSM" sub="per construction assembly" color="text-slate-600" />
                   </div>
                 ) : (
@@ -372,7 +392,8 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                 </button>
                 <button
                   onClick={() => setMode('sda')}
-                  disabled={!hasSda}
+                  disabled={!hasSda || comparedLacksSda}
+                  title={hasSda && comparedLacksSda ? `${compared!.name} has no sDA results` : undefined}
                   className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${mode === 'sda' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'} disabled:opacity-40 disabled:cursor-not-allowed`}
                 >
                   <Activity className="w-4 h-4 inline mr-2" />sDA View
@@ -405,10 +426,10 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
               )}
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-                <KpiCard label="Sensor Count" value={String(visiblePoints.length)} comparison={comparedFloorArrays ? compareNumbers(currentName, daylightName, visiblePoints.length, comparedEntries.length, 0) : undefined} />
-                <KpiCard label="Mean DF" value={`${result.meanDF.toFixed(2)}%`} color="text-cyan-700" comparison={compareNumbers(currentName, daylightName, result.meanDF, otherDaylight?.meanDF, 2, '%')} />
-                <KpiCard label="DF Range" value={`${result.minDF?.toFixed(2) ?? '—'}–${result.maxDF?.toFixed(2) ?? '—'}`} comparison={daylightName ? { currentName, name: daylightName, value: `${otherDaylight?.minDF?.toFixed(2) ?? '—'}–${otherDaylight?.maxDF?.toFixed(2) ?? '—'}` } : undefined} />
-                <KpiCard label="sDA 300/50" value={`${result.sda.toFixed(1)}%`} color={result.sda >= 55 ? 'text-emerald-700' : 'text-rose-600'} comparison={compareNumbers(currentName, daylightName, result.sda, otherDaylight?.sda, 1, '%')} />
+                <KpiCard label="Sensor Count" value={String(visiblePoints.length)} comparison={comparedFloorArrays ? cardComparisonOf(currentName, comparedDaylightName, visiblePoints.length, comparedVisibleEntries.length, 0) : undefined} />
+                <KpiCard label="Mean DF" value={`${result.meanDF.toFixed(2)}%`} color="text-cyan-700" comparison={cardComparisonOf(currentName, comparedDaylightName, result.meanDF, otherDaylight?.meanDF, 2, '%')} />
+                <KpiCard label="DF Range" value={`${result.minDF?.toFixed(2) ?? '—'}–${result.maxDF?.toFixed(2) ?? '—'}`} comparison={comparedDaylightName ? { currentName, name: comparedDaylightName, value: `${otherDaylight?.minDF?.toFixed(2) ?? '—'}–${otherDaylight?.maxDF?.toFixed(2) ?? '—'}` } : undefined} />
+                <KpiCard label="sDA 300/50" value={`${result.sda.toFixed(1)}%`} color={result.sda >= 55 ? 'text-emerald-700' : 'text-rose-600'} comparison={cardComparisonOf(currentName, comparedDaylightName, result.sda, otherDaylight?.sda, 1, '%')} />
               </div>
 
               {/* Scale bar */}
@@ -440,17 +461,17 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
               </div>
 
               {/* Plan view; with a compared option, both plans side by side at one scale, or their Δ (#184) */}
-              {floorEntries.length > 0 && (
+              {allFloorEntries.length > 0 && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
                   <div className="flex items-center justify-between gap-3 mb-3">
-                    <h3 className="text-sm font-semibold text-slate-800">Plan View {deltaShown ? 'Δ' : mode === 'df' ? 'DF Heatmap' : 'sDA Map'}</h3>
+                    <h3 className="text-sm font-semibold text-slate-800">Plan View {planDeltaVisible ? 'Δ' : mode === 'df' ? 'DF Heatmap' : 'sDA Map'}</h3>
                     <div className="flex items-center gap-3 text-xs text-slate-500">
                       {otherDaylight && (
                         <DeltaToggle
-                          checked={deltaShown}
-                          onChange={setShowDelta}
+                          checked={planDeltaVisible}
+                          onChange={setPlanDeltaRequested}
                           title={deltaPlanView
-                            ? `Difference: ${compared!.name} minus ${currentName}, per sensor`
+                            ? `Difference: ${compared!.name} minus ${inSentence(currentName)}, per sensor`
                             : 'Difference unavailable: grids differ'}
                           disabled={!deltaPlanView}
                         />
@@ -462,7 +483,7 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                       </span>
                     </div>
                   </div>
-                  {otherDaylight ? (deltaShown ? (
+                  {otherDaylight ? (planDeltaVisible ? (
                     <DeltaFigure comparedName={compared!.name} currentName={currentName} view={deltaPlanView!} maxAbs={deltaMaxAbs} />
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -496,30 +517,30 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
               {hasEnergy ? (
                 <>
                   <div className="grid grid-cols-3 gap-2.5">
-                    <KpiCard label="Heating Demand" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.heatingDemand, otherEnergy?.heatingDemand, 1)} />
-                    <KpiCard label="Cooling Demand" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.coolingDemand, otherEnergy?.coolingDemand, 1)} />
-                    <KpiCard label="Total Energy" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.totalEnergy, otherEnergy?.totalEnergy, 1)} />
+                    <KpiCard label="Heating Demand" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} comparison={cardComparisonOf(currentName, comparedEnergyName, energyResults?.heatingDemand, otherEnergy?.heatingDemand, 1)} />
+                    <KpiCard label="Cooling Demand" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} comparison={cardComparisonOf(currentName, comparedEnergyName, energyResults?.coolingDemand, otherEnergy?.coolingDemand, 1)} />
+                    <KpiCard label="Total Energy" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} comparison={cardComparisonOf(currentName, comparedEnergyName, energyResults?.totalEnergy, otherEnergy?.totalEnergy, 1)} />
                   </div>
 
                   {/* Monthly heat balance chart */}
                   {energyResults?.monthlyHeatBalance ? (
                     <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
                       <div className="flex items-center justify-between gap-3 mb-2">
-                        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Monthly Heat Balance{energyDeltaShown ? ' Δ' : ''}</p>
+                        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Monthly Heat Balance{energyDeltaVisible ? ' Δ' : ''}</p>
                         {otherEnergy && (
                           <DeltaToggle
-                            checked={energyDeltaShown}
-                            onChange={setShowEnergyDelta}
+                            checked={energyDeltaVisible}
+                            onChange={setEnergyDeltaRequested}
                             title={otherEnergy.monthlyHeatBalance
-                              ? `Difference: ${compared!.name} minus ${currentName}, per month`
+                              ? `Difference: ${compared!.name} minus ${inSentence(currentName)}, per month`
                               : 'Difference unavailable: no monthly figures'}
                             disabled={!otherEnergy.monthlyHeatBalance}
                           />
                         )}
                       </div>
-                      {energyDeltaShown && (
+                      {energyDeltaVisible && (
                         <div className="mb-1">
-                          <p className="text-xs font-medium text-slate-700 truncate" title={`Difference: ${compared!.name} minus ${currentName}`}>
+                          <p className="text-xs font-medium text-slate-700 truncate" title={`Difference: ${compared!.name} minus ${inSentence(currentName)}`}>
                             Δ: {compared!.name} − {currentName}
                           </p>
                           <DeltaReading comparedName={compared!.name} currentName={currentName} />
@@ -527,10 +548,10 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                       )}
                       <MonthlyHeatBalanceChart
                         data={energyResults.monthlyHeatBalance}
-                        compareData={otherEnergy?.monthlyHeatBalance}
-                        compareName={compared?.name}
+                        comparedData={otherEnergy?.monthlyHeatBalance}
+                        comparedName={compared?.name}
                         currentName={currentName}
-                        deltaMode={energyDeltaShown}
+                        deltaMode={energyDeltaVisible}
                       />
                     </div>
                   ) : (
@@ -578,15 +599,14 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
               {hasGwp ? (
                 <>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <KpiCard label="Embodied Carbon" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e / m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} comparison={compareNumbers(currentName, gwpName, energyResults?.globalWarmingPotential, otherGwp, 1)} />
+                    <KpiCard label="Embodied Carbon" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e / m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} comparison={cardComparisonOf(currentName, comparedGwpName, energyResults?.globalWarmingPotential, otherGwp, 1)} />
                     <KpiCard label="Scope" value="A1–A3" sub="Product &amp; transport stages" color="text-slate-600" />
                   </div>
 
                   {/* Element breakdown; with a compared option, its values and the differences too (#184) */}
                   {energyResults?.embodiedCarbonBreakdown && (
                     <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
-                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-3">Element Breakdown <span className="normal-case tracking-normal font-normal">[kg CO₂e]</span></p>
-                      <ElementBreakdownTable breakdown={energyResults.embodiedCarbonBreakdown} compared={gwpName ? { name: gwpName, currentName, breakdown: otherEnergy?.embodiedCarbonBreakdown } : undefined} />
+                      <ElementBreakdownTable breakdown={energyResults.embodiedCarbonBreakdown} compared={comparedGwpName ? { name: comparedGwpName, currentName, breakdown: otherEnergy?.embodiedCarbonBreakdown } : undefined} />
                       {(energyResults.embodiedCarbonBreakdown.elementsWithoutData?.length ?? 0) > 0 && (
                         <p className="mt-3 text-xs text-slate-500">Elements with no data have no GWP value for their construction, so the total leaves them out.</p>
                       )}
@@ -657,7 +677,7 @@ const DeltaFigure: React.FC<{ comparedName: string; currentName: string; view: P
   comparedName, currentName, view, maxAbs,
 }) => (
   <figure className="min-w-0">
-    <figcaption className="text-xs font-medium text-slate-700 mb-1.5 truncate" title={`Difference: ${comparedName} minus ${currentName}`}>
+    <figcaption className="text-xs font-medium text-slate-700 mb-1.5 truncate" title={`Difference: ${comparedName} minus ${inSentence(currentName)}`}>
       Δ: {comparedName} − {currentName}
     </figcaption>
     <PlanCanvas view={view} />
@@ -679,7 +699,7 @@ const DeltaFigure: React.FC<{ comparedName: string; currentName: string; view: P
 
 /** How to read a Δ view's signs, in the options' names (#184). */
 const DeltaReading: React.FC<{ comparedName: string; currentName: string }> = ({ comparedName, currentName }) => (
-  <p className="text-[10px] text-slate-500">Above 0: more in {comparedName} than in {currentName}. Below 0: less.</p>
+  <p className="text-[10px] text-slate-500">Above 0: more in {comparedName} than in {inSentence(currentName)}. Below 0: less.</p>
 );
 
 /** The "Show Δ" checkbox that swaps a comparison for its differences (#184), with a "Difference: …" hover text. */
@@ -722,7 +742,7 @@ interface CardComparison { currentName: string; name: string; value: string; dif
  * A card's comparison line from two numbers, or undefined when the compared option lacks the value. `currentName` is
  * the open option's name and `name` the compared option's.
  */
-const compareNumbers = (
+const cardComparisonOf = (
   currentName: string, name: string | undefined, current: number | undefined, other: number | undefined, decimals: number, unit = '',
 ): CardComparison | undefined =>
   name !== undefined && other != null
@@ -731,7 +751,7 @@ const compareNumbers = (
 
 /** "Δ" for a difference between two design options; hovering it says what it's the difference of (#184). */
 const DeltaSign: React.FC<{ comparedName: string; currentName: string }> = ({ comparedName, currentName }) => (
-  <abbr className="cursor-help no-underline" title={`Difference: ${comparedName} minus ${currentName}`}>Δ</abbr>
+  <abbr className="cursor-help no-underline" title={`Difference: ${comparedName} minus ${inSentence(currentName)}`}>Δ</abbr>
 );
 
 const KpiCard: React.FC<{ label: string; value: string; sub?: string; color?: string; comparison?: CardComparison }> = ({
@@ -774,6 +794,13 @@ const GwpCell: React.FC<{ value: number | undefined; bold?: boolean }> = ({ valu
     ? <span className="text-right italic text-slate-400">no data</span>
     : <span className={`text-right ${bold ? `font-bold ${INDICATOR_COLOURS.embodiedCarbon.textClass}` : 'text-slate-700'}`}>{value.toFixed(0)}</span>;
 
+/** The breakdown card's heading; when comparing, it shares its row with the column names (#184). */
+const ELEMENT_BREAKDOWN_HEADING = (
+  <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+    Element Breakdown <span className="normal-case tracking-normal font-normal">[kg CO₂e]</span>
+  </span>
+);
+
 /** The embodied carbon per element and in total; with a compared option, its values and the differences too (#184). */
 const ElementBreakdownTable: React.FC<{
   breakdown: EmbodiedCarbonResult;
@@ -784,11 +811,17 @@ const ElementBreakdownTable: React.FC<{
     { label: 'Total', current: breakdown.total_gwp_kgco2e, other: compared?.breakdown?.total_gwp_kgco2e, total: true },
   ];
   return (
-    <div className={`grid ${compared ? 'grid-cols-4' : 'grid-cols-2'} gap-x-4 gap-y-2 text-xs`}>
-      <span />
-      <span className="text-right text-slate-500 truncate" title={compared?.currentName}>{compared?.currentName ?? ''}</span>
-      {compared && <span className="text-right text-slate-500 truncate" title={compared.name}>{compared.name}</span>}
-      {compared && <span className="text-right text-slate-500"><DeltaSign comparedName={compared.name} currentName={compared.currentName} /></span>}
+    <>
+    {!compared && <p className="mb-3">{ELEMENT_BREAKDOWN_HEADING}</p>}
+    <div className={`grid ${compared ? 'grid-cols-[minmax(0,1fr),auto,auto,auto]' : 'grid-cols-2'} gap-x-4 gap-y-2 text-xs`}>
+      {compared && (
+        <>
+          <span className="mb-1 whitespace-nowrap">{ELEMENT_BREAKDOWN_HEADING}</span>
+          <span className="self-end mb-1 max-w-[8rem] text-right text-slate-500 truncate" title={compared.currentName}>{compared.currentName}</span>
+          <span className="self-end mb-1 max-w-[8rem] text-right text-slate-500 truncate" title={compared.name}>{compared.name}</span>
+          <span className="self-end mb-1 text-right text-slate-500"><DeltaSign comparedName={compared.name} currentName={compared.currentName} /></span>
+        </>
+      )}
       {rows.map(row => (
         <React.Fragment key={row.label}>
           <span className={row.total ? 'border-t border-slate-200 pt-2 font-medium text-slate-700' : 'text-slate-500'}>{row.label}</span>
@@ -802,5 +835,6 @@ const ElementBreakdownTable: React.FC<{
         </React.Fragment>
       ))}
     </div>
+    </>
   );
 };
