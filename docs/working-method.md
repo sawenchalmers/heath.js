@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 17** (14 December 2026). History at the end.
+**Version 18** (21 December 2026). History at the end.
 
 ## The core
 
@@ -14,7 +14,7 @@ The rules that matter most, and that have slipped before. The sections below giv
 2. **A go-ahead covers what it names.** Anything beyond it is asked about first.
 3. **Stop uncommitted.** Every commit waits for the developer's diff check and, where behaviour changes, an app check.
 4. **The handover is short:** the changed files, one line each, plus test steps. Explanations only when asked.
-5. **The full test suite, the type check and the linter run before every handover.**
+5. **The type check, the linter and the tests for the touched code run before every handover; the full test suite once before each pull request.**
 6. **An independent review before every pull request,** and a short further review of its fixes when they are fixed again.
 7. **A manual test of the whole branch before the pull request,** rerun after the review's fixes.
 8. **The pull request's text is shown and approved before anything is pushed or opened.**
@@ -116,14 +116,14 @@ Something the developer puts in a low-hanging version (e.g. "investigate what it
 - **Interfaces between parts that are deployed separately** (e.g. the app and its backend, which the server updates independently) stay backward-compatible: add the new first and keep the old until a later release ("expand, then contract"); the same for a database's shape.
 
 **Reviewing a change before committing**
-1. **The handover:** the assistant stops with the change uncommitted and gives a short list of the changed files, one line each, as links to the changed places, plus test steps where the change affects behaviour. No pasted diffs, and no explanations unless asked. Before it: the full test suite, the type check and the linter.
+1. **The handover:** the assistant stops with the change uncommitted and gives a short list of the changed files, one line each, as links to the changed places, plus test steps where the change affects behaviour. No pasted diffs, and no explanations unless asked. Before it: the type check, the linter and the tests for the touched code.
 2. **The review:** in VS Code's Source Control panel, clicking a changed file opens the red/green diff against the last commit. It's set to show inline rather than side by side (`"diffEditor.renderSideBySide": false`). Questions about a change are asked in the chat, pointing at the line.
 3. **The test:** in the app, following the given steps.
 4. **The go-ahead:** the developer says when to commit, and whether the assistant may choose the split. When part of an uncommitted change was already reviewed, it can be committed first, so the rest shows on its own.
 
 **No review comments in the code** (dropped in version 9): versions 5 to 8 put a temporary `// REVIEW:` comment above each change of a larger diff, saying what changed and why, and removed them all before committing. In practice the diff and the handover's list carried most of that, while the comments cost work on every change: stripping them before each commit, rewriting the ones that ran over several lines so no half sentence was left, and edits failing because the text they were anchored to had just been stripped. Small changes, which are most of them, gained little. A comment that explains the code for good is written as an ordinary comment instead.
 
-**Tests while working:** the tests an edit affects. The full suite, the type check and the linter before every handover and every commit.
+**Tests while working:** the tests an edit affects. The type check, the linter and the touched code's tests before every handover and every commit. The full suite runs once per pull request, before it's opened, and again in CI; also earlier when a change reaches widely (shared services, types).
 
 **Commits**
 - Only on the developer's word (see the go-ahead above); one commit per item; in the repository's own style (in heath.js, Conventional Commits: `type(scope): summary`, imperative, lowercase, no trailing period).
@@ -167,6 +167,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 18** (21 December 2026, during #184): the full test suite runs once per pull request, before it's opened (and in CI), not before every handover and commit, which run the type check, the linter and the touched code's tests; the full suite had become too slow to run that often.
 - **Version 17** (14 December 2026, during #3 and heath-engine#10, the first engine change since the `dev` branch): the engine goes first: a release names the engine version it needs and checks that it's deployed before merging into `main`; engine changes are additions, held on heath-engine's `main` and deployed together before the app release. heath-engine's commits use Conventional Commits too, and its own notes move from `HEATH.md` to `FORK_README.md`, linked from the top of its README.
 - **Version 16** (14 December 2026, the zoom-out and the 1.0 walk-through after test batch 1's check-ins): scoping a release issue by issue, with a low-hanging and a full version, tiers, filing at the end of each tier, and the work plan in tier order; a feature freeze stops features, not fixes; a review issue's concrete findings become their own issues; messages to others short. Not followed in this round: asked for #178's low-hanging version, the developer said "investigate what it would take", and the assistant started reading the engine's code: the investigation was part of the scope, not an instruction (now written down above).
 - **Version 15** (8 December 2026, after PR #170, 0.3.5, the merge back into `dev`, PR #171, and ace-apps PR #11): issues fixed through `main` are closed by hand, since "Closes" only works on the default branch; new colours are proposed with options and chosen by the developer; the merge back into `dev` can be a fast-forward, starts a pre-release line if `dev` has none, and needs no new review when it brings only reviewed code; a repository without CI is merged once its pull request is open. Not followed in this round: ace-apps PR #11's text wasn't shown before it was opened (the go-ahead covered pushing and merging, but the text should still have been shown), and ace-apps PR #11 (one changed sentence) had no independent review.
