@@ -5,6 +5,8 @@ import type { EnergyResults } from '../../types/energyResults';
 import type { EmbodiedCarbonElement, EmbodiedCarbonResult } from '../../services/EPSMService';
 import { ENERGY_PART_COLOURS, INDICATOR_COLOURS } from '../model/indicatorColours';
 import { MonthlyHeatBalanceChart } from '../MonthlyHeatBalanceChart';
+import { formatDifference, type ComparedResults, type ComparisonOption } from '../../utils/optionComparison';
+import { buildPlanView, planFitScale, type PlanEntry, type PlanView } from '../../utils/planView';
 
 interface DaylightResultsDialogProps {
   isOpen: boolean;
@@ -16,6 +18,15 @@ interface DaylightResultsDialogProps {
   selectedBuildingId?: string;
   onSelectBuildingResult?: (buildingId: string) => void;
   onApplyVisualization: (points: DaylightSensorPoint[], mode: MetricMode) => void;
+  /** The other design options to compare against (#184), each greyed out with its reason when it can't be. */
+  comparisonOptions?: ComparisonOption[];
+  /** The option compared against, or null for none. */
+  comparedOptionId?: string | null;
+  onSelectComparedOption?: (optionId: string | null) => void;
+  /** The compared option's results for this building; undefined if none is chosen or it has none. */
+  compared?: ComparedResults;
+  /** The name of the option whose results are open, for labels when comparing (#184). */
+  currentOptionName?: string;
 }
 
 type MetricMode = 'df' | 'sda';
@@ -30,9 +41,16 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
   availableResults = [],
   selectedBuildingId,
   onSelectBuildingResult,
-  onApplyVisualization
+  onApplyVisualization,
+  comparisonOptions = [],
+  comparedOptionId = null,
+  onSelectComparedOption,
+  compared,
+  currentOptionName,
 }) => {
   const [tab, setTab] = useState<Tab>('overview');
+  // Only without a design history; comparing always has an open option.
+  const currentName = currentOptionName || 'The open option';
   const [mode, setMode] = useState<MetricMode>('df');
   const [showPassingOnly, setShowPassingOnly] = useState(false);
   const [selectedSensorGridIndex, setSelectedSensorGridIndex] = useState(0);
@@ -65,35 +83,33 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
 
   const activeSensorGrid = sensorGrids[Math.min(selectedSensorGridIndex, sensorGrids.length - 1)];
 
-  const floorResultArrays = useMemo(() => {
-    const start = activeSensorGrid.start_sensor_index;
-    const end = start + activeSensorGrid.sensor_count;
+  const floorResultArrays = useMemo(
+    () => floorArraysOf(result, activeSensorGrid),
+    [activeSensorGrid, result]);
 
-    return {
-      dfPoints: result.points.slice(start, end),
-      sdaPoints: result.sdaPoints?.slice(start, end),
-      sdaPassMask: result.sdaPassMask?.slice(start, end)
-    };
-  }, [activeSensorGrid, result.points, result.sdaPoints, result.sdaPassMask]);
-
-  const visiblePointEntries = useMemo(() => {
-    const points = mode === 'sda' && floorResultArrays.sdaPoints
-      ? floorResultArrays.sdaPoints
-      : floorResultArrays.dfPoints;
-    const entries = points.map((point, index) => ({
-      point,
-      pass: floorResultArrays.sdaPassMask?.[index]
-    }));
-
-    return mode === 'sda' && showPassingOnly
-      ? entries.filter(({ pass }) => pass === true)
-      : entries;
-  }, [floorResultArrays, mode, showPassingOnly]);
+  const visiblePointEntries = useMemo(
+    () => floorEntriesOf(floorResultArrays, mode, showPassingOnly),
+    [floorResultArrays, mode, showPassingOnly]);
 
   const visiblePoints = useMemo(
     () => visiblePointEntries.map(({ point }) => point),
     [visiblePointEntries]
   );
+
+  // The compared option's sensors on the same floor; null if it has no such floor (#184).
+  const comparedFloorArrays = useMemo(() => {
+    const other = compared?.daylight;
+    if (!other) return undefined;
+    const grids = other.sensorGrids?.length ? other.sensorGrids : null;
+    const grid = grids
+      ? grids.find(each => each.floor_number === activeSensorGrid.floor_number)
+      : { start_sensor_index: 0, sensor_count: other.points.length };
+    return grid ? floorArraysOf(other, grid) : null;
+  }, [compared, activeSensorGrid]);
+
+  const comparedEntries = useMemo(
+    () => comparedFloorArrays ? floorEntriesOf(comparedFloorArrays, mode, showPassingOnly) : [],
+    [comparedFloorArrays, mode, showPassingOnly]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -106,103 +122,23 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
     onApplyVisualizationRef.current(allFloorPoints, mode);
   }, [isOpen, selectedBuildingId, mode, result]);
 
-  const planView = useMemo(() => {
-    if (visiblePointEntries.length === 0) {
-      return null;
-    }
+  // Side by side, both plans are drawn at the smaller of their scales, so a metre is as long in both.
+  const sharedPlanScale = useMemo(() => {
+    if (comparedEntries.length === 0) return undefined;
+    const scales = [
+      planFitScale(visiblePointEntries, floorResultArrays.dfPoints.length),
+      planFitScale(comparedEntries, comparedFloorArrays?.dfPoints.length ?? 0),
+    ].filter((scale): scale is number => scale !== null);
+    return scales.length ? Math.min(...scales) : undefined;
+  }, [visiblePointEntries, comparedEntries, floorResultArrays.dfPoints.length, comparedFloorArrays]);
 
-    const points = visiblePointEntries.map(({ point }) => point);
-    const minX = Math.min(...points.map((point) => point.x));
-    const maxX = Math.max(...points.map((point) => point.x));
-    const minZ = Math.min(...points.map((point) => point.z));
-    const maxZ = Math.max(...points.map((point) => point.z));
-    const minValue = Math.min(...points.map((point) => point.value));
-    const maxValue = Math.max(...points.map((point) => point.value));
+  const planView = useMemo(
+    () => buildPlanView(visiblePointEntries, mode, floorResultArrays.dfPoints.length, sharedPlanScale),
+    [visiblePointEntries, mode, floorResultArrays.dfPoints.length, sharedPlanScale]);
 
-    const epsilon = 1e-6;
-    const sortedX = [...new Set(points.map((point) => point.x))].sort((a, b) => a - b);
-    const sortedZ = [...new Set(points.map((point) => point.z))].sort((a, b) => a - b);
-
-    const minDelta = (values: number[]): number => {
-      let best = Number.POSITIVE_INFINITY;
-      for (let i = 1; i < values.length; i += 1) {
-        const delta = values[i] - values[i - 1];
-        if (delta > epsilon && delta < best) {
-          best = delta;
-        }
-      }
-      return Number.isFinite(best) ? best : Number.POSITIVE_INFINITY;
-    };
-
-    const spacing = Math.min(minDelta(sortedX), minDelta(sortedZ));
-    const fallbackSpacing = Math.max(
-      (maxX - minX) / Math.max(1, Math.sqrt(floorResultArrays.dfPoints.length)),
-      (maxZ - minZ) / Math.max(1, Math.sqrt(floorResultArrays.dfPoints.length)),
-      0.4
-    );
-    const worldCell = Number.isFinite(spacing) ? Math.max(0.1, spacing * 0.9) : fallbackSpacing;
-
-    const viewSize = 320;
-    const margin = 14;
-    const innerSize = viewSize - margin * 2;
-    const worldWidth = Math.max(maxX - minX, worldCell);
-    const worldHeight = Math.max(maxZ - minZ, worldCell);
-    const scale = Math.min(innerSize / worldWidth, innerSize / worldHeight);
-    const contentWidth = worldWidth * scale;
-    const contentHeight = worldHeight * scale;
-    const offsetX = margin + (innerSize - contentWidth) / 2;
-    const offsetY = margin + (innerSize - contentHeight) / 2;
-    const cellSizePx = Math.max(2, worldCell * scale);
-
-    const getDfColorForAbsoluteValue = (dfPercent: number): string => {
-      const mix = (a: number, b: number, t: number) => Math.round(a + (b - a) * Math.max(0, Math.min(1, t)));
-      const lerp = (from: [number, number, number], to: [number, number, number], t: number) =>
-        `rgb(${mix(from[0], to[0], t)}, ${mix(from[1], to[1], t)}, ${mix(from[2], to[2], t)})`;
-      const v = Math.max(0, dfPercent);
-      if (v < 1) return lerp([30, 58, 138], [29, 78, 216], v);
-      if (v < 2) return lerp([29, 78, 216], [6, 182, 212], v - 1);
-      if (v < 5) return lerp([6, 182, 212], [34, 197, 94], (v - 2) / 3);
-      if (v < 10) return lerp([34, 197, 94], [245, 158, 11], (v - 5) / 5);
-      return lerp([245, 158, 11], [239, 68, 68], Math.min(1, (v - 10) / 5));
-    };
-
-    const getSdaColor = (pass: boolean | undefined, pointValue: number): string => {
-      if (pass === true) {
-        return 'rgb(34, 197, 94)';
-      }
-      if (pass === false) {
-        return 'rgb(239, 68, 68)';
-      }
-      // Fallback uses LEED sDA thresholds (55% nominal, 75% enhanced)
-      const mix = (a: number, b: number, t: number) => Math.round(a + (b - a) * Math.max(0, Math.min(1, t)));
-      const v = Math.max(0, Math.min(100, pointValue));
-      if (v < 55) return `rgb(${mix(239, 249, v / 55)}, ${mix(68, 115, v / 55)}, 22)`;
-      if (v < 75) return `rgb(${mix(249, 34, (v - 55) / 20)}, ${mix(115, 197, (v - 55) / 20)}, ${mix(22, 94, (v - 55) / 20)})`;
-      return `rgb(${mix(34, 21, (v - 75) / 25)}, ${mix(197, 128, (v - 75) / 25)}, ${mix(94, 61, (v - 75) / 25)})`;
-    };
-
-    const cells = visiblePointEntries.map(({ point, pass }) => {
-      const x = offsetX + (point.x - minX) * scale - cellSizePx / 2;
-      const y = offsetY + (maxZ - point.z) * scale - cellSizePx / 2;
-      const color = mode === 'df'
-        ? getDfColorForAbsoluteValue(point.value)
-        : getSdaColor(pass, point.value);
-
-      return {
-        x,
-        y,
-        color
-      };
-    });
-
-    return {
-      viewSize,
-      cellSizePx,
-      minValue,
-      maxValue,
-      cells
-    };
-  }, [visiblePointEntries, mode, floorResultArrays.dfPoints.length]);
+  const comparedPlanView = useMemo(
+    () => buildPlanView(comparedEntries, mode, comparedFloorArrays?.dfPoints.length ?? 0, sharedPlanScale),
+    [comparedEntries, mode, comparedFloorArrays, sharedPlanScale]);
 
   const activeLegendStats = useMemo(() => {
     if (visiblePoints.length === 0) {
@@ -226,6 +162,18 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
   const hasEnergy = energyResults?.status === 'complete' || energyResults?.heatingDemand !== undefined;
   const hasGwp = (energyResults?.globalWarmingPotential ?? 0) > 0;
 
+  // The compared option's name where it has the results to compare, per kind (#184).
+  const otherDaylight = compared?.daylight;
+  const otherEnergy = compared?.energy;
+  const daylightName = otherDaylight ? compared?.name : undefined;
+  const energyName = otherEnergy ? compared?.name : undefined;
+  const otherGwp = otherEnergy?.globalWarmingPotential;
+  const gwpName = otherGwp ? compared?.name : undefined;
+  // A chosen option that has nothing for this building, e.g. after switching buildings.
+  const comparedUnavailable = comparedOptionId && !compared
+    ? comparisonOptions.find(option => option.id === comparedOptionId)
+    : undefined;
+
   const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
     { id: 'daylight', label: 'Daylight', icon: <Sun className="w-3.5 h-3.5" /> },
@@ -234,7 +182,12 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
+      // A press on the backdrop outside the dialog closes it. On press, not click: a drag that starts inside the dialog
+      // (e.g. selecting text) and ends outside must not close it.
+      onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}
+    >
       <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-3xl flex flex-col max-h-[90vh]">
 
         {/* Header */}
@@ -244,6 +197,24 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
             <p className="text-xs text-slate-500 truncate">{buildingName}</p>
           </div>
           <div className="flex items-center gap-2">
+            {comparisonOptions.length > 0 && (
+              <label className="flex items-center gap-1.5 text-xs text-slate-500">
+                Compare with
+                <select
+                  aria-label="Compare with design option"
+                  value={comparedOptionId ?? ''}
+                  onChange={e => onSelectComparedOption?.(e.target.value || null)}
+                  className="text-xs bg-white border border-slate-200 rounded-md px-2 py-1.5 text-slate-700 max-w-[11rem]"
+                >
+                  <option value="">None</option>
+                  {comparisonOptions.map(option => (
+                    <option key={option.id} value={option.id} disabled={Boolean(option.unavailableReason)}>
+                      {option.unavailableReason ? `${option.name} (${option.unavailableReason})` : option.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {availableResults.length > 0 && (
               <select
                 aria-label="Result building"
@@ -285,6 +256,11 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {comparedUnavailable && (
+            <p className="text-xs text-slate-600 bg-slate-50 rounded-md p-2.5 border border-slate-200">
+              Nothing to compare with {comparedUnavailable.name} for this building: {comparedUnavailable.unavailableReason ?? 'no results'}.
+            </p>
+          )}
 
           {/* ── OVERVIEW ── */}
           {tab === 'overview' && (
@@ -300,9 +276,9 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                   >Details →</button>
                 </div>
                 <div className="grid grid-cols-3 gap-2.5">
-                  <KpiCard label="Mean DF" value={`${result.meanDF.toFixed(2)}%`} sub="Daylight Factor" color="text-cyan-700" />
-                  <KpiCard label="sDA" value={`${result.sda.toFixed(1)}%`} sub="300 lux / 50% yr" color={result.sda >= 55 ? 'text-emerald-700' : 'text-rose-600'} />
-                  <KpiCard label="Sensors" value={String(result.points.length)} sub="grid points" />
+                  <KpiCard label="Mean DF" value={`${result.meanDF.toFixed(2)}%`} sub="Daylight Factor" color="text-cyan-700" comparison={compareNumbers(currentName, daylightName, result.meanDF, otherDaylight?.meanDF, 2, '%')} />
+                  <KpiCard label="sDA" value={`${result.sda.toFixed(1)}%`} sub="300 lux / 50% yr" color={result.sda >= 55 ? 'text-emerald-700' : 'text-rose-600'} comparison={compareNumbers(currentName, daylightName, result.sda, otherDaylight?.sda, 1, '%')} />
+                  <KpiCard label="Sensors" value={String(result.points.length)} sub="grid points" comparison={compareNumbers(currentName, daylightName, result.points.length, otherDaylight?.points.length, 0)} />
                 </div>
               </div>
 
@@ -315,9 +291,9 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                 </div>
                 {hasEnergy ? (
                   <div className="grid grid-cols-3 gap-2.5">
-                    <KpiCard label="Heating" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} />
-                    <KpiCard label="Cooling" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} />
-                    <KpiCard label="Total" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} />
+                    <KpiCard label="Heating" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.heatingDemand, otherEnergy?.heatingDemand, 1)} />
+                    <KpiCard label="Cooling" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.coolingDemand, otherEnergy?.coolingDemand, 1)} />
+                    <KpiCard label="Total" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.totalEnergy, otherEnergy?.totalEnergy, 1)} />
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500 bg-slate-50 rounded-md p-2.5 border border-slate-200">
@@ -339,7 +315,7 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                 </div>
                 {hasGwp ? (
                   <div className="grid grid-cols-2 gap-2.5">
-                    <KpiCard label="GWP" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e/m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} />
+                    <KpiCard label="GWP" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e/m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} comparison={compareNumbers(currentName, gwpName, energyResults?.globalWarmingPotential, otherGwp, 1)} />
                     <KpiCard label="Source" value="EPSM" sub="per construction assembly" color="text-slate-600" />
                   </div>
                 ) : (
@@ -396,10 +372,10 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
               )}
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-                <KpiCard label="Sensor Count" value={String(visiblePoints.length)} />
-                <KpiCard label="Mean DF" value={`${result.meanDF.toFixed(2)}%`} color="text-cyan-700" />
-                <KpiCard label="DF Range" value={`${result.minDF?.toFixed(2) ?? '—'}–${result.maxDF?.toFixed(2) ?? '—'}`} />
-                <KpiCard label="sDA 300/50" value={`${result.sda.toFixed(1)}%`} color={result.sda >= 55 ? 'text-emerald-700' : 'text-rose-600'} />
+                <KpiCard label="Sensor Count" value={String(visiblePoints.length)} comparison={comparedFloorArrays ? compareNumbers(currentName, daylightName, visiblePoints.length, comparedEntries.length, 0) : undefined} />
+                <KpiCard label="Mean DF" value={`${result.meanDF.toFixed(2)}%`} color="text-cyan-700" comparison={compareNumbers(currentName, daylightName, result.meanDF, otherDaylight?.meanDF, 2, '%')} />
+                <KpiCard label="DF Range" value={`${result.minDF?.toFixed(2) ?? '—'}–${result.maxDF?.toFixed(2) ?? '—'}`} comparison={daylightName ? { currentName, name: daylightName, value: `${otherDaylight?.minDF?.toFixed(2) ?? '—'}–${otherDaylight?.maxDF?.toFixed(2) ?? '—'}` } : undefined} />
+                <KpiCard label="sDA 300/50" value={`${result.sda.toFixed(1)}%`} color={result.sda >= 55 ? 'text-emerald-700' : 'text-rose-600'} comparison={compareNumbers(currentName, daylightName, result.sda, otherDaylight?.sda, 1, '%')} />
               </div>
 
               {/* Scale bar */}
@@ -430,7 +406,7 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                 )}
               </div>
 
-              {/* Plan view */}
+              {/* Plan view; with a compared option, both plans side by side at one scale (#184) */}
               {planView && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
                   <div className="flex items-center justify-between mb-3">
@@ -441,17 +417,33 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
                         : `Floor ${activeSensorGrid.floor_number}`}
                     </div>
                   </div>
-                  <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
-                    <svg viewBox={`0 0 ${planView.viewSize} ${planView.viewSize}`} className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white">
-                      {planView.cells.map((cell, index) => (
-                        <rect key={index} x={cell.x} y={cell.y} width={planView.cellSizePx} height={planView.cellSizePx} fill={cell.color} opacity={0.95} />
-                      ))}
-                    </svg>
-                    <div className="text-[10px] text-slate-500">
-                      <p>Room range: {planView.minValue.toFixed(2)}–{planView.maxValue.toFixed(2)}{mode === 'df' ? '%' : '%'}</p>
-                      {hasSda && mode === 'sda' && <p className="mt-1">Passing: {passingSensors}/{floorResultArrays.sdaPassMask?.length} ({passingPercentage.toFixed(1)}%)</p>}
+                  {otherDaylight ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <PlanFigure title={currentName} view={planView} passing={hasSda && mode === 'sda' ? `${passingSensors}/${floorResultArrays.sdaPassMask?.length} (${passingPercentage.toFixed(1)}%)` : undefined} />
+                      {comparedPlanView ? (
+                        <PlanFigure title={compared!.name} view={comparedPlanView} passing={hasSda && mode === 'sda' && comparedFloorArrays?.sdaPassMask ? passingText(comparedFloorArrays.sdaPassMask) : undefined} />
+                      ) : (
+                        <div className="text-xs text-slate-500 self-center">
+                          <p className="font-medium text-slate-700 mb-1">{compared!.name}</p>
+                          <p>{comparedFloorArrays === null
+                            ? `${compared!.name} has no ${activeSensorGrid.floor_number === null ? 'such floor' : `floor ${activeSensorGrid.floor_number}`}.`
+                            : 'No sensors to show.'}</p>
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
+                      <svg viewBox={`0 0 ${planView.viewSize} ${planView.viewSize}`} className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white">
+                        {planView.cells.map((cell, index) => (
+                          <rect key={index} x={cell.x} y={cell.y} width={planView.cellSizePx} height={planView.cellSizePx} fill={cell.color} opacity={0.95} />
+                        ))}
+                      </svg>
+                      <div className="text-[10px] text-slate-500">
+                        <p>Room range: {planView.minValue.toFixed(2)}–{planView.maxValue.toFixed(2)}%</p>
+                        {hasSda && mode === 'sda' && <p className="mt-1">Passing: {passingSensors}/{floorResultArrays.sdaPassMask?.length} ({passingPercentage.toFixed(1)}%)</p>}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -463,16 +455,16 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
               {hasEnergy ? (
                 <>
                   <div className="grid grid-cols-3 gap-2.5">
-                    <KpiCard label="Heating Demand" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} />
-                    <KpiCard label="Cooling Demand" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} />
-                    <KpiCard label="Total Energy" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} />
+                    <KpiCard label="Heating Demand" value={energyResults?.heatingDemand != null ? `${energyResults.heatingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.heating.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.heatingDemand, otherEnergy?.heatingDemand, 1)} />
+                    <KpiCard label="Cooling Demand" value={energyResults?.coolingDemand != null ? `${energyResults.coolingDemand.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.cooling.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.coolingDemand, otherEnergy?.coolingDemand, 1)} />
+                    <KpiCard label="Total Energy" value={energyResults?.totalEnergy != null ? `${energyResults.totalEnergy.toFixed(1)}` : '—'} sub="kWh/m²/yr" color={ENERGY_PART_COLOURS.total.textClass} comparison={compareNumbers(currentName, energyName, energyResults?.totalEnergy, otherEnergy?.totalEnergy, 1)} />
                   </div>
 
                   {/* Monthly heat balance chart */}
                   {energyResults?.monthlyHeatBalance ? (
                     <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
                       <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Monthly Heat Balance</p>
-                      <MonthlyHeatBalanceChart data={energyResults.monthlyHeatBalance} />
+                      <MonthlyHeatBalanceChart data={energyResults.monthlyHeatBalance} compareData={otherEnergy?.monthlyHeatBalance} compareName={compared?.name} currentName={currentName} />
                     </div>
                   ) : (
                     energyResults?.heatingDemand != null && energyResults?.coolingDemand != null && (
@@ -519,26 +511,15 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
               {hasGwp ? (
                 <>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <KpiCard label="Embodied Carbon" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e / m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} />
+                    <KpiCard label="Embodied Carbon" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e / m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} comparison={compareNumbers(currentName, gwpName, energyResults?.globalWarmingPotential, otherGwp, 1)} />
                     <KpiCard label="Scope" value="A1–A3" sub="Product &amp; transport stages" color="text-slate-600" />
                   </div>
 
-                  {/* Element breakdown */}
+                  {/* Element breakdown; with a compared option, its values and the differences too (#184) */}
                   {energyResults?.embodiedCarbonBreakdown && (
                     <div className="bg-slate-50 border border-slate-200 rounded-md p-3">
-                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-3">Element Breakdown</p>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                        <span className="text-slate-500">Walls</span>
-                        <ElementGwp breakdown={energyResults.embodiedCarbonBreakdown} element="wall" />
-                        <span className="text-slate-500">Floor slabs</span>
-                        <ElementGwp breakdown={energyResults.embodiedCarbonBreakdown} element="floor" />
-                        <span className="text-slate-500">Roof</span>
-                        <ElementGwp breakdown={energyResults.embodiedCarbonBreakdown} element="roof" />
-                        <span className="text-slate-500">Windows</span>
-                        <ElementGwp breakdown={energyResults.embodiedCarbonBreakdown} element="window" />
-                        <span className="border-t border-slate-200 pt-2 font-medium text-slate-700">Total</span>
-                        <span className={`border-t border-slate-200 pt-2 text-right font-bold ${INDICATOR_COLOURS.embodiedCarbon.textClass}`}>{energyResults.embodiedCarbonBreakdown.total_gwp_kgco2e.toFixed(0)} kg CO₂e</span>
-                      </div>
+                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-3">Element Breakdown <span className="normal-case tracking-normal font-normal">[kg CO₂e]</span></p>
+                      <ElementBreakdownTable breakdown={energyResults.embodiedCarbonBreakdown} compared={gwpName ? { name: gwpName, currentName, breakdown: otherEnergy?.embodiedCarbonBreakdown } : undefined} />
                       {(energyResults.embodiedCarbonBreakdown.elementsWithoutData?.length ?? 0) > 0 && (
                         <p className="mt-3 text-xs text-slate-500">Elements with no data have no GWP value for their construction, so the total leaves them out.</p>
                       )}
@@ -566,20 +547,134 @@ export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
   );
 };
 
-// ── Small helper ──────────────────────────────────────────────────────────────
+// ── Small helpers ─────────────────────────────────────────────────────────────
 
-const KpiCard: React.FC<{ label: string; value: string; sub?: string; color?: string }> = ({
-  label, value, sub, color = 'text-slate-900'
+/** One floor's slice of a daylight result: DF and sDA values per sensor, and which sensors pass sDA. */
+const floorArraysOf = (result: DaylightRunSummary, grid: { start_sensor_index: number; sensor_count: number }) => {
+  const start = grid.start_sensor_index;
+  const end = start + grid.sensor_count;
+  return {
+    dfPoints: result.points.slice(start, end),
+    sdaPoints: result.sdaPoints?.slice(start, end),
+    sdaPassMask: result.sdaPassMask?.slice(start, end),
+  };
+};
+
+/** The sensors a floor plan shows: DF, or sDA with its pass flags, optionally only the passing ones. */
+const floorEntriesOf = (arrays: ReturnType<typeof floorArraysOf>, mode: MetricMode, passingOnly: boolean): PlanEntry[] => {
+  const points = mode === 'sda' && arrays.sdaPoints ? arrays.sdaPoints : arrays.dfPoints;
+  const entries = points.map((point, index) => ({ point, pass: arrays.sdaPassMask?.[index] }));
+  return mode === 'sda' && passingOnly ? entries.filter(({ pass }) => pass === true) : entries;
+};
+
+/** How many sensors pass sDA, e.g. "40/64 (62.5%)". */
+const passingText = (mask: readonly boolean[]) => {
+  const passing = mask.filter(Boolean).length;
+  return `${passing}/${mask.length} (${mask.length ? ((passing / mask.length) * 100).toFixed(1) : '0.0'}%)`;
+};
+
+/** One floor plan with its title and value range, for the side-by-side comparison (#184). */
+const PlanFigure: React.FC<{ title: string; view: PlanView; passing?: string }> = ({ title, view, passing }) => (
+  <figure className="min-w-0">
+    <figcaption className="text-xs font-medium text-slate-700 mb-1.5 truncate" title={title}>{title}</figcaption>
+    <svg viewBox={`0 0 ${view.viewSize} ${view.viewSize}`} className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white">
+      {view.cells.map((cell, index) => (
+        <rect key={index} x={cell.x} y={cell.y} width={view.cellSizePx} height={view.cellSizePx} fill={cell.color} opacity={0.95} />
+      ))}
+    </svg>
+    <div className="text-[10px] text-slate-500 mt-1">
+      <p>Room range: {view.minValue.toFixed(2)}–{view.maxValue.toFixed(2)}%</p>
+      {passing && <p>Passing: {passing}</p>}
+    </div>
+  </figure>
+);
+
+/** The compared option's value and how much it differs from the open option's, for a figure card (#184). */
+interface CardComparison { currentName: string; name: string; value: string; difference?: string }
+
+/**
+ * A card's comparison line from two numbers, or undefined when the compared option lacks the value. `currentName` is
+ * the open option's name and `name` the compared option's.
+ */
+const compareNumbers = (
+  currentName: string, name: string | undefined, current: number | undefined, other: number | undefined, decimals: number, unit = '',
+): CardComparison | undefined =>
+  name !== undefined && other != null
+    ? { currentName, name, value: `${other.toFixed(decimals)}${unit}`, difference: current != null ? formatDifference(other, current, decimals) : undefined }
+    : undefined;
+
+/** "Δ" for a difference between two design options; hovering it says what it's the difference of (#184). */
+const DeltaSign: React.FC<{ comparedName: string; currentName: string }> = ({ comparedName, currentName }) => (
+  <abbr className="cursor-help no-underline" title={`Difference: ${comparedName} minus ${currentName}`}>Δ</abbr>
+);
+
+const KpiCard: React.FC<{ label: string; value: string; sub?: string; color?: string; comparison?: CardComparison }> = ({
+  label, value, sub, color = 'text-slate-900', comparison
 }) => (
   <div className="bg-slate-50 border border-slate-200 rounded-md p-2.5">
     <div className="text-[11px] text-slate-500">{label}</div>
     <div className={`text-base font-semibold ${color}`}>{value}</div>
     {sub && <div className="text-[10px] text-slate-500">{sub}</div>}
+    {comparison && (
+      <div className="mt-1.5 pt-1.5 border-t border-slate-200 text-[10px] text-slate-600">
+        <div className="flex min-w-0 gap-1" title={`${comparison.name}: ${comparison.value}`}>
+          <span className="truncate">{comparison.name}:</span>
+          <span className="shrink-0 whitespace-nowrap">
+            {comparison.value}
+            {comparison.difference && (
+              <> (<DeltaSign comparedName={comparison.name} currentName={comparison.currentName} /> {comparison.difference})</>
+            )}
+          </span>
+        </div>
+      </div>
+    )}
   </div>
 );
 
-/** One element's embodied carbon in the breakdown, or "no data" when its construction has no GWP value (#110). */
-const ElementGwp: React.FC<{ breakdown: EmbodiedCarbonResult; element: EmbodiedCarbonElement }> = ({ breakdown, element }) =>
-  breakdown.elementsWithoutData?.includes(element)
+const ELEMENTS: { element: EmbodiedCarbonElement; label: string }[] = [
+  { element: 'wall', label: 'Walls' },
+  { element: 'floor', label: 'Floor slabs' },
+  { element: 'roof', label: 'Roof' },
+  { element: 'window', label: 'Windows' },
+];
+
+/** One element's embodied carbon in kg CO₂e, or undefined when its construction has no GWP value (#110). */
+const elementGwp = (breakdown: EmbodiedCarbonResult | undefined, element: EmbodiedCarbonElement): number | undefined =>
+  !breakdown || breakdown.elementsWithoutData?.includes(element) ? undefined : breakdown[`${element}_gwp_kgco2e`];
+
+/** A breakdown cell: the value, or "no data". */
+const GwpCell: React.FC<{ value: number | undefined; bold?: boolean }> = ({ value, bold }) =>
+  value === undefined
     ? <span className="text-right italic text-slate-400">no data</span>
-    : <span className="text-right text-slate-700">{breakdown[`${element}_gwp_kgco2e`].toFixed(0)} kg CO₂e</span>;
+    : <span className={`text-right ${bold ? `font-bold ${INDICATOR_COLOURS.embodiedCarbon.textClass}` : 'text-slate-700'}`}>{value.toFixed(0)}</span>;
+
+/** The embodied carbon per element and in total; with a compared option, its values and the differences too (#184). */
+const ElementBreakdownTable: React.FC<{
+  breakdown: EmbodiedCarbonResult;
+  compared?: { name: string; currentName: string; breakdown?: EmbodiedCarbonResult };
+}> = ({ breakdown, compared }) => {
+  const rows = [
+    ...ELEMENTS.map(({ element, label }) => ({ label, current: elementGwp(breakdown, element), other: elementGwp(compared?.breakdown, element), total: false })),
+    { label: 'Total', current: breakdown.total_gwp_kgco2e, other: compared?.breakdown?.total_gwp_kgco2e, total: true },
+  ];
+  return (
+    <div className={`grid ${compared ? 'grid-cols-4' : 'grid-cols-2'} gap-x-4 gap-y-2 text-xs`}>
+      <span />
+      <span className="text-right text-slate-500 truncate" title={compared?.currentName}>{compared?.currentName ?? ''}</span>
+      {compared && <span className="text-right text-slate-500 truncate" title={compared.name}>{compared.name}</span>}
+      {compared && <span className="text-right text-slate-500"><DeltaSign comparedName={compared.name} currentName={compared.currentName} /></span>}
+      {rows.map(row => (
+        <React.Fragment key={row.label}>
+          <span className={row.total ? 'border-t border-slate-200 pt-2 font-medium text-slate-700' : 'text-slate-500'}>{row.label}</span>
+          <span className={row.total ? 'border-t border-slate-200 pt-2 text-right' : 'text-right'}><GwpCell value={row.current} bold={row.total} /></span>
+          {compared && <span className={row.total ? 'border-t border-slate-200 pt-2 text-right' : 'text-right'}><GwpCell value={row.other} bold={row.total} /></span>}
+          {compared && (
+            <span className={`text-right text-slate-700 ${row.total ? 'border-t border-slate-200 pt-2 font-bold' : ''}`}>
+              {row.current !== undefined && row.other !== undefined ? formatDifference(row.other, row.current, 0) : '—'}
+            </span>
+          )}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+};

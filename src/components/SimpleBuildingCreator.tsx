@@ -24,6 +24,7 @@ import type { SunPosition } from '../utils/sunPosition';
 import { BuildingService } from '../services/BuildingService';
 import { addSampleBuilding } from '../utils/addSampleBuilding';
 import { designExplorationService, nextDesignName } from '../services/DesignExplorationService';
+import { comparedResultsOf, comparisonOptions } from '../utils/optionComparison';
 import { daylightApiService } from '../services/DaylightApiService';
 import { readContextShadeMeshes } from '../services/ContextShade';
 import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForResults } from '../services/DaylightVisualizationService';
@@ -89,6 +90,9 @@ export const SimpleBuildingCreator: React.FC = () => {
   const [snapshotProblem, setSnapshotProblem] = useState<string | null>(null);
   const [showDaylightResultsDialog, setShowDaylightResultsDialog] = useState(false);
   const [activeResultsBuildingId, setActiveResultsBuildingId] = useState<string | null>(null);
+  /** The design option the Results Explorer compares against (#184); kept while the dialog is open. */
+  const [comparedOptionId, setComparedOptionId] = useState<string | null>(null);
+  useEffect(() => { if (!showDaylightResultsDialog) setComparedOptionId(null); }, [showDaylightResultsDialog]);
   const [showDevPresets, setShowDevPresets] = useState(false);
   const [devPresetError, setDevPresetError] = useState<string | null>(null);
   const [isSaveAndRunInProgress, setIsSaveAndRunInProgress] = useState(false);
@@ -910,6 +914,13 @@ export const SimpleBuildingCreator: React.FC = () => {
     }
   };
 
+  /** The compared option's results for a building, unless it's the current option or no longer exists (#184). */
+  const comparedResultsFor = (optionId: string | null, buildingId: string) => {
+    const graph = designExplorationService.getGraph();
+    const node = optionId && optionId !== graph.currentNodeId ? graph.nodes.find(each => each.id === optionId) : undefined;
+    return node ? comparedResultsOf(node, buildingId) : undefined;
+  };
+
   const handleSelectBuildingResult = (buildingId: string) => {
     const result = matchingDaylightResults[buildingId];
     if (!result || !scene) {
@@ -1435,6 +1446,11 @@ export const SimpleBuildingCreator: React.FC = () => {
             .map((building) => ({ id: building.id, name: building.name || 'Untitled Building' }))}
           selectedBuildingId={activeResultsBuildingId}
           onSelectBuildingResult={handleSelectBuildingResult}
+          comparisonOptions={comparisonOptions(designExplorationService.getGraph().nodes, designExplorationService.getGraph().currentNodeId, activeResultsBuildingId)}
+          comparedOptionId={comparedOptionId}
+          onSelectComparedOption={setComparedOptionId}
+          compared={comparedResultsFor(comparedOptionId, activeResultsBuildingId)}
+          currentOptionName={designExplorationService.getCurrentNode()?.name}
           onApplyVisualization={(_, mode) => {
             if (!scene) {
               return;

@@ -22,6 +22,16 @@ const makeResult = (overrides: Partial<DaylightRunSummary> = {}): DaylightRunSum
 });
 
 describe('DaylightResultsDialog', () => {
+  it('closes on a press outside the dialog, but not inside it', () => {
+    const handleClose = vi.fn();
+    render(<DaylightResultsDialog isOpen onClose={handleClose} buildingName="Building A" result={makeResult()} onApplyVisualization={() => undefined} />);
+    fireEvent.mouseDown(screen.getByText('Building A'));
+    expect(handleClose).not.toHaveBeenCalled();
+    const backdrop = document.querySelector('.fixed.inset-0') as HTMLElement;
+    fireEvent.mouseDown(backdrop);
+    expect(handleClose).toHaveBeenCalledTimes(1);
+  });
+
   it('renders a result selector when multiple results are available', () => {
     const handleSelect = vi.fn();
 
@@ -116,4 +126,98 @@ describe('DaylightResultsDialog', () => {
     expect(screen.queryByText('Mean DF')).not.toBeInTheDocument();
     expect(screen.getByText(message)).toBeInTheDocument();
   });
+
+  describe('comparing with another design option (#184)', () => {
+    const breakdown = (wall: number) => ({
+      wall_gwp_kgco2e: wall, floor_gwp_kgco2e: 500, roof_gwp_kgco2e: 300, window_gwp_kgco2e: 200,
+      total_gwp_kgco2e: wall + 1000, gwp_kgco2e_per_m2_floor: 10,
+    });
+    const energy = (total: number, wall: number) => ({
+      status: 'complete' as const, heatingDemand: total - 5, coolingDemand: 5, totalEnergy: total,
+      globalWarmingPotential: 10, embodiedCarbonBreakdown: breakdown(wall),
+    });
+    const options = [
+      { id: 'b', name: 'Option B' },
+      { id: 'c', name: 'Option C', unavailableReason: 'no results yet' },
+    ];
+
+    const renderComparing = (compared?: { daylight?: DaylightRunSummary }, extra: Record<string, unknown> = {}) => render(
+      <DaylightResultsDialog
+        isOpen
+        onClose={() => undefined}
+        buildingName="Building A"
+        result={makeResult()}
+        energyResults={energy(45, 1200)}
+        comparisonOptions={options}
+        comparedOptionId={compared ? 'b' : null}
+        onSelectComparedOption={() => undefined}
+        compared={compared && { name: 'Option B', energy: energy(50, 900), ...compared }}
+        currentOptionName="Option A"
+        onApplyVisualization={() => undefined}
+        {...extra}
+      />
+    );
+
+    it('lists the other options, greying out those without results', () => {
+      const handleSelect = vi.fn();
+      renderComparing(undefined, { onSelectComparedOption: handleSelect });
+      const select = screen.getByRole('combobox', { name: /compare with design option/i });
+      expect(screen.getByRole('option', { name: 'Option C (no results yet)' })).toBeDisabled();
+      fireEvent.change(select, { target: { value: 'b' } });
+      expect(handleSelect).toHaveBeenCalledWith('b');
+      fireEvent.change(select, { target: { value: '' } });
+      expect(handleSelect).toHaveBeenCalledWith(null);
+    });
+
+    it("shows the other option's figures and the signed difference", () => {
+      renderComparing({ daylight: makeResult({ sda: 55.5 }) });
+      expect(screen.getAllByText('Option B:').length).toBeGreaterThan(0);
+      expect(screen.getAllByTitle('Difference: Option B minus Option A').length).toBeGreaterThan(0);
+      expect(screen.getByText((_, el) => el?.textContent === '55.5% (Δ −4.5)' && el.tagName === 'SPAN')).toBeInTheDocument();
+      // Total energy: 45 here, 50 there.
+      expect(screen.getAllByText((_, el) => el?.textContent === '50.0 (Δ +5.0)' && el.tagName === 'SPAN').length).toBeGreaterThan(0);
+    });
+
+    it('draws both floor plans side by side', () => {
+      renderComparing({ daylight: makeResult({ points: [{ x: 0, y: 0, z: 0, value: 3 }] }) });
+      fireEvent.click(screen.getByRole('button', { name: /^daylight$/i }));
+      expect(screen.getByText('Option A')).toBeInTheDocument();
+      expect(screen.getByText(/room range: 3\.00–3\.00%/i)).toBeInTheDocument();
+    });
+
+    it('says so when the other option has no floor with the same number', () => {
+      const otherFloor = makeResult({ sensorGrids: [{ ...makeResult().sensorGrids![0], floor_number: 2 }] });
+      renderComparing({ daylight: otherFloor });
+      fireEvent.click(screen.getByRole('button', { name: /^daylight$/i }));
+      expect(screen.getByText('Option B has no floor 1.')).toBeInTheDocument();
+    });
+
+    it("adds the other option's embodied carbon per element and the difference", () => {
+      renderComparing({});
+      fireEvent.click(screen.getByRole('button', { name: /lca/i }));
+      // The table's column header, besides the embodied carbon card.
+      const deltas = screen.getAllByTitle('Difference: Option B minus Option A');
+      expect(deltas).toHaveLength(2);
+      deltas.forEach(delta => expect(delta).toHaveTextContent('Δ'));
+      // Walls: 1200 here, 900 there; total 2200 against 1900.
+      expect(screen.getByText('[kg CO₂e]')).toBeInTheDocument();
+      expect(screen.getAllByText('−300')).toHaveLength(2);
+    });
+
+    it('says when the chosen option has nothing for this building', () => {
+      render(
+        <DaylightResultsDialog
+          isOpen
+          onClose={() => undefined}
+          buildingName="Building A"
+          result={makeResult()}
+          comparisonOptions={[{ id: 'b', name: 'Option B', unavailableReason: "this building isn't in it" }]}
+          comparedOptionId="b"
+          onApplyVisualization={() => undefined}
+        />
+      );
+      expect(screen.getByText("Nothing to compare with Option B for this building: this building isn't in it.")).toBeInTheDocument();
+    });
+  });
 });
+
