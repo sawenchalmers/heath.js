@@ -1446,10 +1446,11 @@ export const SimpleBuildingCreator: React.FC = () => {
             .map((building) => ({ id: building.id, name: building.name || 'Untitled Building' }))}
           selectedBuildingId={activeResultsBuildingId}
           onSelectBuildingResult={handleSelectBuildingResult}
-          comparisonOptions={comparisonOptions(designExplorationService.getGraph().nodes, designExplorationService.getGraph().currentNodeId, activeResultsBuildingId)}
+          // Worked out only while the dialog is open: it checks every option's results.
+          comparisonOptions={showResultsExplorer ? comparisonOptions(designExplorationService.getGraph().nodes, designExplorationService.getGraph().currentNodeId, activeResultsBuildingId) : undefined}
           comparedOptionId={comparedOptionId}
           onSelectComparedOption={setComparedOptionId}
-          compared={comparedResultsFor(comparedOptionId, activeResultsBuildingId)}
+          compared={showResultsExplorer ? comparedResultsFor(comparedOptionId, activeResultsBuildingId) : undefined}
           currentOptionName={designExplorationService.getCurrentNode()?.name}
           onApplyVisualization={(_, mode) => {
             if (!scene) {
