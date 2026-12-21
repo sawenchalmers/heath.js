@@ -185,6 +185,31 @@ describe('ResultsExplorerDialog', () => {
       expect(screen.getByText(/room range: 3\.00–3\.00%/i)).toBeInTheDocument();
     });
 
+    it('shows the Δ per sensor instead of the two plans when ticked, if both have their sensors in the same places', () => {
+      // The open option's single sensor has DF 12 (makeResult); the compared one's, at the same place, 3.
+      const { unmount } = renderComparing({ daylight: makeResult({ points: [{ x: 0, y: 0, z: 0, value: 3 }] }) });
+      fireEvent.click(screen.getByRole('button', { name: /^daylight$/i }));
+      expect(screen.queryByText('Δ: Option B − Option A')).toBeNull();
+      fireEvent.click(screen.getByRole('checkbox', { name: /show δ/i }));
+      expect(screen.getByText('Δ: Option B − Option A')).toBeInTheDocument();
+      expect(screen.getByText('Range: −9.0 to −9.0 %-points')).toBeInTheDocument();
+      expect(screen.queryByText(/room range/i)).toBeNull();
+      unmount();
+
+      renderComparing({ daylight: makeResult({ points: [{ x: 4, y: 0, z: 0, value: 3 }] }) });
+      fireEvent.click(screen.getByRole('button', { name: /^daylight$/i }));
+      expect(screen.getByRole('checkbox', { name: /show δ/i })).toBeDisabled();
+    });
+
+    it('keeps the plans, with a note, when no sensor passes and only passing ones are shown', () => {
+      const failing = { sdaPoints: [{ x: 0, y: 0, z: 0, value: 20 }], sdaPassMask: [false], sda: 0 };
+      render(<ResultsExplorerDialog isOpen onClose={() => undefined} buildingName="Building A" result={makeResult(failing)} onApplyVisualization={() => undefined} />);
+      fireEvent.click(screen.getByRole('button', { name: /^daylight$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /sda/i }));
+      fireEvent.click(screen.getByRole('checkbox', { name: /show passing sensors only/i }));
+      expect(screen.getByText('No sensors on this floor pass sDA.')).toBeInTheDocument();
+    });
+
     it('says so when the other option has no floor with the same number', () => {
       const otherFloor = makeResult({ sensorGrids: [{ ...makeResult().sensorGrids![0], floor_number: 2 }] });
       renderComparing({ daylight: otherFloor });

@@ -24,10 +24,10 @@ const CELL_FILL = 0.9;
 /**
  * Each sensor's cell as four corners in plan, shrunk to CELL_FILL around the sensor. The engine lays its grid along a
  * wall, so on a slanted building the grid is rotated: the cells follow the grid's own axes (as the 3D overlay's do
- * since #113), so the gaps between them run along the grid (#224).
+ * since #113), so the gaps between them run along the grid (#224). `frameEntries` (default `entries`) give the axes.
  */
-const cellCorners = (entries: readonly PlanEntry[], { dx, dz }: CellSize): PlanPoint[][] => {
-  const frame: GridFrame = gridFrameOf(entries.map(({ point }) => point), dx, dz);
+const cellCorners = (entries: readonly PlanEntry[], { dx, dz }: CellSize, frameEntries = entries): PlanPoint[][] => {
+  const frame: GridFrame = gridFrameOf(frameEntries.map(({ point }) => point), dx, dz);
   const halfU = { x: frame.u.x * dx * CELL_FILL / 2, z: frame.u.z * dx * CELL_FILL / 2 };
   const halfV = { x: frame.v.x * dz * CELL_FILL / 2, z: frame.v.z * dz * CELL_FILL / 2 };
   return entries.map(({ point: p }) => [
@@ -52,7 +52,10 @@ const extentOf = (corners: readonly PlanPoint[][]) => {
 const fitScale = (extent: { width: number; height: number }) =>
   INNER_SIZE / Math.max(extent.width, extent.height, 1e-6);
 
-/** Pixels per metre that fit the plan into the view; null without sensors. */
+/**
+ * Pixels per metre that fit the plan into the view; null without sensors. Pass all of a floor's sensors, so the scale
+ * doesn't change when some are hidden.
+ */
 export const planFitScale = (entries: readonly PlanEntry[], cell: CellSize): number | null =>
   entries.length === 0 ? null : fitScale(extentOf(cellCorners(entries, cell)));
 
@@ -80,20 +83,63 @@ const sdaColour = (pass: boolean | undefined, value: number): string => {
   return `rgb(${mix(34, 21, (v - 75) / 25)}, ${mix(197, 128, (v - 75) / 25)}, ${mix(94, 61, (v - 75) / 25)})`;
 };
 
+/** A cell's colour in DF or sDA mode, on the legends' absolute scales. */
+export const metricColour = (mode: 'df' | 'sda') => ({ point, pass }: PlanEntry): string =>
+  mode === 'df' ? dfColour(point.value) : sdaColour(pass, point.value);
+
+/** The Δ map's colours (#184): purple below 0, grey at 0, orange above; chosen 2026-12-21 to clash with neither the DF scale nor sDA's pass and fail. */
+export const DELTA_COLOURS = { negative: '#7b3294', zero: '#e5e7eb', positive: '#e66101' } as const;
+
+/** A hex colour's red, green and blue. */
+const rgbOf = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+
+/** A Δ's colour: from grey at 0 towards purple or orange, reached at `maxAbs` (the largest |Δ| on the map). */
+export const deltaColour = (maxAbs: number) => ({ point }: PlanEntry): string => {
+  const t = maxAbs > 0 ? Math.min(1, Math.abs(point.value) / maxAbs) : 0;
+  const zero = rgbOf(DELTA_COLOURS.zero);
+  const end = rgbOf(point.value < 0 ? DELTA_COLOURS.negative : DELTA_COLOURS.positive);
+  const [r, g, b] = zero.map((channel, k) => Math.round(channel + (end[k] - channel) * t));
+  return `rgb(${r}, ${g}, ${b})`;
+};
+
+/** Where a sensor sits, to the centimetre, for matching two options' sensors. */
+const positionKey = ({ x, z }: { x: number; z: number }) => `${Math.round(x * 100)},${Math.round(z * 100)}`;
+
 /**
- * A floor plan of the sensors' cells, centred in the view, with +z at the top. `scale` (px per metre) defaults to fitting
- * this plan; two plans compared side by side get the smaller of their fit scales, so a metre is as long in both (#184).
- * The colours are absolute, so they mean the same in both plans.
+ * Each sensor's Δ, the compared option's value minus the open option's (#184), at the open option's sensor; null
+ * unless both options have their sensors in the same places on this floor.
+ */
+export const sensorDeltas = (
+  current: readonly DaylightSensorPoint[],
+  compared: readonly DaylightSensorPoint[],
+): DaylightSensorPoint[] | null => {
+  if (current.length === 0 || current.length !== compared.length) return null;
+  const comparedByPosition = new Map(compared.map(point => [positionKey(point), point]));
+  const deltas: DaylightSensorPoint[] = [];
+  for (const point of current) {
+    const other = comparedByPosition.get(positionKey(point));
+    if (!other) return null;
+    deltas.push({ ...point, value: other.value - point.value });
+  }
+  return deltas;
+};
+
+/**
+ * A floor plan of the sensors' cells, centred in the view, with +z at the top, coloured by `colour`.
+ * - `scale` (px per metre) defaults to fitting the plan; two plans compared side by side get the smaller of their fit
+ *   scales, so a metre is as long in both (#184).
+ * - `frame`, all of the floor's sensors, fixes the plan's extent and grid, so hiding some sensors (e.g. sDA's failing
+ *   ones) doesn't move or rescale the rest; it defaults to `entries`.
  */
 export const buildPlanView = (
   entries: readonly PlanEntry[],
-  mode: 'df' | 'sda',
+  colour: (entry: PlanEntry) => string,
   cell: CellSize,
-  scale?: number,
+  { scale, frame = entries }: { scale?: number; frame?: readonly PlanEntry[] } = {},
 ): PlanView | null => {
   if (entries.length === 0) return null;
-  const corners = cellCorners(entries, cell);
-  const extent = extentOf(corners);
+  const corners = cellCorners(entries, cell, frame);
+  const extent = extentOf(frame === entries ? corners : cellCorners(frame, cell));
   const pxPerMetre = scale ?? fitScale(extent);
   const offsetX = MARGIN + (INNER_SIZE - extent.width * pxPerMetre) / 2;
   const offsetY = MARGIN + (INNER_SIZE - extent.height * pxPerMetre) / 2;
@@ -105,9 +151,6 @@ export const buildPlanView = (
     viewSize: VIEW_SIZE,
     minValue,
     maxValue,
-    cells: entries.map(({ point, pass }, k) => ({
-      points: corners[k].map(toPx).join(' '),
-      color: mode === 'df' ? dfColour(point.value) : sdaColour(pass, point.value),
-    })),
+    cells: entries.map((entry, k) => ({ points: corners[k].map(toPx).join(' '), color: colour(entry) })),
   };
 };

@@ -6,7 +6,7 @@ import type { EmbodiedCarbonElement, EmbodiedCarbonResult } from '../../services
 import { ENERGY_PART_COLOURS, INDICATOR_COLOURS } from '../model/indicatorColours';
 import { MonthlyHeatBalanceChart } from '../MonthlyHeatBalanceChart';
 import { formatDifference, type ComparedResults, type ComparisonOption } from '../../utils/optionComparison';
-import { buildPlanView, planFitScale, type PlanEntry, type PlanView } from '../../utils/planView';
+import { buildPlanView, deltaColour, DELTA_COLOURS, metricColour, planFitScale, sensorDeltas, type PlanEntry, type PlanView } from '../../utils/planView';
 import { cellSizeOf } from '../../utils/daylightGrid';
 
 interface ResultsExplorerDialogProps {
@@ -54,6 +54,8 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
   const currentName = currentOptionName || 'The open option';
   const [mode, setMode] = useState<MetricMode>('df');
   const [showPassingOnly, setShowPassingOnly] = useState(false);
+  // The plan's Δ view instead of the two plans side by side (#184).
+  const [showDelta, setShowDelta] = useState(false);
   const [selectedSensorGridIndex, setSelectedSensorGridIndex] = useState(0);
 
   // Stable ref so the effect below doesn't re-fire when the parent re-creates the callback inline
@@ -112,6 +114,22 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
     () => comparedFloorArrays ? floorEntriesOf(comparedFloorArrays, mode, showPassingOnly) : [],
     [comparedFloorArrays, mode, showPassingOnly]);
 
+  // All of each floor's sensors, which frame its plan, so hiding the failing ones doesn't move or rescale it.
+  const floorEntries = useMemo(() => floorEntriesOf(floorResultArrays, mode, false), [floorResultArrays, mode]);
+  const comparedFloorEntries = useMemo(
+    () => comparedFloorArrays ? floorEntriesOf(comparedFloorArrays, mode, false) : [],
+    [comparedFloorArrays, mode]);
+
+  // Δ per sensor, the compared option minus the open one, when both have their sensors in the same places (#184).
+  const deltaEntries = useMemo(() => {
+    if (comparedFloorEntries.length === 0) return null;
+    const deltas = sensorDeltas(floorEntries.map(({ point }) => point), comparedFloorEntries.map(({ point }) => point));
+    return deltas ? deltas.map(point => ({ point })) : null;
+  }, [floorEntries, comparedFloorEntries]);
+  const deltaMaxAbs = useMemo(
+    () => deltaEntries ? deltaEntries.reduce((max, { point }) => Math.max(max, Math.abs(point.value)), 0) : 0,
+    [deltaEntries]);
+
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -129,21 +147,28 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
 
   // Side by side, both plans are drawn at the smaller of their scales, so a metre is as long in both.
   const sharedPlanScale = useMemo(() => {
-    if (comparedEntries.length === 0) return undefined;
+    if (comparedFloorEntries.length === 0) return undefined;
     const scales = [
-      planFitScale(visiblePointEntries, cellSize),
-      planFitScale(comparedEntries, comparedCellSize),
+      planFitScale(floorEntries, cellSize),
+      planFitScale(comparedFloorEntries, comparedCellSize),
     ].filter((scale): scale is number => scale !== null);
     return scales.length ? Math.min(...scales) : undefined;
-  }, [visiblePointEntries, comparedEntries, cellSize, comparedCellSize]);
+  }, [floorEntries, comparedFloorEntries, cellSize, comparedCellSize]);
 
   const planView = useMemo(
-    () => buildPlanView(visiblePointEntries, mode, cellSize, sharedPlanScale),
-    [visiblePointEntries, mode, cellSize, sharedPlanScale]);
+    () => buildPlanView(visiblePointEntries, metricColour(mode), cellSize, { scale: sharedPlanScale, frame: floorEntries }),
+    [visiblePointEntries, mode, cellSize, sharedPlanScale, floorEntries]);
 
   const comparedPlanView = useMemo(
-    () => buildPlanView(comparedEntries, mode, comparedCellSize, sharedPlanScale),
-    [comparedEntries, mode, comparedCellSize, sharedPlanScale]);
+    () => buildPlanView(comparedEntries, metricColour(mode), comparedCellSize, { scale: sharedPlanScale, frame: comparedFloorEntries }),
+    [comparedEntries, mode, comparedCellSize, sharedPlanScale, comparedFloorEntries]);
+
+  // The Δ map uses all sensors and the open option's grid, at the plans' shared scale.
+  const deltaPlanView = useMemo(
+    () => deltaEntries ? buildPlanView(deltaEntries, deltaColour(deltaMaxAbs), cellSize, { scale: sharedPlanScale }) : null,
+    [deltaEntries, deltaMaxAbs, cellSize, sharedPlanScale]);
+  // Only while there's a Δ to show, e.g. not on a floor where the sensors differ.
+  const deltaShown = showDelta && deltaPlanView !== null;
 
   const activeLegendStats = useMemo(() => {
     if (visiblePoints.length === 0) {
@@ -411,38 +436,49 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                 )}
               </div>
 
-              {/* Plan view; with a compared option, both plans side by side at one scale (#184) */}
-              {planView && (
+              {/* Plan view; with a compared option, both plans side by side at one scale, or their Δ (#184) */}
+              {floorEntries.length > 0 && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-sm font-semibold text-slate-800">Plan View {mode === 'df' ? 'DF Heatmap' : 'sDA Map'}</h3>
-                    <div className="text-xs text-slate-500">
-                      {activeSensorGrid.floor_number === null
-                        ? activeSensorGrid.identifier
-                        : `Floor ${activeSensorGrid.floor_number}`}
+                  <div className="flex items-center justify-between gap-3 mb-3">
+                    <h3 className="text-sm font-semibold text-slate-800">Plan View {deltaShown ? 'Δ' : mode === 'df' ? 'DF Heatmap' : 'sDA Map'}</h3>
+                    <div className="flex items-center gap-3 text-xs text-slate-500">
+                      {otherDaylight && (
+                        <label
+                          className={`flex items-center gap-1.5 ${deltaPlanView ? 'cursor-pointer text-slate-600' : 'cursor-not-allowed text-slate-400'}`}
+                          title={deltaPlanView
+                            ? `Difference: ${compared!.name} minus ${currentName}, per sensor`
+                            : 'Difference unavailable: grids differ'}
+                        >
+                          <input type="checkbox" checked={deltaShown} disabled={!deltaPlanView} onChange={e => setShowDelta(e.target.checked)} className="rounded border-slate-300 bg-white" />
+                          Show Δ
+                        </label>
+                      )}
+                      <span>
+                        {activeSensorGrid.floor_number === null
+                          ? activeSensorGrid.identifier
+                          : `Floor ${activeSensorGrid.floor_number}`}
+                      </span>
                     </div>
                   </div>
-                  {otherDaylight ? (
+                  {otherDaylight ? (deltaShown ? (
+                    <DeltaFigure comparedName={compared!.name} currentName={currentName} view={deltaPlanView!} maxAbs={deltaMaxAbs} />
+                  ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <PlanFigure title={currentName} view={planView} passing={hasSda && mode === 'sda' ? `${passingSensors}/${floorResultArrays.sdaPassMask?.length} (${passingPercentage.toFixed(1)}%)` : undefined} />
-                      {comparedPlanView ? (
-                        <PlanFigure title={compared!.name} view={comparedPlanView} passing={hasSda && mode === 'sda' && comparedFloorArrays?.sdaPassMask ? passingText(comparedFloorArrays.sdaPassMask) : undefined} />
+                      {comparedFloorArrays ? (
+                        <PlanFigure title={compared!.name} view={comparedPlanView} passing={hasSda && mode === 'sda' && comparedFloorArrays.sdaPassMask ? passingText(comparedFloorArrays.sdaPassMask) : undefined} />
                       ) : (
                         <div className="text-xs text-slate-500 self-center">
                           <p className="font-medium text-slate-700 mb-1">{compared!.name}</p>
-                          <p>{comparedFloorArrays === null
-                            ? `${compared!.name} has no ${activeSensorGrid.floor_number === null ? 'such floor' : `floor ${activeSensorGrid.floor_number}`}.`
-                            : 'No sensors to show.'}</p>
+                          <p>{`${compared!.name} has no ${activeSensorGrid.floor_number === null ? 'such floor' : `floor ${activeSensorGrid.floor_number}`}.`}</p>
                         </div>
                       )}
                     </div>
-                  ) : (
+                  )) : (
                     <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
-                      <svg viewBox={`0 0 ${planView.viewSize} ${planView.viewSize}`} className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white">
-                        <PlanCells view={planView} />
-                      </svg>
+                      <PlanCanvas view={planView} />
                       <div className="text-[10px] text-slate-500">
-                        <p>Room range: {planView.minValue.toFixed(2)}–{planView.maxValue.toFixed(2)}%</p>
+                        {planView && <p>Room range: {planView.minValue.toFixed(2)}–{planView.maxValue.toFixed(2)}%</p>}
                         {hasSda && mode === 'sda' && <p className="mt-1">Passing: {passingSensors}/{floorResultArrays.sdaPassMask?.length} ({passingPercentage.toFixed(1)}%)</p>}
                       </div>
                     </div>
@@ -585,15 +621,51 @@ const PlanCells: React.FC<{ view: PlanView }> = ({ view }) => (
   </>
 );
 
+/**
+ * The Δ map (#184): each sensor's difference, the compared option minus the open one, in %-points (percentage points), on a scale
+ * from purple through grey (no difference) to orange, symmetric around 0.
+ */
+const DeltaFigure: React.FC<{ comparedName: string; currentName: string; view: PlanView; maxAbs: number }> = ({
+  comparedName, currentName, view, maxAbs,
+}) => (
+  <figure className="min-w-0">
+    <figcaption className="text-xs font-medium text-slate-700 mb-1.5 truncate" title={`Difference: ${comparedName} minus ${currentName}`}>
+      Δ: {comparedName} − {currentName}
+    </figcaption>
+    <PlanCanvas view={view} />
+    <div className="max-w-[320px] mt-1">
+      <div
+        className="h-2 rounded"
+        style={{ background: `linear-gradient(to right, ${DELTA_COLOURS.negative}, ${DELTA_COLOURS.zero}, ${DELTA_COLOURS.positive})` }}
+      />
+      <div className="flex justify-between text-[10px] text-slate-500 mt-0.5">
+        <span>{formatDifference(-maxAbs, 0)} %-points</span>
+        <span>0</span>
+        <span>{formatDifference(maxAbs, 0)} %-points</span>
+      </div>
+      <p className="text-[10px] text-slate-500">Range: {formatDifference(view.minValue, 0)} to {formatDifference(view.maxValue, 0)} %-points</p>
+    </div>
+  </figure>
+);
+
+/** A plan's drawing, or a note in its place when none of its sensors is shown (e.g. none passes sDA). */
+const PlanCanvas: React.FC<{ view: PlanView | null }> = ({ view }) => view ? (
+  <svg viewBox={`0 0 ${view.viewSize} ${view.viewSize}`} className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white">
+    <PlanCells view={view} />
+  </svg>
+) : (
+  <div className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white flex items-center justify-center p-4 text-center text-xs text-slate-500">
+    No sensors on this floor pass sDA.
+  </div>
+);
+
 /** One floor plan with its title and value range, for the side-by-side comparison (#184). */
-const PlanFigure: React.FC<{ title: string; view: PlanView; passing?: string }> = ({ title, view, passing }) => (
+const PlanFigure: React.FC<{ title: string; view: PlanView | null; passing?: string }> = ({ title, view, passing }) => (
   <figure className="min-w-0">
     <figcaption className="text-xs font-medium text-slate-700 mb-1.5 truncate" title={title}>{title}</figcaption>
-    <svg viewBox={`0 0 ${view.viewSize} ${view.viewSize}`} className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white">
-      <PlanCells view={view} />
-    </svg>
+    <PlanCanvas view={view} />
     <div className="text-[10px] text-slate-500 mt-1">
-      <p>Room range: {view.minValue.toFixed(2)}–{view.maxValue.toFixed(2)}%</p>
+      {view && <p>Room range: {view.minValue.toFixed(2)}–{view.maxValue.toFixed(2)}%</p>}
       {passing && <p>Passing: {passing}</p>}
     </div>
   </figure>
