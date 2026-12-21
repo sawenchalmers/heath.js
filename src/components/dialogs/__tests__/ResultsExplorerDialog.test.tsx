@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DaylightResultsDialog } from '../DaylightResultsDialog';
+import { ResultsExplorerDialog } from '../ResultsExplorerDialog';
 import type { DaylightRunSummary } from '../../../types/daylight';
 
 const makeResult = (overrides: Partial<DaylightRunSummary> = {}): DaylightRunSummary => ({
@@ -21,10 +21,10 @@ const makeResult = (overrides: Partial<DaylightRunSummary> = {}): DaylightRunSum
   ...overrides
 });
 
-describe('DaylightResultsDialog', () => {
+describe('ResultsExplorerDialog', () => {
   it('closes on a press outside the dialog, but not inside it', () => {
     const handleClose = vi.fn();
-    render(<DaylightResultsDialog isOpen onClose={handleClose} buildingName="Building A" result={makeResult()} onApplyVisualization={() => undefined} />);
+    render(<ResultsExplorerDialog isOpen onClose={handleClose} buildingName="Building A" result={makeResult()} onApplyVisualization={() => undefined} />);
     fireEvent.mouseDown(screen.getByText('Building A'));
     expect(handleClose).not.toHaveBeenCalled();
     const backdrop = document.querySelector('.fixed.inset-0') as HTMLElement;
@@ -36,7 +36,7 @@ describe('DaylightResultsDialog', () => {
     const handleSelect = vi.fn();
 
     render(
-      <DaylightResultsDialog
+      <ResultsExplorerDialog
         isOpen
         onClose={() => undefined}
         buildingName="Building A"
@@ -89,7 +89,7 @@ describe('DaylightResultsDialog', () => {
     });
 
     render(
-      <DaylightResultsDialog
+      <ResultsExplorerDialog
         isOpen
         onClose={() => undefined}
         buildingName="Building A"
@@ -111,7 +111,7 @@ describe('DaylightResultsDialog', () => {
   it("names the simulated building instead of showing another building's energy and embodied carbon", () => {
     const message = 'Energy was simulated for Building B, not for this building.';
     render(
-      <DaylightResultsDialog
+      <ResultsExplorerDialog
         isOpen
         onClose={() => undefined}
         buildingName="Building A"
@@ -142,7 +142,7 @@ describe('DaylightResultsDialog', () => {
     ];
 
     const renderComparing = (compared?: { daylight?: DaylightRunSummary }, extra: Record<string, unknown> = {}) => render(
-      <DaylightResultsDialog
+      <ResultsExplorerDialog
         isOpen
         onClose={() => undefined}
         buildingName="Building A"
@@ -206,7 +206,7 @@ describe('DaylightResultsDialog', () => {
 
     it('says when the chosen option has nothing for this building', () => {
       render(
-        <DaylightResultsDialog
+        <ResultsExplorerDialog
           isOpen
           onClose={() => undefined}
           buildingName="Building A"

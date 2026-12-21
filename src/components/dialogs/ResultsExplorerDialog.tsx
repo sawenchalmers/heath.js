@@ -8,7 +8,7 @@ import { MonthlyHeatBalanceChart } from '../MonthlyHeatBalanceChart';
 import { formatDifference, type ComparedResults, type ComparisonOption } from '../../utils/optionComparison';
 import { buildPlanView, planFitScale, type PlanEntry, type PlanView } from '../../utils/planView';
 
-interface DaylightResultsDialogProps {
+interface ResultsExplorerDialogProps {
   isOpen: boolean;
   onClose: () => void;
   buildingName: string;
@@ -32,7 +32,7 @@ interface DaylightResultsDialogProps {
 type MetricMode = 'df' | 'sda';
 type Tab = 'overview' | 'daylight' | 'energy' | 'lca';
 
-export const DaylightResultsDialog: React.FC<DaylightResultsDialogProps> = ({
+export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
   isOpen,
   onClose,
   buildingName,
