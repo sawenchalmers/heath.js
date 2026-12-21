@@ -1,39 +1,61 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlanView, planFitScale, type PlanEntry } from '../planView';
 
-/** Sensors on a 1 m grid, `columns` wide and `rows` deep. */
-const grid = (columns: number, rows: number, value = 2): PlanEntry[] =>
-  Array.from({ length: columns * rows }, (_, i) => ({
-    point: { x: i % columns, y: 0, z: Math.floor(i / columns), value },
-  }));
+const METRE = { dx: 1, dz: 1 };
+
+/** Sensors on a 1 m grid, `columns` wide and `rows` deep, turned by `angle` radians. */
+const grid = (columns: number, rows: number, value = 2, angle = 0): PlanEntry[] =>
+  Array.from({ length: columns * rows }, (_, k) => {
+    const i = k % columns, j = Math.floor(k / columns);
+    return { point: { x: i * Math.cos(angle) - j * Math.sin(angle), y: 0, z: i * Math.sin(angle) + j * Math.cos(angle), value } };
+  });
+
+/** A cell's corners in px, as [x, y] pairs. */
+const cornersOf = (points: string) => points.split(' ').map(pair => pair.split(',').map(Number));
+
+/** The length of a cell's first edge, in px. */
+const edgeLength = (points: string) => {
+  const [[x0, y0], [x1, y1]] = cornersOf(points);
+  return Math.hypot(x1 - x0, y1 - y0);
+};
 
 describe('planView', () => {
   it('has no plan or scale without sensors', () => {
-    expect(planFitScale([], 0)).toBeNull();
-    expect(buildPlanView([], 'df', 0)).toBeNull();
+    expect(planFitScale([], METRE)).toBeNull();
+    expect(buildPlanView([], 'df', METRE)).toBeNull();
   });
 
   it('fits a larger plan at a smaller scale', () => {
-    const small = planFitScale(grid(3, 3), 9)!;
-    const large = planFitScale(grid(9, 9), 81)!;
-    expect(large).toBeLessThan(small);
+    expect(planFitScale(grid(9, 9), METRE)!).toBeLessThan(planFitScale(grid(3, 3), METRE)!);
   });
 
   it('draws two plans at a shared scale with cells of the same size (#184)', () => {
     const small = grid(3, 3);
     const large = grid(9, 9);
-    const shared = Math.min(planFitScale(small, 9)!, planFitScale(large, 81)!);
-    const smallView = buildPlanView(small, 'df', 9, shared)!;
-    const largeView = buildPlanView(large, 'df', 81, shared)!;
-    expect(smallView.cellSizePx).toBeCloseTo(largeView.cellSizePx);
+    const shared = Math.min(planFitScale(small, METRE)!, planFitScale(large, METRE)!);
+    const smallView = buildPlanView(small, 'df', METRE, shared)!;
+    const largeView = buildPlanView(large, 'df', METRE, shared)!;
+    expect(edgeLength(smallView.cells[0].points)).toBeCloseTo(edgeLength(largeView.cells[0].points), 1);
     // The smaller plan is centred, so it doesn't fill the view.
-    const xs = smallView.cells.map(c => c.x);
-    expect(Math.min(...xs)).toBeGreaterThan(14);
+    expect(Math.min(...smallView.cells.flatMap(cell => cornersOf(cell.points).map(([x]) => x)))).toBeGreaterThan(14);
+  });
+
+  it('draws a slanted grid as cells along the grid, with thin even gaps between them (#224)', () => {
+    const angle = Math.PI / 7;
+    const view = buildPlanView(grid(4, 3, 2, angle), 'df', METRE)!;
+    const scale = planFitScale(grid(4, 3, 2, angle), METRE)!;
+    // Each cell is 90 % of the grid spacing, not shrunk to a dot.
+    expect(edgeLength(view.cells[0].points)).toBeCloseTo(0.9 * scale, 0);
+    // The gap to the next cell along the grid is the other 10 %, the same at both ends of the shared side.
+    const [, b, c] = cornersOf(view.cells[0].points);
+    const [a1, , , d1] = cornersOf(view.cells[1].points);
+    expect(Math.hypot(a1[0] - b[0], a1[1] - b[1])).toBeCloseTo(0.1 * scale, 0);
+    expect(Math.hypot(d1[0] - c[0], d1[1] - c[1])).toBeCloseTo(0.1 * scale, 0);
   });
 
   it('colours by absolute value, so the same DF has the same colour in both plans', () => {
-    const a = buildPlanView(grid(2, 2, 3), 'df', 4)!;
-    const b = buildPlanView([...grid(2, 2, 3), { point: { x: 5, y: 0, z: 5, value: 12 } }], 'df', 5)!;
+    const a = buildPlanView(grid(2, 2, 3), 'df', METRE)!;
+    const b = buildPlanView([...grid(2, 2, 3), { point: { x: 5, y: 0, z: 5, value: 12 } }], 'df', METRE)!;
     expect(a.cells[0].color).toBe(b.cells[0].color);
   });
 
@@ -41,7 +63,7 @@ describe('planView', () => {
     const view = buildPlanView(
       [{ point: { x: 0, y: 0, z: 0, value: 60 }, pass: true }, { point: { x: 1, y: 0, z: 0, value: 20 }, pass: false }],
       'sda',
-      2,
+      METRE,
     )!;
     expect(view.cells.map(c => c.color)).toEqual(['rgb(34, 197, 94)', 'rgb(239, 68, 68)']);
   });

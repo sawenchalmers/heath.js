@@ -1,4 +1,6 @@
 // The engine's sensor grid as cells, for drawing daylight results as one surface per floor.
+import type { SensorGridConfig } from '../types/daylight';
+
 /** A point in plan: x and z of the scene. */
 export interface PlanPoint { x: number; z: number }
 
@@ -10,6 +12,15 @@ export interface GridCells {
   cells: Array<{ i: number; j: number }>;
   iMin: number; iMax: number; jMin: number; jMax: number;
 }
+
+/** The cell size older results assume, which don't record their sensor grid. */
+const HISTORICAL_CELL_SIZE_METERS = 0.5;
+
+/** A run's sensor cell size in metres along the grid's two axes (`dx` along `u`, `dz` along `v`). */
+export const cellSizeOf = (sensorGrid: SensorGridConfig | undefined) => ({
+  dx: sensorGrid?.x_dim ?? HISTORICAL_CELL_SIZE_METERS,
+  dz: sensorGrid?.y_dim ?? HISTORICAL_CELL_SIZE_METERS,
+});
 
 // How many points the grid's angle is measured from, and how close a neighbour must be to one cell.
 const ANGLE_SAMPLES = 64;

@@ -7,6 +7,7 @@ import { ENERGY_PART_COLOURS, INDICATOR_COLOURS } from '../model/indicatorColour
 import { MonthlyHeatBalanceChart } from '../MonthlyHeatBalanceChart';
 import { formatDifference, type ComparedResults, type ComparisonOption } from '../../utils/optionComparison';
 import { buildPlanView, planFitScale, type PlanEntry, type PlanView } from '../../utils/planView';
+import { cellSizeOf } from '../../utils/daylightGrid';
 
 interface ResultsExplorerDialogProps {
   isOpen: boolean;
@@ -122,23 +123,27 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
     onApplyVisualizationRef.current(allFloorPoints, mode);
   }, [isOpen, selectedBuildingId, mode, result]);
 
+  // Each run's sensor cell size, so the plans' cells tile the floor along the grid (#224).
+  const cellSize = useMemo(() => cellSizeOf(result.sensorGrid), [result.sensorGrid]);
+  const comparedCellSize = useMemo(() => cellSizeOf(compared?.daylight?.sensorGrid), [compared?.daylight?.sensorGrid]);
+
   // Side by side, both plans are drawn at the smaller of their scales, so a metre is as long in both.
   const sharedPlanScale = useMemo(() => {
     if (comparedEntries.length === 0) return undefined;
     const scales = [
-      planFitScale(visiblePointEntries, floorResultArrays.dfPoints.length),
-      planFitScale(comparedEntries, comparedFloorArrays?.dfPoints.length ?? 0),
+      planFitScale(visiblePointEntries, cellSize),
+      planFitScale(comparedEntries, comparedCellSize),
     ].filter((scale): scale is number => scale !== null);
     return scales.length ? Math.min(...scales) : undefined;
-  }, [visiblePointEntries, comparedEntries, floorResultArrays.dfPoints.length, comparedFloorArrays]);
+  }, [visiblePointEntries, comparedEntries, cellSize, comparedCellSize]);
 
   const planView = useMemo(
-    () => buildPlanView(visiblePointEntries, mode, floorResultArrays.dfPoints.length, sharedPlanScale),
-    [visiblePointEntries, mode, floorResultArrays.dfPoints.length, sharedPlanScale]);
+    () => buildPlanView(visiblePointEntries, mode, cellSize, sharedPlanScale),
+    [visiblePointEntries, mode, cellSize, sharedPlanScale]);
 
   const comparedPlanView = useMemo(
-    () => buildPlanView(comparedEntries, mode, comparedFloorArrays?.dfPoints.length ?? 0, sharedPlanScale),
-    [comparedEntries, mode, comparedFloorArrays, sharedPlanScale]);
+    () => buildPlanView(comparedEntries, mode, comparedCellSize, sharedPlanScale),
+    [comparedEntries, mode, comparedCellSize, sharedPlanScale]);
 
   const activeLegendStats = useMemo(() => {
     if (visiblePoints.length === 0) {
@@ -434,9 +439,7 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                   ) : (
                     <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
                       <svg viewBox={`0 0 ${planView.viewSize} ${planView.viewSize}`} className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white">
-                        {planView.cells.map((cell, index) => (
-                          <rect key={index} x={cell.x} y={cell.y} width={planView.cellSizePx} height={planView.cellSizePx} fill={cell.color} opacity={0.95} />
-                        ))}
+                        <PlanCells view={planView} />
                       </svg>
                       <div className="text-[10px] text-slate-500">
                         <p>Room range: {planView.minValue.toFixed(2)}–{planView.maxValue.toFixed(2)}%</p>
@@ -573,14 +576,21 @@ const passingText = (mask: readonly boolean[]) => {
   return `${passing}/${mask.length} (${mask.length ? ((passing / mask.length) * 100).toFixed(1) : '0.0'}%)`;
 };
 
+/** A plan's sensor cells (#224). */
+const PlanCells: React.FC<{ view: PlanView }> = ({ view }) => (
+  <>
+    {view.cells.map((cell, index) => (
+      <polygon key={index} points={cell.points} fill={cell.color} opacity={0.95} />
+    ))}
+  </>
+);
+
 /** One floor plan with its title and value range, for the side-by-side comparison (#184). */
 const PlanFigure: React.FC<{ title: string; view: PlanView; passing?: string }> = ({ title, view, passing }) => (
   <figure className="min-w-0">
     <figcaption className="text-xs font-medium text-slate-700 mb-1.5 truncate" title={title}>{title}</figcaption>
     <svg viewBox={`0 0 ${view.viewSize} ${view.viewSize}`} className="w-full max-w-[320px] aspect-square rounded-md border border-slate-200 bg-white">
-      {view.cells.map((cell, index) => (
-        <rect key={index} x={cell.x} y={cell.y} width={view.cellSizePx} height={view.cellSizePx} fill={cell.color} opacity={0.95} />
-      ))}
+      <PlanCells view={view} />
     </svg>
     <div className="text-[10px] text-slate-500 mt-1">
       <p>Room range: {view.minValue.toFixed(2)}–{view.maxValue.toFixed(2)}%</p>
