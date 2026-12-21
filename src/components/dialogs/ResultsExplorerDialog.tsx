@@ -813,22 +813,23 @@ const ElementBreakdownTable: React.FC<{
   return (
     <>
     {!compared && <p className="mb-3">{ELEMENT_BREAKDOWN_HEADING}</p>}
-    <div className={`grid ${compared ? 'grid-cols-[minmax(0,1fr),auto,auto,auto]' : 'grid-cols-2'} gap-x-4 gap-y-2 text-xs`}>
+    {/* Value columns share the spare width, never narrower than their contents; no column gap, so the Total line is unbroken. */}
+    <div className={`grid ${compared ? 'grid-cols-[minmax(max-content,2fr),repeat(3,minmax(max-content,1fr))]' : 'grid-cols-2'} gap-y-2 text-xs`}>
       {compared && (
         <>
           <span className="mb-1 whitespace-nowrap">{ELEMENT_BREAKDOWN_HEADING}</span>
-          <span className="self-end mb-1 max-w-[8rem] text-right text-slate-500 truncate" title={compared.currentName}>{compared.currentName}</span>
-          <span className="self-end mb-1 max-w-[8rem] text-right text-slate-500 truncate" title={compared.name}>{compared.name}</span>
-          <span className="self-end mb-1 text-right text-slate-500"><DeltaSign comparedName={compared.name} currentName={compared.currentName} /></span>
+          <span className="self-end mb-1 pl-4 max-w-[8rem] justify-self-end text-right text-slate-500 truncate" title={compared.currentName}>{compared.currentName}</span>
+          <span className="self-end mb-1 pl-4 max-w-[8rem] justify-self-end text-right text-slate-500 truncate" title={compared.name}>{compared.name}</span>
+          <span className="self-end mb-1 pl-4 text-right text-slate-500"><DeltaSign comparedName={compared.name} currentName={compared.currentName} /></span>
         </>
       )}
       {rows.map(row => (
         <React.Fragment key={row.label}>
           <span className={row.total ? 'border-t border-slate-200 pt-2 font-medium text-slate-700' : 'text-slate-500'}>{row.label}</span>
-          <span className={row.total ? 'border-t border-slate-200 pt-2 text-right' : 'text-right'}><GwpCell value={row.current} bold={row.total} /></span>
-          {compared && <span className={row.total ? 'border-t border-slate-200 pt-2 text-right' : 'text-right'}><GwpCell value={row.other} bold={row.total} /></span>}
+          <span className={row.total ? 'border-t border-slate-200 pt-2 pl-4 text-right' : 'pl-4 text-right'}><GwpCell value={row.current} bold={row.total} /></span>
+          {compared && <span className={row.total ? 'border-t border-slate-200 pt-2 pl-4 text-right' : 'pl-4 text-right'}><GwpCell value={row.other} bold={row.total} /></span>}
           {compared && (
-            <span className={`text-right text-slate-700 ${row.total ? 'border-t border-slate-200 pt-2 font-bold' : ''}`}>
+            <span className={`pl-4 text-right text-slate-700 ${row.total ? 'border-t border-slate-200 pt-2 font-bold' : ''}`}>
               {row.current !== undefined && row.other !== undefined ? formatDifference(row.other, row.current, 0) : '—'}
             </span>
           )}
