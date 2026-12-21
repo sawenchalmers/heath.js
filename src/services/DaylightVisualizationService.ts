@@ -4,9 +4,7 @@ import {
   DaylightRunSummary,
   DaylightSensorPoint,
 } from '../types/daylight';
-import { cellsOf, cellTexels, cellUV, gridFrameOf, type CellTexels, type GridFrame, type PlanPoint } from '../utils/daylightGrid';
-
-const HISTORICAL_CELL_SIZE_METERS = 0.5;
+import { cellSizeOf, cellsOf, cellTexels, cellUV, gridFrameOf, type CellTexels, type GridFrame, type PlanPoint } from '../utils/daylightGrid';
 
 /**
  * Preserve each result's backend point order and exact submitted grid dimensions.
@@ -26,10 +24,11 @@ export const getOverlayDatasetsForResults = (
     if (points.length === 0) return [];
 
     const outline = outlines?.[buildingId];
+    const { dx, dz } = cellSizeOf(result.sensorGrid);
     return [{
       points,
-      cellSizeX: result.sensorGrid?.x_dim ?? HISTORICAL_CELL_SIZE_METERS,
-      cellSizeZ: result.sensorGrid?.y_dim ?? HISTORICAL_CELL_SIZE_METERS,
+      cellSizeX: dx,
+      cellSizeZ: dz,
       ...(outline && outline.length >= 3 ? { outline } : {}),
     }];
   });
