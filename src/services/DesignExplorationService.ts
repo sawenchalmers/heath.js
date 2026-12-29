@@ -57,7 +57,6 @@ export class DesignExplorationService {
   // Generate baseline metrics — GWP and energy are computed elsewhere; SDA starts at 0
   private generateBaseMetrics(): DesignMetrics {
     return {
-      globalWarmingPotential: 0,
       spatialDaylightAutonomy: 0,
     };
   }

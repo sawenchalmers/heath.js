@@ -212,7 +212,7 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
     : 0;
 
   const hasEnergy = energyResults?.status === 'complete' || energyResults?.heatingDemand !== undefined;
-  const hasGwp = (energyResults?.globalWarmingPotential ?? 0) > 0;
+  const hasGwp = energyResults?.globalWarmingPotential !== undefined;
 
   // The compared option's name where it has the results to compare, per kind (#184).
   const otherDaylight = compared?.daylight;
@@ -221,7 +221,7 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
   const comparedDaylightName = otherDaylight ? compared?.name : undefined;
   const comparedEnergyName = otherEnergy ? compared?.name : undefined;
   const otherGwp = otherEnergy?.globalWarmingPotential;
-  const comparedGwpName = otherGwp ? compared?.name : undefined;
+  const comparedGwpName = otherGwp !== undefined ? compared?.name : undefined;
   // A chosen option that has nothing for this building, e.g. after switching buildings.
   const comparedUnavailable = comparedOptionId && !compared
     ? comparisonOptions.find(option => option.id === comparedOptionId)
@@ -369,7 +369,7 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                 {hasGwp ? (
                   <div className="grid grid-cols-2 gap-2.5">
                     <KpiCard label="GWP" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e/m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} comparison={cardComparisonOf(currentName, comparedGwpName, energyResults?.globalWarmingPotential, otherGwp, 1)} />
-                    <KpiCard label="Source" value="EPSM" sub="per construction assembly" color="text-slate-600" />
+                    <KpiCard label="Source" value="EPSM" sub="custom constructions: user-defined" color="text-slate-600" />
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500 bg-slate-50 rounded-md p-2.5 border border-slate-200">
@@ -615,7 +615,7 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
 
                   <div className="bg-slate-50 border border-slate-200 rounded-md p-3 space-y-1.5 text-xs text-slate-500">
                     <p className="font-medium text-slate-700 mb-1">Methodology</p>
-                    <p>GWP computed client-side from <span className="text-slate-900">EPSM</span> pre-computed <code className="text-slate-700 bg-slate-100 px-1 rounded">gwp_kgco2e_per_m²</code> × element surface area.</p>
+                    <p>GWP computed client-side from <span className="text-slate-900">EPSM</span> pre-computed <code className="text-slate-700 bg-slate-100 px-1 rounded">gwp_kgco2e_per_m²</code>, or the user-defined value for custom constructions, × element surface area.</p>
                     <p className="text-slate-500">Σ (gwp/m² × element area) / total floor area</p>
                   </div>
                 </>

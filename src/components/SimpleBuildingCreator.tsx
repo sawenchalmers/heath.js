@@ -549,11 +549,9 @@ export const SimpleBuildingCreator: React.FC = () => {
       globalWarmingPotential: (() => {
         try {
           const epsmOpts = getCachedEPSMOptions();
-          if (!epsmOpts) return 0;
-          const gwp = computePortfolioEmbodiedCarbon(epsmOpts, snapshotBuildings);
-          return gwp ?? 0;
+          return epsmOpts ? computePortfolioEmbodiedCarbon(epsmOpts, snapshotBuildings) : undefined;
         } catch {
-          return 0;
+          return undefined;
         }
       })()
     };
@@ -784,7 +782,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const node = runNodeIsOpen() ? designExplorationService.getGraph().nodes.find(n => n.id === runNodeId) : undefined;
     if (node && energySettled.status === 'fulfilled') {
       const { result: energyResult, constructions } = energySettled.value;
-      const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, targetBuilding, constructions) : { gwp: 0, breakdown: null };
+      const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, targetBuilding, constructions) : { gwp: undefined, breakdown: null };
       designExplorationService.updateNode(node.id, {
         energyRun: {
           status: 'complete', buildingId: targetBuilding.id, stage: undefined, inputFingerprint: createEnergyInputFingerprint(targetBuilding, runSnapshot),
@@ -794,7 +792,7 @@ export const SimpleBuildingCreator: React.FC = () => {
           heatingDemand: energyResult.heating_demand_kwh_m2,
           coolingDemand: energyResult.cooling_demand_kwh_m2,
           totalEnergy: energyResult.total_energy_kwh_m2,
-          ...(gwp > 0 ? { globalWarmingPotential: gwp } : {}),
+          ...(gwp !== undefined ? { globalWarmingPotential: gwp } : {}),
           ...(breakdown ? { embodiedCarbonBreakdown: breakdown } : {}),
         },
       });
@@ -1414,7 +1412,7 @@ export const SimpleBuildingCreator: React.FC = () => {
                 }),
               },
             });
-            const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, building, constructions) : { gwp: 0, breakdown: null };
+            const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, building, constructions) : { gwp: undefined, breakdown: null };
             writeRerunNode({
               energyRun: {
                 status: 'complete',
@@ -1426,7 +1424,7 @@ export const SimpleBuildingCreator: React.FC = () => {
                 heatingDemand: result.heating_demand_kwh_m2,
                 coolingDemand: result.cooling_demand_kwh_m2,
                 totalEnergy:   result.total_energy_kwh_m2,
-                ...(gwp > 0 ? { globalWarmingPotential: gwp } : {}),
+                ...(gwp !== undefined ? { globalWarmingPotential: gwp } : {}),
                 ...(breakdown ? { embodiedCarbonBreakdown: breakdown } : {}),
               }
             });

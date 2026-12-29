@@ -225,7 +225,7 @@ export function embodiedCarbonOfBuilding(
   options: EPSMConstructionOptions,
   building: BuildingModel,
   constructions: ResolvedEnergyConstructions
-): { gwp: number; breakdown: EmbodiedCarbonResult | null } {
+): { gwp: number | undefined; breakdown: EmbodiedCarbonResult | null } {
   const resolved = {
     ...building,
     wall_construction: constructions.wall,
@@ -236,7 +236,7 @@ export function embodiedCarbonOfBuilding(
   const wallArea = building.metrics.perimeter * building.metrics.totalHeight;
   const windowArea = wallArea * (building.window_to_wall_ratio ?? DEFAULT_FACADE_PARAMETERS.wwr);
   return {
-    gwp: computePortfolioEmbodiedCarbon(options, [resolved]) ?? 0,
+    gwp: computePortfolioEmbodiedCarbon(options, [resolved]),
     breakdown: calculateEmbodiedCarbon(options, constructions, {
       wallArea, windowArea, floorArea: building.metrics.grossFloorArea, roofArea: building.metrics.footprintArea,
     }),
@@ -247,7 +247,7 @@ export function embodiedCarbonOfBuilding(
  * Compute total embodied carbon for a portfolio of buildings.
  * Sums GWP across all buildings and normalises by total floor area.
  *
- * Returns kg CO₂e/m² (floor area), or null if EPSM data isn't loaded yet.
+ * Returns kg CO₂e/m² (floor area), which can be 0 or negative, or undefined when no construction has a GWP.
  */
 export function computePortfolioEmbodiedCarbon(
   options: EPSMConstructionOptions,
@@ -263,11 +263,10 @@ export function computePortfolioEmbodiedCarbon(
     roof_construction?: Construction;
     window_construction?: Construction;
   }>
-): number | null {
-  if (!options || buildings.length === 0) return null;
-
+): number | undefined {
   let totalGwp = 0;
   let totalFloorArea = 0;
+  let hasData = false;
 
   for (const b of buildings) {
     const floors        = b.floors ?? 1;
@@ -299,10 +298,12 @@ export function computePortfolioEmbodiedCarbon(
     if (result) {
       totalGwp       += result.total_gwp_kgco2e;
       totalFloorArea += floorArea;
+      const elementsWithArea = [wallArea - windowArea, floorArea, roofArea, windowArea].filter(area => area > 0);
+      if ((result.elementsWithoutData?.length ?? 0) < elementsWithArea.length) hasData = true;
     }
   }
 
-  return totalFloorArea > 0 ? totalGwp / totalFloorArea : 0;
+  return hasData && totalFloorArea > 0 ? totalGwp / totalFloorArea : undefined;
 }
 
 /** The building's construction, or the name of the first EPSM construction of that kind when it is missing or a "Default …" placeholder. */

@@ -5,8 +5,8 @@ import { MonthlyHeatBalance } from '../services/EnergyApiService';
 import type { SessionRun } from '../services/SessionFormat';
 
 export interface DesignMetrics {
-  /** Embodied carbon (A1–A3) — kg CO₂e/m² floor area, computed client-side from EPSM */
-  globalWarmingPotential: number;
+  /** Embodied carbon (A1–A3) — kg CO₂e/m² floor area, computed client-side from EPSM; undefined until computed, or without data */
+  globalWarmingPotential?: number;
   /** Per-element breakdown from EPSM — stored alongside globalWarmingPotential */
   embodiedCarbonBreakdown?: EmbodiedCarbonResult;
   /** Spatial daylight autonomy % — from daylight sim */

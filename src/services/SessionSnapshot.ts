@@ -174,7 +174,7 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
   const toNode = (node: SessionNode): DesignNode => ({
     id: node.id, name: node.name ?? 'Design option', timestamp: new Date(node.createdAt ?? session.savedAt),
     buildings: toBuildings(node.buildings),
-    metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 },
+    metrics: { spatialDaylightAutonomy: 0 },
     ...(node.parentId ? { parentId: node.parentId } : {}),
     ...(node.run ? { previousRun: node.run } : {}),
   });
@@ -185,7 +185,7 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
     // Under an id no option uses.
     let id = 'baseline';
     for (let k = 2; nodes.some(node => node.id === id); k++) id = `baseline-${k}`;
-    nodes.unshift({ id, name: 'Baseline', timestamp: new Date(session.savedAt), buildings: [], metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0 } });
+    nodes.unshift({ id, name: 'Baseline', timestamp: new Date(session.savedAt), buildings: [], metrics: { spatialDaylightAutonomy: 0 } });
     currentNodeId = id;
   }
   const drafts: DesignDraft[] = all

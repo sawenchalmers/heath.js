@@ -178,6 +178,11 @@ describe('ResultsExplorerDialog', () => {
       expect(screen.getAllByText((_, el) => el?.textContent === '50.0 (Δ +5.0)' && el.tagName === 'SPAN').length).toBeGreaterThan(0);
     });
 
+    it.each([0, -57.6])('shows an embodied carbon of %s as a result', globalWarmingPotential => {
+      renderComparing(undefined, { energyResults: { ...energy(45, 1200), globalWarmingPotential } });
+      expect(screen.getByText(globalWarmingPotential.toFixed(1))).toBeInTheDocument();
+    });
+
     it('draws both floor plans side by side', () => {
       renderComparing({ daylight: makeResult({ points: [{ x: 0, y: 0, z: 0, value: 3 }] }) });
       fireEvent.click(screen.getByRole('button', { name: /^daylight$/i }));

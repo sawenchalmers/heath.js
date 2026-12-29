@@ -232,7 +232,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       const sdaStr  = isDraft || sdaState === 'not run' ? empty : sdaState === 'complete' ? `${sda.toFixed(1)}%` : sdaState;
       const enrgStr = isDraft || energyState === 'not run' ? empty
         : energyState === 'complete' ? (enrg != null ? `${fmt(enrg)} kWh` : empty) : energyState;
-      const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
+      const gwpStr  = !isDraft && gwp !== undefined ? `${fmt(gwp)} kg/m²`     : empty;
 
       const metricRows = [
         { label: 'sDA', value: sdaStr, colours: INDICATOR_COLOURS.daylight, tooltip: 'Spatial daylight autonomy — higher is better' },
@@ -402,7 +402,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   <div className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-2 items-start">
                     <span className="text-[11px] text-slate-500">Embodied Carbon:</span>
                     <span className={`text-[11px] font-semibold ${INDICATOR_COLOURS.embodiedCarbon.textClass} text-right break-words`}>
-                      {selectedNode.metrics.globalWarmingPotential > 0
+                      {selectedNode.metrics.globalWarmingPotential !== undefined
                         ? `${selectedNode.metrics.globalWarmingPotential.toFixed(1)} kg CO₂e/m²`
                         : <span className="text-slate-400 italic">not computed</span>
                       }
