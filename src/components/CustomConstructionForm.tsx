@@ -102,7 +102,7 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
       <div className="grid grid-cols-2 gap-x-2">
         {numberField('uValue', 'U-value [W/m²K]', EXPLANATIONS.uValue)}
         {isWindow
-          ? numberField('gValue', 'g-value [0.0–1.0]', EXPLANATIONS.gValue)
+          ? numberField('gValue', 'g-value [–]', EXPLANATIONS.gValue)
           : <label className="block space-y-1" title={EXPLANATIONS.thermalMass}>
             <span className={labelClass}>Thermal mass</span>
             <select className={inputClass} value={thermalMass} onChange={event => setThermalMass(event.target.value as ThermalMass)}>

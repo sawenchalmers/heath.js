@@ -18,7 +18,7 @@ const OPAQUE_LIMITS: Limits = {
 };
 const WINDOW_LIMITS: Limits = {
   uValue: { min: 0.3, max: 6, required: true, label: 'U-value' },
-  gValue: { min: 0.05, max: 0.95, required: true, label: 'g-value' },
+  gValue: { min: 0.05, max: 0.9, required: true, label: 'g-value' },
   gwp: GWP_LIMIT,
 };
 

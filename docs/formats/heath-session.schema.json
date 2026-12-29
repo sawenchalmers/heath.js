@@ -63,7 +63,7 @@
           "properties": {
             "name": { "type": "string", "minLength": 1 },
             "uValue": { "type": "number", "minimum": 0.3, "maximum": 6, "description": "W/m²K." },
-            "gValue": { "type": "number", "minimum": 0.05, "maximum": 0.95 },
+            "gValue": { "type": "number", "minimum": 0.05, "maximum": 0.9 },
             "gwp": { "type": "number", "minimum": -10000, "maximum": 10000, "description": "kg CO₂e/m²." }
           }
         }
