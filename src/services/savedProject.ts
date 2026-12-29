@@ -35,7 +35,7 @@ export const createSavedProject = (
       lookupWorked = true;
       return saved;
     },
-    /** Save `session` as the user's project. Ignored before the lookup worked (Run is disabled then). */
+    /** Save `session` as the user's project. Ignored before the lookup worked; a notice has told the user if it failed. */
     save: (session: HeathSession): void => {
       if (!lookupWorked) return;
       try {

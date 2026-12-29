@@ -457,7 +457,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   /**
    * Open the saved project when the app opens, like a snapshot but without an undo step back to an empty scene, and
-   * framed from the default view: the saved view is from the last run, not from when the user left.
+   * framed from the default view: the saved view is from the last save, not from when the user left.
    */
   const continueProject = (saved: SavedProject) => {
     try {
