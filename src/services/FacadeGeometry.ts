@@ -58,9 +58,16 @@ export const clampWwr = (value: number | undefined): number => {
   return Math.max(0, Math.min(MAX_WWR, resolved));
 };
 
-export const getBuildingFacadeParameters = (building: BuildingModel): FacadeParameters => ({
+/** The wall's thickness in metres: a custom construction's own (#110), or 0.30 m for the default constructions. */
+const wallThicknessOf = ({ wall_construction: wall }: Pick<BuildingModel, 'wall_construction'>): number =>
+  typeof wall === 'object' && wall.thicknessMm !== undefined ? wall.thicknessMm / 1000 : DEFAULT_FACADE_PARAMETERS.wallThickness;
+
+export const getBuildingFacadeParameters = (
+  building: Pick<BuildingModel, 'window_to_wall_ratio' | 'window_overhang' | 'window_overhang_depth' | 'wall_construction'>,
+): FacadeParameters => ({
   ...DEFAULT_FACADE_PARAMETERS,
   wwr: clampWwr(building.window_to_wall_ratio),
+  wallThickness: wallThicknessOf(building),
   additionalHorizontalShadingDepth: building.window_overhang
     ? (building.window_overhang_depth ?? 0)
     : 0

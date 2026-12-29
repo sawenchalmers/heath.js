@@ -4,7 +4,7 @@ import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
 import { BUILDING_PROGRAMS, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, STRUCTURAL_SYSTEMS, type ConstructionElement, type CustomConstruction } from '../types/building';
 import { EXPLANATIONS } from '../config/explanations';
-import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
+import { DEFAULT_FACADE_PARAMETERS, getBuildingFacadeParameters } from '../services/FacadeGeometry';
 import { constructionProperties, getEPSMConstructionOptions, type ConstructionOption, type ConstructionProperties, type EPSMConstructionOptions } from '../services/EPSMService';
 import { CONSTRUCTION_ELEMENTS, type CustomConstructionLists } from '../services/CustomConstructions';
 import { CustomConstructionForm } from './CustomConstructionForm';
@@ -106,6 +106,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
   }, []);
 
   const metrics = useMemo(() => calculateBuildingMetrics(draft.points, draft.floors, draft.floorHeight), [draft.points, draft.floors, draft.floorHeight]);
+  const wallThickness = getBuildingFacadeParameters(draft).wallThickness;
   const footprintError = useMemo(() => validateFootprint(draft.points), [draft.points]);
   const inputClass = 'h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[12px] text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
@@ -182,8 +183,8 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
           <Section title="Façade" open={open.facade} onToggle={() => toggle('facade')}>
             <Field label={`Window-to-wall ratio · ${Math.round((draft.window_to_wall_ratio ?? DEFAULT_FACADE_PARAMETERS.wwr) * 100)}%`}><input aria-label="Window-to-wall ratio" type="range" min="0" max="0.95" step="0.01" value={draft.window_to_wall_ratio} onChange={event => onChange({ ...draft, window_to_wall_ratio: Number(event.target.value) })} className="model-range w-full" /></Field>
             <label className="flex items-center gap-2 text-[11px] text-slate-700"><input type="checkbox" checked={draft.window_overhang ?? false} onChange={event => onChange({ ...draft, window_overhang: event.target.checked })} /> Additional window overhang</label>
-            {draft.window_overhang && <Field label={`Additional depth · ${(draft.window_overhang_depth ?? 0).toFixed(2)} m (total ${((draft.window_overhang_depth ?? 0) + DEFAULT_FACADE_PARAMETERS.wallThickness).toFixed(2)} m)`}><input aria-label="Additional overhang depth" type="range" min="0" max="2" step="0.05" value={draft.window_overhang_depth ?? 0} onChange={event => onChange({ ...draft, window_overhang_depth: Number(event.target.value) })} className="model-range w-full" /></Field>}
-            <p className="text-[10px] leading-4 text-slate-500">A {DEFAULT_FACADE_PARAMETERS.wallThickness.toFixed(2)} m wall-thickness overhang and side fins are always included.</p>
+            {draft.window_overhang && <Field label={`Additional depth · ${(draft.window_overhang_depth ?? 0).toFixed(2)} m (total ${((draft.window_overhang_depth ?? 0) + wallThickness).toFixed(2)} m)`}><input aria-label="Additional overhang depth" type="range" min="0" max="2" step="0.05" value={draft.window_overhang_depth ?? 0} onChange={event => onChange({ ...draft, window_overhang_depth: Number(event.target.value) })} className="model-range w-full" /></Field>}
+            <p className="text-[10px] leading-4 text-slate-500">A {wallThickness.toFixed(2)} m wall-thickness overhang and side fins are always included.</p>
           </Section>
 
           <Section title="Constructions" open={open.constructions} onToggle={() => toggle('constructions')}>

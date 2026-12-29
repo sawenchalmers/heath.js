@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BuildingModel, CustomConstruction } from '../../types/building';
+import { daylightApiService } from '../DaylightApiService';
 import { EnergyApiService } from '../EnergyApiService';
 import { embodiedCarbonOfBuilding, resolveEnergyConstructions, type EPSMConstructionOptions } from '../EPSMService';
 import { customConstructionsOf, replaceCustomConstruction } from '../CustomConstructions';
-import { createEnergyInputFingerprint } from '../SimulationFingerprint';
+import { createDaylightInputFingerprint, createEnergyInputFingerprint } from '../SimulationFingerprint';
 
 const wall: CustomConstruction = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light', gwp: 10 };
 const window: CustomConstruction = { name: 'Glass', uValue: 0.7, gValue: 0.5 };
@@ -23,6 +24,13 @@ describe('custom constructions', () => {
     expect(request.energy.constructions).toEqual({
       wall: { u_value_w_m2k: 0.12, heat_capacity_kj_m2k: 20 }, floor: 'F', roof: 'R', window: { u_value_w_m2k: 0.7, g_value: 0.5 },
     });
+  });
+
+  it("give the wall's thickness to both studies, so changing it puts the daylight result out of date", () => {
+    const thinner = { ...building, wall_construction: { ...wall, thicknessMm: 200 } };
+    expect(new EnergyApiService('http://engine').buildEnergyRequest(building, { constructions }).room.wall_thickness).toBe(0.45);
+    expect(daylightApiService.buildRequestFromBuilding(thinner).room.wall_thickness).toBe(0.2);
+    expect(createDaylightInputFingerprint(thinner, [thinner])).not.toBe(createDaylightInputFingerprint(building, [building]));
   });
 
   it("say so when the engine doesn't support them yet", async () => {
