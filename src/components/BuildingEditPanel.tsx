@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
@@ -96,6 +96,12 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
   const [open, setOpen] = useState({ identity: false, massing: false, facade: false, constructions: false, program: false, systems: false });
   /** The custom construction form that's open: for which element, and whether it edits the current one or makes a new one. */
   const [constructionForm, setConstructionForm] = useState<{ element: ConstructionElement; editing: boolean } | null>(null);
+  const constructionMenus = useRef<Partial<Record<ConstructionElement, HTMLSelectElement | null>>>({});
+  /** Close the form and move the focus to its menu, so the keyboard stays in the panel and Backspace can't delete the building. */
+  const closeConstructionForm = (element: ConstructionElement) => {
+    constructionMenus.current[element]?.focus();
+    setConstructionForm(null);
+  };
   const [epsm, setEpsm] = useState<EPSMConstructionOptions | null>(null);
 
   useEffect(() => {
@@ -129,7 +135,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
       <aside aria-label="Building inspector" onPointerDownCapture={e => { if ((e.target as HTMLInputElement).type === 'range') editor?.beginProperty(); }}
         onPointerUpCapture={e => { if ((e.target as HTMLInputElement).type === 'range') commit(); }}
         onBlurCapture={e => { if ((e.target as HTMLElement).matches('input,textarea')) commit(); }}
-        onKeyDownCapture={e => { if (e.key === 'Enter' && (e.target as HTMLElement).matches('input')) (e.target as HTMLElement).blur(); }}
+        onKeyDownCapture={e => { if (e.key === 'Enter' && (e.target as HTMLElement).matches('input') && !(e.target as HTMLElement).closest('[data-construction-form]')) (e.target as HTMLElement).blur(); }}
         onKeyUpCapture={e => { if ((e.target as HTMLInputElement).type === 'range') commit(); }}
         className={`model-inspector editor-inspector ${collapsed ? 'is-collapsed' : ''} pointer-events-auto fixed bottom-0 right-0 top-12 z-40 flex w-[304px] flex-col border-l border-slate-200 bg-white shadow-sm`}>
         <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3">
@@ -193,8 +199,8 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
               {CONSTRUCTION_ELEMENTS.map(element => {
                 const key = `${element}_construction` as const;
                 const chosen = draft[key];
-                const current = typeof chosen === 'object' ? chosen : undefined;
-                const custom = [...(current ? [current] : []), ...(customConstructions?.[element] ?? []).filter(construction => construction.name !== current?.name)];
+                const chosenCustom = typeof chosen === 'object' ? chosen : undefined;
+                const offeredCustom = [...(chosenCustom ? [chosenCustom] : []), ...(customConstructions?.[element] ?? []).filter(construction => construction.name !== chosenCustom?.name)];
                 const options = optionsFor(element, typeof chosen === 'string' ? chosen : undefined);
                 const properties = epsm && constructionProperties(epsm, element, chosen);
                 const infoId = `${element}-construction-info`;
@@ -203,31 +209,31 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
                 /** Use the menu's choice: a custom construction or an EPSM name. */
                 const choose = (value: string) => {
                   setConstructionForm(null);
-                  onChange({ ...draft, [key]: custom.find(construction => customValue(construction) === value) ?? value });
+                  onChange({ ...draft, [key]: offeredCustom.find(construction => customValue(construction) === value) ?? value });
                 };
                 return (
                   <div key={element}>
                     <div className="flex items-end gap-1.5">
                       <div className="min-w-0 flex-1">
                         <Field label={title}>
-                          <select aria-describedby={properties ? infoId : undefined} className={inputClass} value={current ? customValue(current) : chosen as string | undefined} onChange={event => choose(event.target.value)}>
-                            {custom.length > 0 && <optgroup label="My constructions">{custom.map(construction => <option key={construction.name} value={customValue(construction)}>{construction.name}</option>)}</optgroup>}
-                            {custom.length > 0
+                          <select ref={menu => { constructionMenus.current[element] = menu; }} aria-describedby={properties ? infoId : undefined} className={inputClass} value={chosenCustom ? customValue(chosenCustom) : chosen as string | undefined} onChange={event => choose(event.target.value)}>
+                            {offeredCustom.length > 0 && <optgroup label="My constructions">{offeredCustom.map(construction => <option key={construction.name} value={customValue(construction)}>{construction.name}</option>)}</optgroup>}
+                            {offeredCustom.length > 0
                               ? <optgroup label="Default constructions">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
                               : options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                           </select>
                         </Field>
                       </div>
-                      {current && <button type="button" aria-label={`Edit “${current.name}”`} title={`Edit “${current.name}”`} onClick={() => setConstructionForm({ element, editing: true })} className={iconButtonClass}><Pencil className="h-3.5 w-3.5" /></button>}
+                      {chosenCustom && <button type="button" aria-label={`Edit “${chosenCustom.name}”`} title={`Edit “${chosenCustom.name}”`} onClick={() => setConstructionForm({ element, editing: true })} className={iconButtonClass}><Pencil className="h-3.5 w-3.5" /></button>}
                       <button type="button" aria-label={`New ${element} construction`} title={`New ${element} construction`} onClick={() => setConstructionForm({ element, editing: false })} className={iconButtonClass}><Plus className="h-3.5 w-3.5" /></button>
                     </div>
                     {form
-                      ? <CustomConstructionForm key={String(form.editing)} element={element} editing={form.editing ? current : undefined} inputClass={inputClass}
-                        takenNames={custom.map(construction => construction.name)}
-                        onCancel={() => setConstructionForm(null)}
+                      ? <CustomConstructionForm key={String(form.editing)} element={element} editing={form.editing ? chosenCustom : undefined} inputClass={inputClass}
+                        takenNames={offeredCustom.map(construction => construction.name)}
+                        onCancel={() => closeConstructionForm(element)}
                         onSave={construction => {
-                          setConstructionForm(null);
-                          if (form.editing && current) onEditCustomConstruction?.(element, current.name, construction);
+                          closeConstructionForm(element);
+                          if (form.editing && chosenCustom) onEditCustomConstruction?.(element, chosenCustom.name, construction);
                           else onChange({ ...draft, [key]: construction });
                         }} />
                       : properties && <ConstructionSummary id={infoId} element={element} properties={properties} />}

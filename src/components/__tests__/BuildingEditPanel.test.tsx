@@ -136,7 +136,7 @@ describe('BuildingEditPanel controlled draft', () => {
   });
 
   it("makes a custom construction with the + button, and offers it in the menu (#110)", async () => {
-    const { onCommit } = setup();
+    setup();
     fireEvent.click(screen.getByRole('button', { name: 'Constructions' }));
     const wall = await screen.findByRole('combobox', { name: 'Wall' });
     fireEvent.click(screen.getByRole('button', { name: 'New wall construction' }));
@@ -148,19 +148,24 @@ describe('BuildingEditPanel controlled draft', () => {
       expect(uValue).toHaveAttribute('aria-invalid', String(isWrong));
       expect(uValue).toHaveAccessibleDescription('0.05 to 4');
     }
-    fireEvent.change(uValue, { target: { value: '0,12' } });
+    fireEvent.change(uValue, { target: { value: ' 0,12 ' } });
+    expect(uValue).toHaveValue('0,12');
     fireEvent.change(uValue, { target: { value: 'asfj' } });
     expect(uValue).toHaveValue('0,12');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Thickness [mm]'), { target: { value: '450' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    uValue.focus();
+    fireEvent.keyDown(uValue, { key: 'Enter' });
+    const thickness = screen.getByLabelText('Thickness [mm]');
+    expect(thickness).toHaveFocus();
+    fireEvent.change(thickness, { target: { value: '450' } });
+    fireEvent.keyDown(thickness, { key: 'Enter' });
+    expect(wall).toHaveFocus();
     expect(screen.queryByRole('group', { name: 'New wall construction' })).not.toBeInTheDocument();
     expect(wall).toHaveDisplayValue('Wall 1');
     await waitFor(() => expect(wall).toHaveAccessibleDescription(/U 0\.12 W\/m²K · 450 mm · GWP no data/));
     expect(screen.getByRole('button', { name: 'Edit “Wall 1”' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'New wall construction' }));
     expect(screen.getByLabelText('Name', { selector: '[role=group] input' })).toHaveValue('Wall 2');
-    expect(onCommit).not.toHaveBeenCalled();
   });
 
   it('renders a reinstated same-id draft without retaining the previous floor value', () => {

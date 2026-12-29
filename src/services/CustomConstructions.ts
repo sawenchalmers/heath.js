@@ -7,10 +7,10 @@ export const CONSTRUCTION_ELEMENTS = ['wall', 'floor', 'roof', 'window'] as cons
 export const HEAT_CAPACITY: Record<ThermalMass, number> = { light: 20, medium: 165, heavy: 390 };
 
 type NumberField = 'uValue' | 'gValue' | 'thicknessMm' | 'gwp';
-export interface Limit { min: number; max: number; required: boolean; label: string }
-type Limits = Partial<Record<NumberField, Limit>>;
+export interface NumberLimit { min: number; max: number; required: boolean; label: string }
+type Limits = Partial<Record<NumberField, NumberLimit>>;
 
-const GWP_LIMIT: Limit = { min: -10_000, max: 10_000, required: false, label: 'GWP' };
+const GWP_LIMIT: NumberLimit = { min: -10_000, max: 10_000, required: false, label: 'GWP' };
 const OPAQUE_LIMITS: Limits = {
   uValue: { min: 0.05, max: 4, required: true, label: 'U-value' },
   thicknessMm: { min: 1, max: 5000, required: true, label: 'thickness' },
@@ -40,7 +40,7 @@ export const readCustomConstruction = (element: ConstructionElement, raw: unknow
   const unknown = Object.keys(values).find(key => values[key] !== undefined && key !== 'name' && !(key in limits) && !(key === 'thermalMass' && element !== 'window'));
   if (unknown) throw new Error(`A ${element} construction has no "${unknown}".`);
   const numbers: Partial<Record<NumberField, number>> = {};
-  for (const [field, { min, max, required, label }] of Object.entries(limits) as [NumberField, Limit][]) {
+  for (const [field, { min, max, required, label }] of Object.entries(limits) as [NumberField, NumberLimit][]) {
     const value = values[field];
     if (value === undefined && !required) continue;
     if (typeof value !== 'number' || !(value >= min && value <= max)) throw new Error(`The ${label} must be a number from ${min} to ${max}.`);

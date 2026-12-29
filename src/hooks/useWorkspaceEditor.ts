@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { BuildingConfig, BuildingData, BuildingModel, Point3D } from '../types/building';
 import type { useBuildingEditSession, BuildingEditDraft } from './useBuildingEditSession';
 import { centroid, snapRotation, footprintCreationError, nearestOnSegment, rectangle, resolveSnap, rotateFootprint, translateFootprint, type ScreenPoint, type Snap } from '../utils/footprintInteraction';
+import { buildingConfigFromModel } from '../utils/buildingModel';
 import { validateFootprint } from '../utils/buildingMetrics';
 import { WorkspaceHistory, type WorkspaceSideEffects } from '../utils/workspaceHistory';
 
@@ -22,6 +23,7 @@ interface Options {
   setBuildingVisible: (id: string, visible: boolean) => void;
   selectBuilding: (building: BuildingData | null) => void;
   createBuilding: (points: Point3D[], config: BuildingConfig) => BuildingData | undefined;
+  updateBuilding: (id: string, updates: { config: BuildingConfig }) => BuildingData | undefined;
   deleteBuilding: (id: string) => void;
   captureSnapshot: () => BuildingModel[];
   replaceWorkspace: (models: readonly BuildingModel[]) => BuildingData[];
@@ -467,14 +469,18 @@ export function useWorkspaceEditor(options: Options) {
     },
     /** Add what else the last undo step changed, found out after it was recorded; false if there's none. */
     attachToLastStep: (sideEffects: WorkspaceSideEffects) => history.current.attachToLast(sideEffects),
-    /** Change several buildings at once as one undoable step called `label`, keeping the selection. */
+    /**
+     * Change the properties of several buildings at once as one undoable step called `label`. `change` returns the
+     * buildings it leaves alone as they are. The selected building stays open, so its panel does too.
+     */
     changeBuildings: (change: (models: BuildingModel[]) => BuildingModel[], label: string) => {
       commit();
       const o = optionsRef.current;
       const snapshot = o.captureSnapshot();
-      o.edit.discard();
-      o.replaceWorkspace(change(snapshot));
-      select(selectedId.current ? o.getBuilding(selectedId.current) ?? null : null);
+      change(snapshot).forEach(model => {
+        if (!snapshot.includes(model)) o.updateBuilding(model.id, { config: buildingConfigFromModel(model) });
+      });
+      if (selectedId.current) o.edit.open(selectedId.current);
       history.current.record(label, snapshot, o.captureSnapshot(), selectedId.current);
       refreshHistory(n => n + 1); o.onChange(selectedId.current);
     },
