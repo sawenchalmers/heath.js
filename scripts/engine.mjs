@@ -66,6 +66,8 @@ if (updateRequested) {
 const upArguments = updateRequested && !composeArguments.includes('--build') ? ['--build', ...composeArguments] : composeArguments;
 const [program, args] = engineShellCommand(['cd', folder, '&&', 'docker', 'compose', 'up', ...upArguments].join(' '));
 const engine = spawn(program, args, { stdio: 'inherit' });
+// Ctrl+C also reaches Docker. Outside Windows it would end this program at once, before the 'exit' below stops the containers.
+if (process.platform !== 'win32') process.on('SIGINT', () => {});
 
 engine.on('error', error => {
   console.error(`Could not start the engine: ${error.message}`);
