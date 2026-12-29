@@ -6,8 +6,10 @@ import type { ConstructionElement, CustomConstruction, ThermalMass } from '../ty
 
 interface CustomConstructionFormProps {
   element: ConstructionElement;
-  /** The construction to edit; without it, the form makes a new one. */
-  editing?: CustomConstruction;
+  /** Whether saving changes `start`, or makes a new construction. */
+  isEdit: boolean;
+  /** The construction the form starts from; without it, the form starts empty. */
+  start?: CustomConstruction;
   /** Names the element's menu already has, which a new construction can't take. */
   takenNames: readonly string[];
   inputClass: string;
@@ -16,6 +18,9 @@ interface CustomConstructionFormProps {
 }
 
 const labelClass = 'block truncate text-[10px] leading-4 text-slate-600';
+
+/** Keeps the browser from filling in contact details, e.g. a phone number: Chrome ignores "off" for those, but not a value it doesn't know. */
+const NO_AUTOFILL = 'heath-construction';
 
 const NAME_TAKEN = 'There is already a construction with this name.';
 
@@ -33,26 +38,27 @@ const canStillFit = (text: string, { min }: NumberLimit) => {
   return value >= 0 && value < min && (decimals === undefined || value + 10 ** -decimals.length > min);
 };
 
-/** The first free name for a new construction: "Wall 1", "Wall 2" and so on. */
-const defaultName = (element: ConstructionElement, takenNames: readonly string[]) => {
-  let number = 1;
-  const nameWith = (n: number) => `${element[0].toUpperCase()}${element.slice(1)} ${n}`;
-  while (takenNames.includes(nameWith(number))) number += 1;
-  return nameWith(number);
+/** The name itself if it's free, otherwise with the next free number: "Wall 1" gives "Wall 2", "Straw wall" gives "Straw wall 2". */
+const freeName = (name: string, takenNames: readonly string[]) => {
+  if (!takenNames.includes(name)) return name;
+  const [, base, lastNumber] = name.match(/^(.*?)(?: (\d+))?$/)!;
+  let number = Number(lastNumber ?? 1) + 1;
+  while (takenNames.includes(`${base} ${number}`)) number += 1;
+  return `${base} ${number}`;
 };
 
-export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ element, editing, takenNames, inputClass, onSave, onCancel }) => {
+export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ element, isEdit, start, takenNames, inputClass, onSave, onCancel }) => {
   const isWindow = element === 'window';
-  const [name, setName] = useState(editing?.name ?? defaultName(element, takenNames));
-  const [thermalMass, setThermalMass] = useState<ThermalMass>(editing?.thermalMass ?? 'medium');
+  const [name, setName] = useState(() => isEdit && start ? start.name : freeName(start?.name ?? `${element[0].toUpperCase()}${element.slice(1)} 1`, takenNames));
+  const [thermalMass, setThermalMass] = useState<ThermalMass>(start?.thermalMass ?? 'medium');
   const [numbers, setNumbers] = useState({
-    uValue: editing?.uValue.toString() ?? '', gValue: editing?.gValue?.toString() ?? '',
-    thicknessMm: editing?.thicknessMm?.toString() ?? '', gwp: editing?.gwp?.toString() ?? '',
+    uValue: start?.uValue.toString() ?? '', gValue: start?.gValue?.toString() ?? '',
+    thicknessMm: start?.thicknessMm?.toString() ?? '', gwp: start?.gwp?.toString() ?? '',
   });
   const [focused, setFocused] = useState<keyof typeof numbers | null>(null);
   const formId = useId();
   const limits = CUSTOM_CONSTRUCTION_LIMITS[element];
-  const nameIsTaken = name.trim() !== editing?.name && takenNames.includes(name.trim());
+  const nameIsTaken = !(isEdit && name.trim() === start?.name) && takenNames.includes(name.trim());
 
   /** The construction as filled in, or null while something is missing or outside its range. */
   const readForm = () => {
@@ -80,7 +86,7 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
       <div>
         <label className="block space-y-1" title={explanation}>
           <span className={labelClass}>{label}</span>
-          <input type="text" inputMode="decimal" placeholder={limit.required ? undefined : 'Optional'} className={inputClass} value={text}
+          <input type="text" inputMode="decimal" autoComplete={NO_AUTOFILL} placeholder={limit.required ? undefined : 'Optional'} className={inputClass} value={text}
             data-incomplete={isOutside || (limit.required && value === undefined)} aria-invalid={isWrong} aria-describedby={rangeId} onFocus={() => setFocused(field)} onBlur={() => setFocused(null)}
             onChange={event => {
               const typed = event.target.value.trim();  // a pasted number can have spaces around it
@@ -94,7 +100,7 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
   };
 
   return (
-    <div data-construction-form role="group" aria-label={`${editing ? 'Edit' : 'New'} ${element} construction`} className="mt-2 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2"
+    <div data-construction-form role="group" aria-label={`${isEdit ? 'Edit' : 'New'} ${element} construction`} className="mt-2 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-2"
       onKeyDown={event => {
         if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
           event.preventDefault();  // saving moves the focus to the menu, which would get the key too
@@ -105,7 +111,7 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
       }}>
       <label className="block space-y-1">
         <span className={labelClass}>Name</span>
-        <input type="text" autoFocus data-incomplete={nameIsTaken || !name.trim()} className={inputClass} value={name} onFocus={event => { if (!editing) event.target.select(); }} onChange={event => setName(event.target.value)} />
+        <input type="text" autoFocus autoComplete={NO_AUTOFILL} data-incomplete={nameIsTaken || !name.trim()} className={inputClass} value={name} onFocus={event => { if (!isEdit) event.target.select(); }} onChange={event => setName(event.target.value)} />
       </label>
       {nameIsTaken && <p role="alert" className="text-[10px] leading-4 text-red-700">{NAME_TAKEN}</p>}
       <div className="grid grid-cols-2 gap-x-2">

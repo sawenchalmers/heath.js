@@ -2,6 +2,7 @@ import { DaylightRunMetadata, DesignDraft, DesignNode, DesignExplorationGraph, D
 import { BuildingModel } from '../types/building';
 import { DaylightRunSummary } from '../types/daylight';
 import { cloneBuildingModels } from '../utils/buildingModel';
+import { NO_CUSTOM_CONSTRUCTIONS, type CustomConstructionLists } from './CustomConstructions';
 import { keepDraft, optionHasRun, takeDraft } from './designDrafts';
 
 /**
@@ -22,6 +23,7 @@ export class DesignExplorationService {
     edges: [],
     currentNodeId: undefined,
     drafts: [],
+    constructions: NO_CUSTOM_CONSTRUCTIONS,
   };
 
   private listeners: Array<(graph: DesignExplorationGraph) => void> = [];
@@ -271,7 +273,8 @@ export class DesignExplorationService {
     const nodes = graph.nodes.map(node => this.cloneNode(node));
     this.generation += 1;
     this.graph = { nodes: [], edges: [], currentNodeId: graph.currentNodeId,
-      drafts: (graph.drafts ?? []).filter(draft => nodes.some(node => node.id === draft.optionId)).map(draft => this.cloneDraft(draft)) };
+      drafts: (graph.drafts ?? []).filter(draft => nodes.some(node => node.id === draft.optionId)).map(draft => this.cloneDraft(draft)),
+      constructions: graph.constructions ?? NO_CUSTOM_CONSTRUCTIONS };
     const placed = new Set<string>();
     const place = (node: DesignNode) => {
       if (placed.has(node.id)) return;
@@ -292,7 +295,19 @@ export class DesignExplorationService {
       edges: this.graph.edges.map(edge => ({ ...edge })),
       currentNodeId: this.graph.currentNodeId,
       drafts: (this.graph.drafts ?? []).map(draft => this.cloneDraft(draft)),
+      constructions: this.getConstructions(),
     };
+  }
+
+  /** The project's custom constructions (#110); the same object until they change. */
+  getConstructions(): CustomConstructionLists {
+    return this.graph.constructions ?? NO_CUSTOM_CONSTRUCTIONS;
+  }
+
+  /** Replace the project's custom constructions, e.g. with one added or edited. */
+  setConstructions(constructions: CustomConstructionLists): void {
+    this.graph.constructions = constructions;
+    this.notifyListeners();
   }
 
   // Get current node

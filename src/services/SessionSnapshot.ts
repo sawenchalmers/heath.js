@@ -3,6 +3,7 @@ import type { BuildingModel } from '../types/building';
 import type { DesignDraft, DesignExplorationGraph, DesignNode } from '../types/designExploration';
 import { asLoadedBuilding, cloneBuildingModel } from '../utils/buildingModel';
 import type { Point3D } from '../types/building';
+import { NO_CUSTOM_CONSTRUCTIONS, withConstructionsOf } from './CustomConstructions';
 import { planToScene, sceneToPlan, sceneToZUp, zUpToScene } from '../utils/planCoordinates';
 import {
   readBuilding, SESSION_BUILDING_SETTINGS, SESSION_FORMAT, SESSION_VERSION,
@@ -137,6 +138,7 @@ export const writeSession = ({ graph, sceneBuildings, view, appVersion, now = ne
   return {
     format: SESSION_FORMAT, version: SESSION_VERSION, savedAt: now.toISOString(),
     app: { name: 'heath.js', version: appVersion },
+    ...(graph.constructions ? { constructions: graph.constructions } : {}),
     history: { currentNodeId: currentNodeId!, nodes },
     ...(view ? { view: { camera: { type: view.type, position: sceneToZUp(view.position), target: sceneToZUp(view.target) } } } : {}),
   };
@@ -192,9 +194,13 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
     .filter(node => node.draft && node !== current && node.parentId && nodes.some(option => option.id === node.parentId))
     .map(node => ({ optionId: node.parentId!, buildings: toBuildings(node.buildings), updatedAt: new Date(node.createdAt ?? session.savedAt) }));
   const camera = session.view?.camera;
+  const sceneBuildings = toBuildings(current.buildings);
+  // A file from before the list has its custom constructions only on its buildings; the scene's versions come first.
+  const constructions = session.constructions
+    ?? withConstructionsOf(NO_CUSTOM_CONSTRUCTIONS, [...sceneBuildings, ...[...nodes, ...drafts].reverse().flatMap(node => node.buildings)]);
   return {
-    graph: { nodes, edges: nodes.filter(n => n.parentId).map(n => ({ from: n.parentId!, to: n.id })), currentNodeId, drafts },
-    sceneBuildings: toBuildings(current.buildings),
+    graph: { nodes, edges: nodes.filter(n => n.parentId).map(n => ({ from: n.parentId!, to: n.id })), currentNodeId, drafts, constructions },
+    sceneBuildings,
     ...(camera ? { view: { type: camera.type, position: zUpToScene(camera.position), target: zUpToScene(camera.target) } } : {}),
   };
 };

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BuildingData } from '../../types/building';
 import { createBuildingEditDraft, type BuildingEditDraft } from '../../hooks/useBuildingEditSession';
 import type { WorkspaceEditor } from '../../hooks/useWorkspaceEditor';
+import { NO_CUSTOM_CONSTRUCTIONS, withConstruction } from '../../services/CustomConstructions';
 import { BuildingEditPanel } from '../BuildingEditPanel';
 
 vi.mock('../../services/EPSMService', async importOriginal => ({
@@ -35,20 +36,28 @@ const makeBuilding = (id = 'building-a', floors = 3): BuildingData => ({
 
 const ControlledPanel = ({
   initialDraft,
+  initialConstructions = NO_CUSTOM_CONSTRUCTIONS,
   onCommit,
   onCancel,
 }: {
   initialDraft: BuildingEditDraft;
+  initialConstructions?: typeof NO_CUSTOM_CONSTRUCTIONS;
   onCommit: (draft: BuildingEditDraft) => void;
   onCancel: () => void;
 }) => {
   const [draft, setDraft] = useState(initialDraft);
   const [baseDraft] = useState(initialDraft);
+  const [constructions, setConstructions] = useState(initialConstructions);
   return (
     <BuildingEditPanel
       draft={draft}
       baseDraft={baseDraft}
       onChange={setDraft}
+      customConstructions={constructions}
+      onAddCustomConstruction={(element, construction) => {
+        setConstructions(withConstruction(constructions, element, construction));
+        setDraft({ ...draft, [`${element}_construction`]: construction });
+      }}
       onReset={() => setDraft(baseDraft)}
       onCommit={() => onCommit(draft)}
       onCancel={onCancel}
@@ -166,6 +175,25 @@ describe('BuildingEditPanel controlled draft', () => {
     expect(screen.getByRole('button', { name: 'Edit “Wall 1”' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'New wall construction' }));
     expect(screen.getByLabelText('Name', { selector: '[role=group] input' })).toHaveValue('Wall 2');
+  });
+
+  it.each([
+    { version: 'older version', listed: [{ name: 'Straw', uValue: 0.2, thicknessMm: 450, thermalMass: 'light' as const }], suggestedName: 'Straw 2' },
+    { version: 'deleted', listed: [], suggestedName: 'Straw' },
+  ])('offers a construction the project has no more ($version) while the building uses it, and copies it to a new one', async ({ version, listed, suggestedName }) => {
+    const straw = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light' as const };
+    render(<ControlledPanel initialDraft={createBuildingEditDraft({ ...makeBuilding(), wall_construction: straw })}
+      initialConstructions={{ ...NO_CUSTOM_CONSTRUCTIONS, wall: listed }} onCommit={vi.fn()} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Constructions' }));
+    const wall = await screen.findByRole('combobox', { name: 'Wall' });
+    expect(wall).toHaveDisplayValue(`Straw (${version})`);
+    await waitFor(() => expect(wall).toHaveAccessibleDescription(/U 0\.12/));
+    fireEvent.click(screen.getByRole('button', { name: 'New construction from “Straw”' }));
+    expect(screen.getByLabelText('Name', { selector: '[role=group] input' })).toHaveValue(suggestedName);
+    expect(screen.getByLabelText('U-value [W/m²K]')).toHaveValue('0.12');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(wall).toHaveDisplayValue(suggestedName);
+    expect(screen.queryByRole('option', { name: `Straw (${version})` })).not.toBeInTheDocument();
   });
 
   it('renders a reinstated same-id draft without retaining the previous floor value', () => {

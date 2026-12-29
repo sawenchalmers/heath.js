@@ -3,7 +3,7 @@ import type { BuildingModel, CustomConstruction } from '../../types/building';
 import { daylightApiService } from '../DaylightApiService';
 import { EnergyApiService } from '../EnergyApiService';
 import { embodiedCarbonOfBuilding, resolveEnergyConstructions, type EPSMConstructionOptions } from '../EPSMService';
-import { customConstructionsOf, replaceCustomConstruction } from '../CustomConstructions';
+import { NO_CUSTOM_CONSTRUCTIONS, replaceCustomConstruction, withConstructionsOf } from '../CustomConstructions';
 import { createDaylightInputFingerprint, createEnergyInputFingerprint } from '../SimulationFingerprint';
 
 const wall: CustomConstruction = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light', gwp: 10 };
@@ -40,13 +40,15 @@ describe('custom constructions', () => {
     expect(embodiedCarbonOfBuilding(epsm, building, { ...constructions, wall: { ...wall, gwp: undefined } }).gwp).toBeUndefined();
   });
 
-  it('are listed once per name, and an edit reaches every building that uses it and makes its energy result out of date', () => {
+  it('are listed once per name, and an edit reaches the buildings with that version and makes their energy result out of date', () => {
     const edited = { ...wall, uValue: 0.2 };
     const other = { ...building, id: 'b', wall_construction: 'Brick' };
-    const [changed, same] = replaceCustomConstruction([building, other], 'wall', 'Straw', edited);
+    const older = { ...building, id: 'c', wall_construction: { ...wall, uValue: 0.3 } };
+    const [changed, same, stillOlder] = replaceCustomConstruction([building, other, older], 'wall', { ...wall }, edited);
     expect(changed.wall_construction).toEqual(edited);
     expect(same).toBe(other);
+    expect(stillOlder).toBe(older);
     expect(createEnergyInputFingerprint(changed, [changed])).not.toBe(createEnergyInputFingerprint(building, [building]));
-    expect(customConstructionsOf([changed, building])).toEqual({ wall: [edited], floor: [], roof: [], window: [window] });
+    expect(withConstructionsOf(NO_CUSTOM_CONSTRUCTIONS, [changed, building])).toEqual({ wall: [edited], floor: [], roof: [], window: [window] });
   });
 });

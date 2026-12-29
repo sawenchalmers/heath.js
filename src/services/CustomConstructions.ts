@@ -64,26 +64,43 @@ export const toEngineConstruction = (construction: Construction): EngineConstruc
 
 /** A building's constructions, or an edit draft's. */
 type WithConstructions = Pick<BuildingModel, `${ConstructionElement}_construction`>;
+/** The project's custom constructions per element, each name once: what the menus offer. */
 export type CustomConstructionLists = Record<ConstructionElement, CustomConstruction[]>;
 
-/** The custom constructions of some buildings, per element and by name; the first one with a name wins, so list the current design first. */
-export const customConstructionsOf = (buildings: readonly WithConstructions[]): CustomConstructionLists => {
-  const listFor = (element: ConstructionElement) => {
-    const byName = new Map<string, CustomConstruction>();
-    for (const building of buildings) {
-      const construction = building[`${element}_construction`];
-      if (typeof construction === 'object' && !byName.has(construction.name)) byName.set(construction.name, construction);
-    }
-    return [...byName.values()];
-  };
-  return { wall: listFor('wall'), floor: listFor('floor'), roof: listFor('roof'), window: listFor('window') };
+export const NO_CUSTOM_CONSTRUCTIONS: CustomConstructionLists = { wall: [], floor: [], roof: [], window: [] };
+
+/** Whether two custom constructions have the same name and values. */
+export const isSameConstruction = (a: CustomConstruction, b: CustomConstruction) => {
+  const fields = (construction: CustomConstruction) => JSON.stringify(Object.entries(construction).sort(([x], [y]) => x < y ? -1 : 1));
+  return a === b || fields(a) === fields(b);
 };
 
-/** The buildings with a custom construction, found by name, replaced by its edited version. */
+/** The lists with the buildings' custom constructions whose names they don't have yet; of two with one name, the first. */
+export const withConstructionsOf = (lists: CustomConstructionLists, buildings: readonly WithConstructions[]): CustomConstructionLists => {
+  let result = lists;
+  for (const building of buildings) {
+    for (const element of CONSTRUCTION_ELEMENTS) {
+      const construction = building[`${element}_construction`];
+      if (typeof construction !== 'object' || result[element].some(listed => listed.name === construction.name)) continue;
+      result = { ...result, [element]: [...result[element], construction] };
+    }
+  }
+  return result;
+};
+
+/** The lists with a new construction added, or with `current` replaced by its edited version. */
+export const withConstruction = (
+  lists: CustomConstructionLists, element: ConstructionElement, construction: CustomConstruction, current?: CustomConstruction,
+): CustomConstructionLists => ({
+  ...lists,
+  [element]: current ? lists[element].map(listed => listed.name === current.name ? construction : listed) : [...lists[element], construction],
+});
+
+/** The buildings with `current` as their construction, given its edited version; those with an older version keep it. */
 export const replaceCustomConstruction = <Building extends WithConstructions>(
-  buildings: readonly Building[], element: ConstructionElement, name: string, edited: CustomConstruction,
+  buildings: readonly Building[], element: ConstructionElement, current: CustomConstruction, edited: CustomConstruction,
 ): Building[] => buildings.map(building => {
   const key = `${element}_construction` as const;
-  const current = building[key];
-  return typeof current === 'object' && current.name === name ? { ...building, [key]: edited } : building;
+  const construction = building[key];
+  return typeof construction === 'object' && isSameConstruction(construction, current) ? { ...building, [key]: edited } : building;
 });

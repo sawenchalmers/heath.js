@@ -37,6 +37,15 @@ describe('custom constructions (version 2)', () => {
     expect(readSession(session).history.nodes[0].buildings[0]).toMatchObject({ wall_construction: wall, window_construction: window });
   });
 
+  it("are read from the project's list, where each name is used once per element", () => {
+    const session = fresh();
+    session.constructions = { wall: [wall], window: [window] };
+    expect(new Ajv2020({ validateFormats: false }).compile(schema)(session)).toBe(true);
+    expect(readSession(session).constructions).toEqual({ wall: [wall], floor: [], roof: [], window: [window] });
+    expect(errorFor(s => { s.constructions = { wall: [wall, wall] }; })).toMatch(/wall 2: The name "Straw bale" is used twice/);
+    expect(errorFor(s => { s.constructions = { wall: [window] }; })).toMatch(/wall 1: A wall construction has no "gValue"/);
+  });
+
   it('are refused when a property is missing, out of range or meant for another element', () => {
     const withWall = (construction: unknown) => errorFor(s => { s.history.nodes[0].buildings[0].wall_construction = construction; });
     expect(withWall({ ...wall, uValue: 0.01 })).toMatch(/"wall_construction": The U-value must be a number from 0.05 to 4/);

@@ -472,16 +472,18 @@ export function useWorkspaceEditor(options: Options) {
     /**
      * Change the properties of several buildings at once as one undoable step called `label`. `change` returns the
      * buildings it leaves alone as they are. The selected building stays open, so its panel does too.
+     * `sideEffects`: what else the step changes, e.g. the project's custom constructions.
      */
-    changeBuildings: (change: (models: BuildingModel[]) => BuildingModel[], label: string) => {
+    changeBuildings: (change: (models: BuildingModel[]) => BuildingModel[], label: string, sideEffects?: WorkspaceSideEffects) => {
       commit();
       const o = optionsRef.current;
       const snapshot = o.captureSnapshot();
       change(snapshot).forEach(model => {
         if (!snapshot.includes(model)) o.updateBuilding(model.id, { config: buildingConfigFromModel(model) });
       });
+      sideEffects?.redo();
       if (selectedId.current) o.edit.open(selectedId.current);
-      history.current.record(label, snapshot, o.captureSnapshot(), selectedId.current);
+      history.current.record(label, snapshot, o.captureSnapshot(), selectedId.current, sideEffects);
       refreshHistory(n => n + 1); o.onChange(selectedId.current);
     },
     /** Replace every building with `models` as one undoable step called `label`. */

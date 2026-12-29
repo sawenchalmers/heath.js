@@ -3,6 +3,7 @@ import { DaylightRunSummary } from './daylight';
 import { EmbodiedCarbonResult } from '../services/EPSMService';
 import { MonthlyHeatBalance } from '../services/EnergyApiService';
 import type { SessionRun } from '../services/SessionFormat';
+import type { CustomConstructionLists } from '../services/CustomConstructions';
 
 export interface DesignMetrics {
   /** Embodied carbon (A1–A3) — kg CO₂e/m² floor area, computed client-side from EPSM; undefined until computed, or without data */
@@ -73,4 +74,6 @@ export interface DesignExplorationGraph {
   currentNodeId?: string;
   /** Drafts of the branches you're not on (#125). */
   drafts?: DesignDraft[];
+  /** The project's custom constructions (#110). Buildings keep their own copies, so options don't change with the list. */
+  constructions?: CustomConstructionLists;
 }

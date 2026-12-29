@@ -1,6 +1,6 @@
 // heath.js's session format (shown to users as a "snapshot", `.heath.json`) and its one validating reader.
 import type { Construction, ConstructionElement } from '../types/building';
-import { readCustomConstruction } from './CustomConstructions';
+import { CONSTRUCTION_ELEMENTS, readCustomConstruction, type CustomConstructionLists } from './CustomConstructions';
 import { validateFootprint } from '../utils/buildingMetrics';
 // Plan points and their conversion live in one place.
 import { planToScene, type PlanXY } from '../utils/planCoordinates';
@@ -29,14 +29,15 @@ export type { PlanXY };
  * it says what it dropped, or refuses.
  *
  * 1 (heath.js 0.2.17): the first version.
- * 2 (heath.js 0.4.0): a building's construction can be a custom one, with its properties, instead of a name (#110).
+ * 2 (heath.js 0.4.0): a building's construction can be a custom one, with its properties, instead of a name,
+ *   and the project has a list of them (#110).
  */
 export const SESSION_FORMAT = 'heath-session';
 export const SESSION_VERSION = 2;
 
 /** Limits, so a malformed or huge file can't freeze the browser. */
 // A limit on all points, and on coordinates, so a crafted file can't freeze the overlap checks.
-export const SESSION_LIMITS = { nodes: 1000, buildingsPerNode: 500, pointsPerOutline: 1000, points: 100_000, coordinate: 1_000_000 } as const;
+export const SESSION_LIMITS = { nodes: 1000, buildingsPerNode: 500, pointsPerOutline: 1000, points: 100_000, constructionsPerElement: 1000, coordinate: 1_000_000 } as const;
 
 /** One building: its shape, and any of the building panel's settings (the rest take heath.js's defaults). */
 export interface SessionBuilding {
@@ -94,6 +95,8 @@ export interface HeathSession {
   version: typeof SESSION_VERSION;
   savedAt: string;
   app: { name: 'heath.js'; version: string };
+  /** The project's custom constructions, whether used or not; without it, they come from the buildings. */
+  constructions?: CustomConstructionLists;
   history: { currentNodeId: string; nodes: SessionNode[] };
   /** The camera's position and target in X, Y and Z, with Z up. */
   view?: { camera?: { type: 'perspective' | 'orthographic'; position: [number, number, number]; target: [number, number, number] } };
@@ -146,6 +149,30 @@ const readConstruction = (key: string, value: unknown, where: string): Construct
   } catch (error) {
     return fail(where, `"${key}": ${(error as Error).message}`);
   }
+};
+
+/** Check the project's list of custom constructions and return a clean copy. */
+const readConstructionLists = (raw: unknown): CustomConstructionLists => {
+  const where = 'The project\'s constructions';
+  if (!isObject(raw)) return fail(where, 'not a list per element.');
+  const unknown = Object.keys(raw).find(key => !(CONSTRUCTION_ELEMENTS as readonly string[]).includes(key));
+  if (unknown !== undefined) fail(where, `unknown element "${unknown}".`);
+  const listOf = (element: ConstructionElement) => {
+    const list = raw[element] ?? [];
+    if (!Array.isArray(list) || list.length > SESSION_LIMITS.constructionsPerElement) return fail(where, `"${element}" must be a list of at most ${SESSION_LIMITS.constructionsPerElement}.`);
+    const names = new Set<string>();
+    return list.map((item, index) => {
+      try {
+        const construction = readCustomConstruction(element, item);
+        if (names.has(construction.name)) throw new Error(`The name "${construction.name}" is used twice.`);
+        names.add(construction.name);
+        return construction;
+      } catch (error) {
+        return fail(where, `${element} ${index + 1}: ${(error as Error).message}`);
+      }
+    });
+  };
+  return { wall: listOf('wall'), floor: listOf('floor'), roof: listOf('roof'), window: listOf('window') };
 };
 
 /**
@@ -331,6 +358,7 @@ export const readSession = (raw: unknown): HeathSession => {
   return {
     format: SESSION_FORMAT, version: SESSION_VERSION, savedAt: data.savedAt as string,
     app: { name: 'heath.js', version: (data.app as { version: string }).version },
+    ...(data.constructions !== undefined ? { constructions: readConstructionLists(data.constructions) } : {}),
     history: { currentNodeId: currentNodeId as string, nodes },
     ...(data.view !== undefined ? { view: readView(data.view) } : {}),
   };

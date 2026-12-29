@@ -31,7 +31,8 @@ import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForR
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
-import { useCustomConstructions } from '../hooks/useCustomConstructions';
+import { constructionListChange, useCustomConstructions } from '../hooks/useCustomConstructions';
+import { isSameConstruction, replaceCustomConstruction, withConstruction, withConstructionsOf } from '../services/CustomConstructions';
 import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
 import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
@@ -328,7 +329,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     designExplorationService.addListener(updateCurrentOption);
     return () => designExplorationService.removeListener(updateCurrentOption);
   }, []);
-  const customConstructions = useCustomConstructions(buildings, currentOption);
+  const customConstructions = useCustomConstructions();
   /** The current option while the scene differs from it (its draft is where you are), otherwise undefined. */
   const liveDraftOf = React.useMemo(
     () => (currentOption && optionHasRun(currentOption) && modelDiffers(buildings, currentOption.buildings) ? currentOption.id : undefined),
@@ -413,7 +414,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   };
 
   // The saved project (#56): one per user, on heath-backend, continued when the app opens (#156) and saved when a run
-  // starts and when it finishes, and on New project. When a save may go out is savedProject.ts's; here it's only shown.
+  // starts and when it finishes, on New project, and when a custom construction is added or edited (#110). When a save
+  // may go out is savedProject.ts's; here it's only shown.
   const projectClient = useMemo(() => createProjectClient(), []);
   /** Show how a save is going: in the progress card's bottom line while the card is open (a run), otherwise as a notice. */
   const showProjectSave = (projectSave: ProjectSaveState) => {
@@ -466,7 +468,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       const when = new Date(saved.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
       setProjectNotice({ key: Date.now(), tone: 'saved', message: `Continued your project, last saved ${when}.` });
     } catch (problem) {
-      setProjectNotice({ key: Date.now(), tone: 'problem', message: `Your saved project couldn't be opened: ${problem instanceof Error ? problem.message : String(problem)} Your next run replaces it.` });
+      setProjectNotice({ key: Date.now(), tone: 'problem', message: `Your saved project couldn't be opened: ${problem instanceof Error ? problem.message : String(problem)} Your next save replaces it.` });
     }
   };
 
@@ -503,7 +505,7 @@ export const SimpleBuildingCreator: React.FC = () => {
   /** Replace the buildings with a geometry file's or a dev preset's, as one undo step; throws with the reason if one is invalid. */
   const handleImportConfigConfirm = (config: unknown, { label = 'Load preset' }: { label?: string } = {}) => {
       const models = buildingsFromFile(config, buildingConfig);
-      editor.replaceAll(models, label);
+      editor.replaceAll(models, label, constructionListChange(withConstructionsOf(customConstructions, models)));
       setSceneAppearanceMode({ kind: 'normal' });
       if (scene) daylightVisualizationService.clear(scene);
       setDaylightLegend(null); setDaylightResultsByBuildingId({});
@@ -1262,10 +1264,20 @@ export const SimpleBuildingCreator: React.FC = () => {
                   setActiveResultsBuildingId(id);
                   setShowResultsExplorer(true);
                 }}
-                customConstructions={customConstructions.lists}
-                onEditCustomConstruction={(element, name, edited) => editor.changeBuildings(models => customConstructions.replace(models, element, name, edited), 'Edit construction')}
+                customConstructions={customConstructions}
+                onAddCustomConstruction={(element, construction) => {
+                  editor.changeBuildings(
+                    models => models.map(model => model.id === buildingEdit.buildingId ? { ...model, [`${element}_construction`]: construction } : model),
+                    'New construction', constructionListChange(withConstruction(customConstructions, element, construction)));
+                  saveProject();
+                }}
+                onEditCustomConstruction={(element, current, edited) => {
+                  if (isSameConstruction(current, edited)) return;
+                  editor.changeBuildings(models => replaceCustomConstruction(models, element, current, edited),
+                    'Edit construction', constructionListChange(withConstruction(customConstructions, element, edited, current)));
+                  saveProject();
+                }}
                 onChange={draft => {
-                  customConstructions.remember(draft);
                   const active = document.activeElement;
                   const buffered = active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && ['text', 'range', 'number'].includes(active.type));
                   editor.changeProperty(draft, !buffered);
