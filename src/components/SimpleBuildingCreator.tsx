@@ -793,8 +793,8 @@ export const SimpleBuildingCreator: React.FC = () => {
           heatingDemand: energyResult.heating_demand_kwh_m2,
           coolingDemand: energyResult.cooling_demand_kwh_m2,
           totalEnergy: energyResult.total_energy_kwh_m2,
-          ...(gwp !== undefined ? { globalWarmingPotential: gwp } : {}),
-          ...(breakdown ? { embodiedCarbonBreakdown: breakdown } : {}),
+          // Without any GWP, this replaces the scene's value the option started with.
+          ...(breakdown ? { globalWarmingPotential: gwp, embodiedCarbonBreakdown: breakdown } : {}),
         },
       });
     } else if (node && energySettled.status === 'rejected') {
@@ -1441,8 +1441,8 @@ export const SimpleBuildingCreator: React.FC = () => {
                 heatingDemand: result.heating_demand_kwh_m2,
                 coolingDemand: result.cooling_demand_kwh_m2,
                 totalEnergy:   result.total_energy_kwh_m2,
-                ...(gwp !== undefined ? { globalWarmingPotential: gwp } : {}),
-                ...(breakdown ? { embodiedCarbonBreakdown: breakdown } : {}),
+                // Without any GWP, this replaces the scene's value the option started with.
+                ...(breakdown ? { globalWarmingPotential: gwp, embodiedCarbonBreakdown: breakdown } : {}),
               }
             });
           } catch (err) {
