@@ -343,7 +343,8 @@ heath.js builds on several earlier tools developed for teaching at Chalmers:
 Since the fork to heath.js in October 2026, development has been assisted by AI,
 using Claude Code with these models:
 
-* Claude Opus 5.5 (October 2026 onwards)
+* Claude Opus 5.5 (October to December 2026)
+* Claude Opus 5.6 (December 2026 onwards)
 
 The developers review all AI-assisted changes before they are merged. AI-assisted
 commits name the model as a co-author, and AI-written issues start with a note
