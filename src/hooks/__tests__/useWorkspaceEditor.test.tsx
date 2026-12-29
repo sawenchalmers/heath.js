@@ -60,10 +60,10 @@ describe('workspace interaction ownership',()=>{
     act(() => { h.result.current.manager.createBuilding(footprint.map(p => ({ ...p, x: p.x + 20 })), config); });
     const straw = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light' as const };
     const walls = () => h.result.current.manager.getBuildings().map(b => b.wall_construction);
-    const list = { undo: vi.fn(), redo: vi.fn() };
+    const list = { undo: vi.fn(), apply: vi.fn() };
     h.wasOpen.length = 0;
     act(() => h.result.current.editor.changeBuildings(models => models.map(model => ({ ...model, wall_construction: straw })), 'Edit construction', list));
-    expect(list.redo).toHaveBeenCalledOnce();
+    expect(list.apply).toHaveBeenCalledOnce();
     expect(walls()).toEqual([straw, straw]);
     expect(h.wasOpen).not.toContain(false);
     expect(h.result.current.edit.buildingId).toBe(selected);

@@ -463,7 +463,7 @@ export function useWorkspaceEditor(options: Options) {
      */
     recordStep: (label: string, sideEffects: WorkspaceSideEffects) => {
       const snapshot = optionsRef.current.captureSnapshot();
-      sideEffects.redo();
+      sideEffects.apply();
       history.current.record(label, snapshot, snapshot, selectedId.current, sideEffects);
       refreshHistory(n => n + 1);
     },
@@ -481,7 +481,7 @@ export function useWorkspaceEditor(options: Options) {
       change(snapshot).forEach(model => {
         if (!snapshot.includes(model)) o.updateBuilding(model.id, { config: buildingConfigFromModel(model) });
       });
-      sideEffects?.redo();
+      sideEffects?.apply();
       if (selectedId.current) o.edit.open(selectedId.current);
       history.current.record(label, snapshot, o.captureSnapshot(), selectedId.current, sideEffects);
       refreshHistory(n => n + 1); o.onChange(selectedId.current);
@@ -496,7 +496,7 @@ export function useWorkspaceEditor(options: Options) {
       const snapshot = o.captureSnapshot();
       select(null);
       o.replaceWorkspace(models);
-      sideEffects?.redo();
+      sideEffects?.apply();
       history.current.record(label, snapshot, o.captureSnapshot(), null, sideEffects);
       refreshHistory(n => n + 1); o.onChange(selectedId.current);
     },

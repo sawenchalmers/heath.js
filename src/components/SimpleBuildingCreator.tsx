@@ -345,7 +345,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const optionId = liveDraftOf;
     const undoable = editor.attachToLastStep({
       undo: () => designExplorationService.restoreDraft(earlierDraft),
-      redo: () => { designExplorationService.discardDraft(optionId); },
+      apply: () => { designExplorationService.discardDraft(optionId); },
     });
     // Undo is the app's own (Ctrl+Z, or the toolbar's Undo): right after this change, it takes back exactly this step.
     setDraftNotice({ key: Date.now(), message: `This change replaced the earlier draft of “${designExplorationService.getCurrentNode()?.name ?? ''}”.${undoable ? ' Ctrl+Z to undo.' : ''}` });
@@ -375,7 +375,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       closeProgressCard();
       swapHistory();
     };
-    editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
+    editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, apply: stopRunsAndSwapHistory });
     // The run just cancelled has nothing left to retry in the opened history.
     closeProgressCard();
     clearShownResults();
@@ -909,7 +909,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     if (discarded) {
       editor.recordStep('Discard draft', {
         undo: () => designExplorationService.restoreDraft(discarded),
-        redo: () => { designExplorationService.discardDraft(optionId); },
+        apply: () => { designExplorationService.discardDraft(optionId); },
       });
       const optionName = designExplorationService.getGraph().nodes.find(node => node.id === optionId)?.name ?? '';
       setDraftNotice({ key: Date.now(), message: `Draft of “${optionName}” discarded. Ctrl+Z to undo.` });

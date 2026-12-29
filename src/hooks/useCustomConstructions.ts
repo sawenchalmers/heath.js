@@ -7,7 +7,7 @@ import type { WorkspaceSideEffects } from '../utils/workspaceHistory';
 export const constructionListChange = (after: CustomConstructionLists): WorkspaceSideEffects | undefined => {
   const before = designExplorationService.getConstructions();
   if (after === before) return undefined;
-  return { undo: () => designExplorationService.setConstructions(before), redo: () => designExplorationService.setConstructions(after) };
+  return { undo: () => designExplorationService.setConstructions(before), apply: () => designExplorationService.setConstructions(after) };
 };
 
 /** The project's custom constructions (#110), kept with the design history. */
