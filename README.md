@@ -98,7 +98,21 @@ npm install
 npm run fullstack
 ```
 
-This starts the app's dev server and heath-backend, which keeps each user's project (`backend/`; locally in `backend/heath.db`, as the user `dev`). Ctrl+C stops both. Runs need the backend: without it, Run studies stays disabled. `npm run dev` starts the app alone, e.g. to work on the interface, and `npm run backend` the backend alone.
+This starts everything in one terminal, and Ctrl+C stops it all:
+
+- the app's dev server
+- heath-backend, which keeps each user's project (`backend/`; locally in `backend/heath.db`, as the user `dev`). Without it, Run studies stays disabled
+- the engine, which runs the simulations (set-up below). If it can't start or stops, the app and the backend keep running
+
+Each line of output starts with its source: `[app]`, `[backend]` or `[engine]`. To start only some of the parts:
+
+| Command | Starts |
+|---|---|
+| `npm run fullstack` | The app, the backend and the engine |
+| `npm run web` | The app and the backend |
+| `npm run dev` | The app alone, e.g. to work on the interface |
+| `npm run backend` | The backend alone |
+| `npm run engine` | The engine alone |
 
 The application will normally be available at:
 
@@ -106,7 +120,9 @@ The application will normally be available at:
 http://localhost:5173
 ```
 
-Simulations need the engine, [heath-engine](https://github.com/sawenchalmers/heath-engine), running as well. It runs with Docker; see its README for the set-up. Two local changes are needed on a laptop:
+### Set up the engine
+
+Simulations need the engine, [heath-engine](https://github.com/sawenchalmers/heath-engine). It runs with Docker; see its README for the set-up. Two local changes are needed on a laptop:
 
 - In its `.env`: leave `APP_KEYS` empty (no API key locally) and set `FOTON_BACKEND=reference` (daylight on the CPU, no GPU needed).
 - A `docker-compose.override.yml` that serves the API on port 8001 and removes the daylight worker's GPU reservation:
@@ -120,13 +136,9 @@ services:
     environment: !reset {}
 ```
 
-Then start it from heath.js, in a second terminal, and leave that terminal open:
+`npm run fullstack` then starts it with the rest. To run it in a terminal of its own, use `npm run engine` there and `npm run web` for the app and the backend.
 
-```bash
-npm run engine
-```
-
-This runs `docker compose up` in the engine's folder, `~/heath-engine` unless `HEATH_ENGINE_DIR` names another one (e.g. `HEATH_ENGINE_DIR='~/my-engine' npm run engine`; the quotes keep Git Bash from expanding `~` on the Windows side). Before starting, it checks the engine's copy against GitHub and warns if it isn't on `main` or is behind it: an out-of-date engine ignores request fields it doesn't know, so new features fail quietly. `npm run engine:update` brings the copy up to date (only by fast-forwarding `main`, so local changes are never overwritten) and rebuilds the engine before starting it; add `-- --build` to `npm run engine` to rebuild without updating. On Windows it runs the command in WSL, where Docker runs; keeping it attached to the terminal also keeps WSL, and so the engine, from stopping. Ctrl+C stops the engine.
+`npm run fullstack` and `npm run engine` both run `docker compose up` in the engine's folder, `~/heath-engine` unless `HEATH_ENGINE_DIR` names another one (e.g. `HEATH_ENGINE_DIR='~/my-engine' npm run engine`; the quotes keep Git Bash from expanding `~` on the Windows side). Before starting, they check the engine's copy against GitHub and warn if it isn't on `main` or is behind it: an out-of-date engine ignores request fields it doesn't know, so new features fail quietly. `npm run engine:update` brings the copy up to date (only by fast-forwarding `main`, so local changes are never overwritten) and rebuilds the engine before starting it; add `-- --build` to `npm run engine` to rebuild without updating. On Windows the command runs in WSL, where Docker runs; keeping it attached to the terminal also keeps WSL, and so the engine, from stopping. Ctrl+C stops the engine.
 
 The dev server forwards `/proxy/engine/` to `http://localhost:8001`, waiting up to 25 minutes for an answer; to use another engine, start the dev server with `VITE_ENGINE_PROXY_TARGET=<url>`. In development, daylight runs at preview quality (`VITE_DAYLIGHT_QUALITY=preview` in `.env.development`): final quality takes minutes per floor on a CPU. The dev menu (the flask) also switches how the design history draws its tree, to compare: curved or elbow connectors, and branches below the first line of runs, alternating around it, or balanced.
 
