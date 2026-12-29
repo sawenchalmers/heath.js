@@ -10,8 +10,7 @@ export interface SavedProjectEvents {
 }
 
 /**
- * The user's saved project (#56): looked up once when the app opens and continued (#156), then saved with each run,
- * on New project and when a custom construction is added or edited.
+ * The user's saved project (#56): looked up once when the app opens and continued (#156), and saved when asked.
  * Saves go out only after the lookup worked, and only sessions that pass `check` (heath.js's reader).
  */
 export const createSavedProject = (

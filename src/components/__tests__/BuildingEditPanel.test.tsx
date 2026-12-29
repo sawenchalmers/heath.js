@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BuildingData } from '../../types/building';
 import { createBuildingEditDraft, type BuildingEditDraft } from '../../hooks/useBuildingEditSession';
 import type { WorkspaceEditor } from '../../hooks/useWorkspaceEditor';
-import { NO_CUSTOM_CONSTRUCTIONS, withConstruction } from '../../services/CustomConstructions';
+import { NO_CUSTOM_CONSTRUCTIONS, withConstruction, withoutConstruction } from '../../services/CustomConstructions';
 import { BuildingEditPanel } from '../BuildingEditPanel';
 
 vi.mock('../../services/EPSMService', async importOriginal => ({
@@ -58,6 +58,11 @@ const ControlledPanel = ({
         setConstructions(withConstruction(constructions, element, construction));
         setDraft({ ...draft, [`${element}_construction`]: construction });
       }}
+      onDeleteCustomConstruction={(element, construction) => {
+        setConstructions(withoutConstruction(constructions, element, construction));
+        setDraft({ ...draft, [`${element}_construction`]: 'Brick wall' });
+      }}
+      countBuildingsUsing={() => 2}
       onReset={() => setDraft(baseDraft)}
       onCommit={() => onCommit(draft)}
       onCancel={onCancel}
@@ -175,6 +180,17 @@ describe('BuildingEditPanel controlled draft', () => {
     expect(screen.getByRole('button', { name: 'Edit “Wall 1”' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'New wall construction' }));
     expect(screen.getByLabelText('Name', { selector: '[role=group] input' })).toHaveValue('Wall 2');
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “Wall 1”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByText(/2 buildings use it/)).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(wall).toHaveFocus();
+    expect(wall).toHaveDisplayValue('Brick wall');
+    expect(screen.queryByRole('option', { name: 'Wall 1' })).not.toBeInTheDocument();
   });
 
   it.each([

@@ -56,7 +56,8 @@ export interface EPSMConstructionOptions {
 export type EPSMElementType = ConstructionElement;
 export type ResolvedEnergyConstructions = Record<EPSMElementType, Construction>;
 
-const DEFAULT_SENTINELS: Record<EPSMElementType, string> = {
+/** What a building has for each element until another construction is chosen; the engine gets the first EPSM construction for it. */
+export const DEFAULT_CONSTRUCTIONS: Record<EPSMElementType, string> = {
   wall: 'Default Wall',
   floor: 'Default Floor',
   roof: 'Default Roof',
@@ -72,7 +73,7 @@ export function resolveEnergyConstructions(
   const resolve = (type: EPSMElementType): Construction => {
     const selected = selections[type];
     if (typeof selected === 'object') return selected;
-    if (!selected || selected === DEFAULT_SENTINELS[type]) {
+    if (!selected || selected === DEFAULT_CONSTRUCTIONS[type]) {
       const fallback = options[type][0]?.value;
       if (!fallback) throw new Error(`No EPSM ${type} constructions are available.`);
       return fallback;
@@ -308,7 +309,7 @@ export function computePortfolioEmbodiedCarbon(
 
 /** The building's construction, or the name of the first EPSM construction of that kind when it is missing or a "Default …" placeholder. */
 function constructionOrDefault(options: EPSMConstructionOptions, type: EPSMElementType, chosen: Construction | undefined): Construction {
-  return !chosen || chosen === DEFAULT_SENTINELS[type] ? (options[type][0]?.value ?? '') : chosen;
+  return !chosen || chosen === DEFAULT_CONSTRUCTIONS[type] ? (options[type][0]?.value ?? '') : chosen;
 }
 
 /** The g-value heath-engine gives every EPSM window (SHGC in its idf_builder.py); EPSM has none per window. */

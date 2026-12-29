@@ -96,11 +96,19 @@ export const withConstruction = (
   [element]: current ? lists[element].map(listed => listed.name === current.name ? construction : listed) : [...lists[element], construction],
 });
 
-/** The buildings with `current` as their construction, given its edited version; those with an older version keep it. */
-export const replaceCustomConstruction = <Building extends WithConstructions>(
-  buildings: readonly Building[], element: ConstructionElement, current: CustomConstruction, edited: CustomConstruction,
-): Building[] => buildings.map(building => {
-  const key = `${element}_construction` as const;
-  const construction = building[key];
-  return typeof construction === 'object' && isSameConstruction(construction, current) ? { ...building, [key]: edited } : building;
+/** The lists without a construction, found by name. */
+export const withoutConstruction = (lists: CustomConstructionLists, element: ConstructionElement, { name }: CustomConstruction): CustomConstructionLists => ({
+  ...lists, [element]: lists[element].filter(listed => listed.name !== name),
 });
+
+/** Whether a building has this version of a custom construction. */
+export const usesConstruction = (building: WithConstructions, element: ConstructionElement, construction: CustomConstruction) => {
+  const used = building[`${element}_construction`];
+  return typeof used === 'object' && isSameConstruction(used, construction);
+};
+
+/** The buildings with `current` as their construction, given its edited version or another one; those with an older version keep it. */
+export const replaceCustomConstruction = <Building extends WithConstructions>(
+  buildings: readonly Building[], element: ConstructionElement, current: CustomConstruction, replacement: Construction,
+): Building[] => buildings.map(building =>
+  usesConstruction(building, element, current) ? { ...building, [`${element}_construction`]: replacement } : building);

@@ -45,6 +45,10 @@ interface BuildingEditPanelProps {
   onAddCustomConstruction?: (element: ConstructionElement, construction: CustomConstruction) => void;
   /** Save an edited custom construction in the project and on every building that uses it. */
   onEditCustomConstruction?: (element: ConstructionElement, current: CustomConstruction, edited: CustomConstruction) => void;
+  /** Delete a custom construction from the project; the buildings that use it get the default construction. */
+  onDeleteCustomConstruction?: (element: ConstructionElement, construction: CustomConstruction) => void;
+  /** How many buildings in the scene use a custom construction. */
+  countBuildingsUsing?: (element: ConstructionElement, construction: CustomConstruction) => number;
   onReset: () => void;
   onCommit: () => void;
   onCancel: () => void;
@@ -95,7 +99,7 @@ const ConstructionSummary = ({ id, element, properties }: { id: string; element:
   );
 };
 
-export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults, customConstructions = NO_CUSTOM_CONSTRUCTIONS, onAddCustomConstruction, onEditCustomConstruction }) => {
+export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults, customConstructions = NO_CUSTOM_CONSTRUCTIONS, onAddCustomConstruction, onEditCustomConstruction, onDeleteCustomConstruction, countBuildingsUsing }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState({ identity: false, massing: false, facade: false, constructions: false, program: false, systems: false });
   /**
@@ -246,6 +250,8 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
                     {form
                       ? <CustomConstructionForm key={form.mode} element={element} isEdit={form.mode === 'edit'} start={form.mode === 'new' ? undefined : chosenCustom} inputClass={inputClass}
                         takenNames={projectConstructions.map(construction => construction.name)}
+                        usedBy={chosenCustom && countBuildingsUsing?.(element, chosenCustom)}
+                        onDelete={form.mode === 'edit' && chosenCustom ? () => { closeConstructionForm(element); onDeleteCustomConstruction?.(element, chosenCustom); } : undefined}
                         onCancel={() => closeConstructionForm(element)}
                         onSave={construction => {
                           closeConstructionForm(element);

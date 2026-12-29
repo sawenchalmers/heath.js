@@ -28,11 +28,11 @@ import { comparedResultsOf, comparisonOptions } from '../utils/optionComparison'
 import { daylightApiService } from '../services/DaylightApiService';
 import { readContextShadeMeshes } from '../services/ContextShade';
 import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForResults } from '../services/DaylightVisualizationService';
-import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
+import { DEFAULT_CONSTRUCTIONS, getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
 import { constructionListChange, useCustomConstructions } from '../hooks/useCustomConstructions';
-import { isSameConstruction, replaceCustomConstruction, withConstruction, withConstructionsOf } from '../services/CustomConstructions';
+import { isSameConstruction, replaceCustomConstruction, usesConstruction, withConstruction, withConstructionsOf, withoutConstruction } from '../services/CustomConstructions';
 import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
 import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
@@ -413,9 +413,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     downloadJson(session, snapshotFileName(designExplorationService.getCurrentNode()?.name));
   };
 
-  // The saved project (#56): one per user, on heath-backend, continued when the app opens (#156) and saved when a run
-  // starts and when it finishes, on New project, and when a custom construction is added or edited (#110). When a save
-  // may go out is savedProject.ts's; here it's only shown.
+  // The saved project (#56): one per user, on heath-backend, continued when the app opens (#156). When a save may
+  // go out is savedProject.ts's; here it's only shown.
   const projectClient = useMemo(() => createProjectClient(), []);
   /** Show how a save is going: in the progress card's bottom line while the card is open (a run), otherwise as a notice. */
   const showProjectSave = (projectSave: ProjectSaveState) => {
@@ -1277,6 +1276,12 @@ export const SimpleBuildingCreator: React.FC = () => {
                     'Edit construction', constructionListChange(withConstruction(customConstructions, element, edited, current)));
                   saveProject();
                 }}
+                onDeleteCustomConstruction={(element, construction) => {
+                  editor.changeBuildings(models => replaceCustomConstruction(models, element, construction, DEFAULT_CONSTRUCTIONS[element]),
+                    'Delete construction', constructionListChange(withoutConstruction(customConstructions, element, construction)));
+                  saveProject();
+                }}
+                countBuildingsUsing={(element, construction) => buildings.filter(building => usesConstruction(building, element, construction)).length}
                 onChange={draft => {
                   const active = document.activeElement;
                   const buffered = active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && ['text', 'range', 'number'].includes(active.type));

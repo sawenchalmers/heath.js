@@ -3,7 +3,7 @@ import type { BuildingModel, CustomConstruction } from '../../types/building';
 import { daylightApiService } from '../DaylightApiService';
 import { EnergyApiService } from '../EnergyApiService';
 import { embodiedCarbonOfBuilding, resolveEnergyConstructions, type EPSMConstructionOptions } from '../EPSMService';
-import { NO_CUSTOM_CONSTRUCTIONS, replaceCustomConstruction, withConstructionsOf } from '../CustomConstructions';
+import { NO_CUSTOM_CONSTRUCTIONS, replaceCustomConstruction, withConstructionsOf, withoutConstruction } from '../CustomConstructions';
 import { createDaylightInputFingerprint, createEnergyInputFingerprint } from '../SimulationFingerprint';
 
 const wall: CustomConstruction = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light', gwp: 10 };
@@ -48,7 +48,10 @@ describe('custom constructions', () => {
     expect(changed.wall_construction).toEqual(edited);
     expect(same).toBe(other);
     expect(stillOlder).toBe(older);
+    expect(replaceCustomConstruction([building, other, older], 'wall', wall, 'Default Wall').map(b => b.wall_construction)).toEqual(['Default Wall', 'Brick', older.wall_construction]);
     expect(createEnergyInputFingerprint(changed, [changed])).not.toBe(createEnergyInputFingerprint(building, [building]));
+    const lists = withConstructionsOf(NO_CUSTOM_CONSTRUCTIONS, [building]);
+    expect(withoutConstruction(lists, 'wall', wall)).toEqual({ ...lists, wall: [] });
     expect(withConstructionsOf(NO_CUSTOM_CONSTRUCTIONS, [changed, building])).toEqual({ wall: [edited], floor: [], roof: [], window: [window] });
   });
 });

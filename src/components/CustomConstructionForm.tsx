@@ -14,6 +14,10 @@ interface CustomConstructionFormProps {
   takenNames: readonly string[];
   inputClass: string;
   onSave: (construction: CustomConstruction) => void;
+  /** Delete the construction being edited, after a confirmation in the form; without it, there is no Delete button. */
+  onDelete?: () => void;
+  /** How many buildings use the construction being edited, for the confirmation. */
+  usedBy?: number;
   onCancel: () => void;
 }
 
@@ -47,7 +51,7 @@ const freeName = (name: string, takenNames: readonly string[]) => {
   return `${base} ${number}`;
 };
 
-export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ element, isEdit, start, takenNames, inputClass, onSave, onCancel }) => {
+export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ element, isEdit, start, takenNames, inputClass, onSave, onDelete, usedBy = 0, onCancel }) => {
   const isWindow = element === 'window';
   const [name, setName] = useState(() => isEdit && start ? start.name : freeName(start?.name ?? `${element[0].toUpperCase()}${element.slice(1)} 1`, takenNames));
   const [thermalMass, setThermalMass] = useState<ThermalMass>(start?.thermalMass ?? 'medium');
@@ -56,6 +60,8 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
     thicknessMm: start?.thicknessMm?.toString() ?? '', gwp: start?.gwp?.toString() ?? '',
   });
   const [focused, setFocused] = useState<keyof typeof numbers | null>(null);
+  /** Whether the form asks to confirm deleting; null until Delete is clicked. */
+  const [confirmingDelete, setConfirmingDelete] = useState<boolean | null>(null);
   const formId = useId();
   const limits = CUSTOM_CONSTRUCTION_LIMITS[element];
   const nameIsTaken = !(isEdit && name.trim() === start?.name) && takenNames.includes(name.trim());
@@ -107,7 +113,7 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
           if (construction) save();
           else event.currentTarget.querySelector<HTMLInputElement>('[data-incomplete="true"]')?.focus();
         }
-        if (event.key === 'Escape') { event.stopPropagation(); onCancel(); }
+        if (event.key === 'Escape') { event.stopPropagation(); if (confirmingDelete) setConfirmingDelete(false); else onCancel(); }
       }}>
       <label className="block space-y-1">
         <span className={labelClass}>Name</span>
@@ -127,10 +133,23 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
         {!isWindow && numberField('thicknessMm', 'Thickness [mm]', element === 'wall' ? EXPLANATIONS.wallThickness : EXPLANATIONS.otherThickness)}
         {numberField('gwp', 'GWP [kg CO₂e/m²]', EXPLANATIONS.gwp)}
       </div>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="h-7 rounded-md px-2 text-[11px] text-slate-600 hover:bg-slate-200">Cancel</button>
-        <button type="button" onClick={save} disabled={!construction} title={construction ? undefined : nameIsTaken ? NAME_TAKEN : 'Fill in all required values within their ranges.'} className="h-7 rounded-md bg-slate-900 px-3 text-[11px] font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Save</button>
-      </div>
+      {confirmingDelete ? (
+        <div role="group" aria-label={`Delete “${start?.name}”?`} className="border-t border-slate-200 pt-2">
+          <div className="text-[12px] font-semibold text-slate-900">Delete “{start?.name}”?</div>
+          <p className="mt-0.5 text-[11px] leading-4 text-slate-500">{usedBy === 1 ? '1 building uses it and will revert to the default construction.' : `${usedBy} buildings use it and will revert to the default construction.`}</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={onDelete} className="h-7 rounded-md bg-slate-900 px-2.5 text-[11px] font-semibold text-white hover:bg-slate-700">Delete</button>
+            <button type="button" autoFocus onClick={() => setConfirmingDelete(false)} className="h-7 rounded-md border border-slate-200 px-2.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900">Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex justify-end gap-2">
+          {/* Takes the focus back when the confirmation is cancelled. */}
+          {onDelete && <button type="button" autoFocus={confirmingDelete === false} onClick={() => setConfirmingDelete(true)} className="mr-auto h-7 rounded-md px-2 text-[11px] text-red-700 hover:bg-slate-200">Delete</button>}
+          <button type="button" onClick={onCancel} className="h-7 rounded-md px-2 text-[11px] text-slate-600 hover:bg-slate-200">Cancel</button>
+          <button type="button" onClick={save} disabled={!construction} title={construction ? undefined : nameIsTaken ? NAME_TAKEN : 'Fill in all required values within their ranges.'} className="h-7 rounded-md bg-slate-900 px-3 text-[11px] font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Save</button>
+        </div>
+      )}
     </div>
   );
 };
