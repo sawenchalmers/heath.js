@@ -5,7 +5,7 @@ import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
 import { BUILDING_PROGRAMS, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, STRUCTURAL_SYSTEMS } from '../types/building';
 import { EXPLANATIONS } from '../config/explanations';
 import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
-import { constructionProperties, getEPSMConstructionOptions, type ConstructionProperties, type EPSMConstructionOptions } from '../services/EPSMService';
+import { constructionProperties, getEPSMConstructionOptions, type ConstructionOption, type ConstructionProperties, type EPSMConstructionOptions } from '../services/EPSMService';
 import { calculateBuildingMetrics, validateFootprint } from '../utils/buildingMetrics';
 
 export type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
@@ -100,8 +100,13 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
   const commit = () => { if (!footprintError) onCommit(); };
 
   const toggle = (key: keyof typeof open) => setOpen(previous => ({ ...previous, [key]: !previous[key] }));
+  /** Whether EPSM has the construction's layers; without them, the engine simulates a generic layer instead. */
+  const hasLayers = (name: string) => (epsm?.byName.get(name)?.layers ?? []).length > 0;
+
+  /** A menu's constructions: those with layers, plus the current one. */
   const optionsFor = (type: 'wall' | 'floor' | 'roof' | 'window', current: string | undefined) => {
-    const options = epsm?.[type] ?? [];
+    const isOffered = (option: ConstructionOption) => option.value === current || hasLayers(option.value);
+    const options = (epsm?.[type] ?? []).filter(isOffered);
     return current && !options.some(option => option.value === current) ? [{ value: current, label: `${current} (current)` }, ...options] : options;
   };
 
