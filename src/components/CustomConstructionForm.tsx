@@ -17,6 +17,8 @@ interface CustomConstructionFormProps {
 
 const labelClass = 'block truncate text-[10px] leading-4 text-slate-600';
 
+const NAME_TAKEN = 'There is already a construction with this name.';
+
 /** Whether a text is a number, or the start of one, so the number fields take nothing else; only GWP can be negative. */
 const isNumberSoFar = (text: string, canBeNegative: boolean) => (canBeNegative ? /^-?\d*[.,]?\d*$/ : /^\d*[.,]?\d*$/).test(text);
 
@@ -105,7 +107,7 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
         <span className={labelClass}>Name</span>
         <input type="text" autoFocus data-incomplete={nameIsTaken || !name.trim()} className={inputClass} value={name} onFocus={event => { if (!editing) event.target.select(); }} onChange={event => setName(event.target.value)} />
       </label>
-      {nameIsTaken && <p role="alert" className="text-[10px] leading-4 text-red-700">There is already a construction with this name.</p>}
+      {nameIsTaken && <p role="alert" className="text-[10px] leading-4 text-red-700">{NAME_TAKEN}</p>}
       <div className="grid grid-cols-2 gap-x-2">
         {numberField('uValue', 'U-value [W/m²K]', EXPLANATIONS.uValue)}
         {isWindow
@@ -121,7 +123,7 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
       </div>
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="h-7 rounded-md px-2 text-[11px] text-slate-600 hover:bg-slate-200">Cancel</button>
-        <button type="button" onClick={save} disabled={!construction} title={construction ? undefined : 'Fill in a name that isn\'t taken, and numbers within their ranges'} className="h-7 rounded-md bg-slate-900 px-3 text-[11px] font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Save</button>
+        <button type="button" onClick={save} disabled={!construction} title={construction ? undefined : nameIsTaken ? NAME_TAKEN : 'Fill in all required values within their ranges.'} className="h-7 rounded-md bg-slate-900 px-3 text-[11px] font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Save</button>
       </div>
     </div>
   );

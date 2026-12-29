@@ -213,6 +213,9 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
 
   const hasEnergy = energyResults?.status === 'complete' || energyResults?.heatingDemand !== undefined;
   const hasGwp = energyResults?.globalWarmingPotential !== undefined;
+  /** Why there is no embodied carbon, where the study and the constructions tell; the breakdown without a total means none has a GWP. */
+  const noGwpReason = energyResults?.emptyMessage ? `Embodied carbon is calculated with the energy simulation. ${energyResults.emptyMessage}`
+    : energyResults?.embodiedCarbonBreakdown ? "None of the constructions have a GWP value, so embodied carbon can't be calculated." : undefined;
 
   // The compared option's name where it has the results to compare, per kind (#184).
   const otherDaylight = compared?.daylight;
@@ -369,11 +372,15 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
                 {hasGwp ? (
                   <div className="grid grid-cols-2 gap-2.5">
                     <KpiCard label="GWP" value={`${energyResults!.globalWarmingPotential!.toFixed(1)}`} sub="kg CO₂e/m² floor" color={INDICATOR_COLOURS.embodiedCarbon.textClass} comparison={cardComparisonOf(currentName, comparedGwpName, energyResults?.globalWarmingPotential, otherGwp, 1)} />
-                    <KpiCard label="Source" value="EPSM" sub="custom constructions: user-defined" color="text-slate-600" />
+                    <div className="bg-slate-50 border border-slate-200 rounded-md p-2.5">
+                      <div className="text-[11px] text-slate-500">Source</div>
+                      <div className="mt-0.5 text-xs text-slate-600">EPSM (default constructions)</div>
+                      <div className="text-xs text-slate-600">User defined (custom constructions)</div>
+                    </div>
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500 bg-slate-50 rounded-md p-2.5 border border-slate-200">
-                    {energyResults?.emptyMessage ? `Embodied carbon is calculated with the energy simulation. ${energyResults.emptyMessage}` : 'Select constructions in Edit Building to compute embodied carbon'}
+                    {noGwpReason ?? 'Select constructions in Edit Building to compute embodied carbon'}
                   </p>
                 )}
               </div>
@@ -615,14 +622,13 @@ export const ResultsExplorerDialog: React.FC<ResultsExplorerDialogProps> = ({
 
                   <div className="bg-slate-50 border border-slate-200 rounded-md p-3 space-y-1.5 text-xs text-slate-500">
                     <p className="font-medium text-slate-700 mb-1">Methodology</p>
-                    <p>GWP computed client-side from <span className="text-slate-900">EPSM</span> pre-computed <code className="text-slate-700 bg-slate-100 px-1 rounded">gwp_kgco2e_per_m²</code>, or the user-defined value for custom constructions, × element surface area.</p>
-                    <p className="text-slate-500">Σ (gwp/m² × element area) / total floor area</p>
+                    <p>Each element's area × its construction's GWP per m², divided by the total floor area. GWP values come from EPSM, or are user-defined for custom constructions.</p>
                   </div>
                 </>
               ) : (
                 <div className="text-center py-10 text-slate-500">
                   <Leaf className="w-8 h-8 mx-auto mb-3 text-slate-400" />
-                  <p className="text-sm">{energyResults?.emptyMessage ? `Embodied carbon is calculated with the energy simulation. ${energyResults.emptyMessage}` : 'Run an energy simulation to compute embodied carbon.'}</p>
+                  <p className="text-sm">{noGwpReason ?? 'Run an energy simulation to compute embodied carbon.'}</p>
                 </div>
               )}
             </div>

@@ -217,7 +217,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
                       <div className="min-w-0 flex-1">
                         <Field label={title}>
                           <select ref={menu => { constructionMenus.current[element] = menu; }} aria-describedby={properties ? infoId : undefined} className={inputClass} value={chosenCustom ? customValue(chosenCustom) : chosen as string | undefined} onChange={event => choose(event.target.value)}>
-                            {offeredCustom.length > 0 && <optgroup label="My constructions">{offeredCustom.map(construction => <option key={construction.name} value={customValue(construction)}>{construction.name}</option>)}</optgroup>}
+                            {offeredCustom.length > 0 && <optgroup label="Custom constructions">{offeredCustom.map(construction => <option key={construction.name} value={customValue(construction)}>{construction.name}</option>)}</optgroup>}
                             {offeredCustom.length > 0
                               ? <optgroup label="Default constructions">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
                               : options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}

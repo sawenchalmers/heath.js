@@ -183,6 +183,11 @@ describe('ResultsExplorerDialog', () => {
       expect(screen.getByText(globalWarmingPotential.toFixed(1))).toBeInTheDocument();
     });
 
+    it('says so when no construction has a GWP, instead of asking for a run', () => {
+      renderComparing(undefined, { energyResults: { ...energy(45, 1200), globalWarmingPotential: undefined } });
+      expect(screen.getByText(/None of the constructions have a GWP value/)).toBeInTheDocument();
+    });
+
     it('draws both floor plans side by side', () => {
       renderComparing({ daylight: makeResult({ points: [{ x: 0, y: 0, z: 0, value: 3 }] }) });
       fireEvent.click(screen.getByRole('button', { name: /^daylight$/i }));
