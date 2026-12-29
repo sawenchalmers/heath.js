@@ -31,6 +31,8 @@ export interface EPSMConstruction {
   u_value_w_m2k: number;
   gwp_kgco2e_per_m2: number;
   cost_sek_per_m2: number;
+  /** Outside first; empty for constructions EPSM only has a name for. */
+  layers?: { material_name: string; thickness_m: number; layer_order: number }[];
 }
 
 /** Shape expected by the <select> options in BuildingEditPanel */
@@ -302,6 +304,39 @@ export function computePortfolioEmbodiedCarbon(
 /** The building's construction name, or the first EPSM construction of that kind when it is missing or a "Default …" placeholder. */
 function constructionNameOrDefault(options: EPSMConstructionOptions, type: EPSMElementType, name: string | undefined): string {
   return !name || name === DEFAULT_SENTINELS[type] ? (options[type][0]?.value ?? '') : name;
+}
+
+/** The g-value heath-engine gives every window (SHGC in its idf_builder.py); EPSM has none per window. */
+export const ENGINE_WINDOW_G_VALUE = 0.4;
+
+/** What the building panel shows about a chosen construction (#201). Values EPSM doesn't have are undefined. */
+export interface ConstructionProperties {
+  /** The construction the studies use: the chosen one, or the one a "Default …" placeholder stands for. */
+  name: string;
+  isDefault: boolean;
+  uValue?: number;
+  gwp?: number;
+  gValue?: number;
+  /** Outside first. Empty when EPSM has no build-up; the engine then simulates a generic layer. */
+  layers: { material: string; thicknessMm: number }[];
+}
+
+/** The properties of an element's chosen construction, or null if it isn't in EPSM's list. */
+export function constructionProperties(options: EPSMConstructionOptions, type: EPSMElementType, chosen: string | undefined): ConstructionProperties | null {
+  const name = constructionNameOrDefault(options, type, chosen);
+  const construction = options.byName.get(name);
+  if (!construction) return null;
+  return {
+    name,
+    isDefault: name !== chosen,
+    // EPSM stores missing values as 0.
+    uValue: construction.u_value_w_m2k || undefined,
+    gwp: construction.gwp_kgco2e_per_m2 || undefined,
+    gValue: type === 'window' ? ENGINE_WINDOW_G_VALUE : undefined,
+    layers: [...(construction.layers ?? [])]
+      .sort((a, b) => a.layer_order - b.layer_order)
+      .map(layer => ({ material: layer.material_name, thicknessMm: Math.round(layer.thickness_m * 1000) })),
+  };
 }
 
 /** Return the cached options synchronously (null if not yet loaded). */

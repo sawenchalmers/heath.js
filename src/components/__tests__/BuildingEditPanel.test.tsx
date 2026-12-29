@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { BuildingData } from '../../types/building';
@@ -6,9 +6,16 @@ import { createBuildingEditDraft, type BuildingEditDraft } from '../../hooks/use
 import type { WorkspaceEditor } from '../../hooks/useWorkspaceEditor';
 import { BuildingEditPanel } from '../BuildingEditPanel';
 
-vi.mock('../../services/EPSMService', () => ({
-  getEPSMConstructionOptions: vi.fn(() => Promise.resolve({ wall: [], floor: [], roof: [], window: [] })),
-  calculateEmbodiedCarbon: vi.fn(() => null)
+vi.mock('../../services/EPSMService', async importOriginal => ({
+  ...await importOriginal<typeof import('../../services/EPSMService')>(),
+  getEPSMConstructionOptions: vi.fn(() => Promise.resolve({
+    wall: [{ label: 'Brick wall', value: 'Brick wall', gwp: 95.5, uValue: 0.35 }, { label: 'Name only', value: 'Name only', gwp: 0, uValue: 0 }],
+    floor: [], roof: [], window: [],
+    byName: new Map([
+      ['Brick wall', { u_value_w_m2k: 0.35, gwp_kgco2e_per_m2: 95.5, layers: [{ material_name: 'Brick', thickness_m: 0.1, layer_order: 1 }, { material_name: 'Insulation', thickness_m: 0.09, layer_order: 2 }] }],
+      ['Name only', { u_value_w_m2k: 0, gwp_kgco2e_per_m2: 0, layers: [] }],
+    ]),
+  })),
 }));
 
 const makeBuilding = (id = 'building-a', floors = 3): BuildingData => ({
@@ -108,6 +115,16 @@ describe('BuildingEditPanel controlled draft', () => {
     expect(onCommit).not.toHaveBeenCalled();
     fireEvent.blur(screen.getByLabelText('Name'));
     expect(onCommit.mock.calls[0][0].name).toBe('Courtyard');
+  });
+
+  it("shows the chosen construction's properties, and says when the catalogue has none (#201)", async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Constructions' }));
+    const wall = await screen.findByRole('combobox', { name: 'Wall' });
+    await waitFor(() => expect(wall).toHaveAccessibleDescription(/Uses Brick wall.*U 0\.35 W\/m²K · 190 mm · GWP 95\.5 kg CO₂e\/m²/));
+    expect(screen.getByText('190 mm')).toHaveAttribute('title', 'Layers, from outside:\nBrick, 100 mm\nInsulation, 90 mm');
+    fireEvent.change(wall, { target: { value: 'Name only' } });
+    expect(wall).toHaveAccessibleDescription(/U no data · GWP no data.*generic uninsulated layer/);
   });
 
   it('renders a reinstated same-id draft without retaining the previous floor value', () => {

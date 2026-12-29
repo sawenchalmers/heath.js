@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding, resolveEnergyConstructions, type EPSMConstruction, type EPSMConstructionOptions } from '../EPSMService';
+import { computePortfolioEmbodiedCarbon, constructionProperties, embodiedCarbonOfBuilding, resolveEnergyConstructions, type EPSMConstruction, type EPSMConstructionOptions } from '../EPSMService';
 import type { BuildingModel } from '../../types/building';
 
 const options: EPSMConstructionOptions = {
@@ -63,6 +63,28 @@ describe('embodied carbon of a simulated building', () => {
     const withGaps = { ...epsm, byName: new Map([...epsm.byName, construction('Window without data', 0)]) };
     const { breakdown } = embodiedCarbonOfBuilding(withGaps, { ...building, window_to_wall_ratio: 0 }, { ...run, window: 'Window without data' });
     expect(breakdown?.elementsWithoutData).toEqual([]);
+  });
+});
+
+describe('the properties shown for a chosen construction', () => {
+  const record = (fields: Partial<EPSMConstruction>) => ({ id: '', name: '', element_type: '', u_value_w_m2k: 0, gwp_kgco2e_per_m2: 0, cost_sek_per_m2: 0, ...fields });
+  const epsm = { ...options, byName: new Map([
+    ['Wall A', record({ u_value_w_m2k: 0.35, gwp_kgco2e_per_m2: -20, layers: [{ material_name: 'Gypsum', thickness_m: 0.0127, layer_order: 2 }, { material_name: 'Brick', thickness_m: 0.1016, layer_order: 1 }] })],
+    ['Wall B', record({})],
+    ['Window A', record({ u_value_w_m2k: 1.8, gwp_kgco2e_per_m2: 55 })],
+  ]) };
+
+  it('lists the layers from outside and shows what a "Default …" name stands for', () => {
+    expect(constructionProperties(epsm, 'wall', 'Default Wall')).toEqual({
+      name: 'Wall A', isDefault: true, uValue: 0.35, gwp: -20, gValue: undefined,
+      layers: [{ material: 'Brick', thicknessMm: 102 }, { material: 'Gypsum', thicknessMm: 13 }],
+    });
+  });
+
+  it("gives EPSM's zeros as missing values, and a g-value for windows only", () => {
+    expect(constructionProperties(epsm, 'wall', 'Wall B')).toMatchObject({ isDefault: false, uValue: undefined, gwp: undefined, layers: [] });
+    expect(constructionProperties(epsm, 'window', 'Window A')).toMatchObject({ gValue: 0.4, uValue: 1.8 });
+    expect(constructionProperties(epsm, 'wall', 'Not in EPSM')).toBeNull();
   });
 });
 

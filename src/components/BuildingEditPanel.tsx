@@ -3,8 +3,9 @@ import { ChevronDown, Eye, Trash2, X } from 'lucide-react';
 import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
 import { BUILDING_PROGRAMS, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, STRUCTURAL_SYSTEMS } from '../types/building';
+import { EXPLANATIONS } from '../config/explanations';
 import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
-import { getEPSMConstructionOptions, type EPSMConstructionOptions } from '../services/EPSMService';
+import { constructionProperties, getEPSMConstructionOptions, type ConstructionProperties, type EPSMConstructionOptions } from '../services/EPSMService';
 import { calculateBuildingMetrics, validateFootprint } from '../utils/buildingMetrics';
 
 export type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
@@ -56,6 +57,30 @@ const Section = ({ title, open, onToggle, children }: { title: string; open: boo
     {open && <div className="space-y-4 pb-4">{children}</div>}
   </section>
 );
+
+/** The chosen construction's key figures below its menu, each explained on hover; the layers are on the thickness (#201). */
+const ConstructionInfo = ({ id, properties }: { id: string; properties: ConstructionProperties }) => {
+  const { name, isDefault, uValue, gwp, gValue, layers } = properties;
+  const isWindow = gValue !== undefined;
+  const figures = [
+    { text: `U ${uValue !== undefined ? `${uValue.toFixed(2)} W/m²K` : 'no data'}`, explanation: EXPLANATIONS.uValue },
+    ...(isWindow ? [{ text: `g ${gValue.toFixed(2)}`, explanation: `${EXPLANATIONS.gValue} The energy study uses the same value for all windows.` }] : []),
+    ...(!isWindow && layers.length > 0 ? [{
+      text: `${layers.reduce((total, layer) => total + layer.thicknessMm, 0)} mm`,
+      explanation: ['Layers, from outside:', ...layers.map(layer => `${layer.material}, ${layer.thicknessMm} mm`)].join('\n'),
+    }] : []),
+    { text: `GWP ${gwp !== undefined ? `${gwp.toFixed(1)} kg CO₂e/m²` : 'no data'}`, explanation: EXPLANATIONS.gwp },
+  ];
+  return (
+    <div id={id} className="mt-1 text-[10px] leading-4 text-slate-500">
+      {isDefault && <p>Uses {name}</p>}
+      <p className="tabular-nums text-slate-600">
+        {figures.map(({ text, explanation }, index) => <React.Fragment key={text}>{index > 0 && ' · '}<span className="cursor-help" title={explanation}>{text}</span></React.Fragment>)}
+      </p>
+      {!isWindow && layers.length === 0 && <p className="text-amber-700">Layers missing: replaced with a generic uninsulated layer in the energy study.</p>}
+    </div>
+  );
+};
 
 export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults }) => {
   const [collapsed, setCollapsed] = useState(false);
@@ -145,11 +170,20 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
           </Section>
 
           <Section title="Constructions" open={open.constructions} onToggle={() => toggle('constructions')}>
-            {(['wall', 'floor', 'roof', 'window'] as const).map(type => {
-              const key = `${type}_construction` as const;
-              const current = draft[key];
-              return <Field key={type} label={`${type[0].toUpperCase()}${type.slice(1)}`}><select className={inputClass} value={current} onChange={event => onChange({ ...draft, [key]: event.target.value })}>{optionsFor(type, current).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>;
-            })}
+            <div className="space-y-2">
+              {(['wall', 'floor', 'roof', 'window'] as const).map(type => {
+                const key = `${type}_construction` as const;
+                const current = draft[key];
+                const properties = epsm && constructionProperties(epsm, type, current);
+                const infoId = `${type}-construction-info`;
+                return (
+                  <div key={type}>
+                    <Field label={`${type[0].toUpperCase()}${type.slice(1)}`}><select aria-describedby={properties ? infoId : undefined} className={inputClass} value={current} onChange={event => onChange({ ...draft, [key]: event.target.value })}>{optionsFor(type, current).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
+                    {properties && <ConstructionInfo id={infoId} properties={properties} />}
+                  </div>
+                );
+              })}
+            </div>
           </Section>
 
           <Section title="Program" open={open.program} onToggle={() => toggle('program')}>
