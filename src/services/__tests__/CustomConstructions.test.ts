@@ -3,7 +3,7 @@ import type { BuildingModel, CustomConstruction } from '../../types/building';
 import { daylightApiService } from '../DaylightApiService';
 import { EnergyApiService } from '../EnergyApiService';
 import { embodiedCarbonOfBuilding, resolveEnergyConstructions, type EPSMConstructionOptions } from '../EPSMService';
-import { NO_CUSTOM_CONSTRUCTIONS, replaceCustomConstruction, withConstructionsOf, withoutConstruction } from '../CustomConstructions';
+import { importConstructions, NO_CUSTOM_CONSTRUCTIONS, replaceCustomConstruction, withConstructionsOf, withoutConstruction } from '../CustomConstructions';
 import { createDaylightInputFingerprint, createEnergyInputFingerprint } from '../SimulationFingerprint';
 
 const wall: CustomConstruction = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light', gwp: 10 };
@@ -53,5 +53,17 @@ describe('custom constructions', () => {
     const lists = withConstructionsOf(NO_CUSTOM_CONSTRUCTIONS, [building]);
     expect(withoutConstruction(lists, 'wall', wall)).toEqual({ ...lists, wall: [] });
     expect(withConstructionsOf(NO_CUSTOM_CONSTRUCTIONS, [changed, building])).toEqual({ wall: [edited], floor: [], roof: [], window: [window] });
+  });
+
+  it('get the next number on import when their name is taken by one with other values, also when imported again', () => {
+    const project = withConstructionsOf(NO_CUSTOM_CONSTRUCTIONS, [building]);
+    const thicker = { ...wall, thicknessMm: 600 };
+    const file = [{ ...building, wall_construction: thicker }, { ...building, wall_construction: { ...thicker } }, building];
+    const first = importConstructions(project, file);
+    expect(first.buildings.map(b => b.wall_construction)).toEqual([{ ...thicker, name: 'Straw 2' }, { ...thicker, name: 'Straw 2' }, wall]);
+    expect(first.lists).toEqual({ ...project, wall: [wall, { ...thicker, name: 'Straw 2' }] });
+    const again = importConstructions(first.lists, file);
+    expect(again.lists).toBe(first.lists);
+    expect(again.buildings).toEqual(first.buildings);
   });
 });

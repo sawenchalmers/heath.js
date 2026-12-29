@@ -32,7 +32,7 @@ import { DEFAULT_CONSTRUCTIONS, getEPSMConstructionOptions, getCachedEPSMOptions
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
 import { constructionListChange, useCustomConstructions } from '../hooks/useCustomConstructions';
-import { isSameConstruction, replaceCustomConstruction, usesConstruction, withConstruction, withConstructionsOf, withoutConstruction } from '../services/CustomConstructions';
+import { importConstructions, isSameConstruction, replaceCustomConstruction, usesConstruction, withConstruction, withoutConstruction } from '../services/CustomConstructions';
 import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
 import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
@@ -503,8 +503,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   // saved in a snapshot and opened again.
   /** Replace the buildings with a geometry file's or a dev preset's, as one undo step; throws with the reason if one is invalid. */
   const handleImportConfigConfirm = (config: unknown, { label = 'Load preset' }: { label?: string } = {}) => {
-      const models = buildingsFromFile(config, buildingConfig);
-      editor.replaceAll(models, label, constructionListChange(withConstructionsOf(customConstructions, models)));
+      const { buildings: models, lists } = importConstructions(customConstructions, buildingsFromFile(config, buildingConfig));
+      editor.replaceAll(models, label, constructionListChange(lists));
       setSceneAppearanceMode({ kind: 'normal' });
       if (scene) daylightVisualizationService.clear(scene);
       setDaylightLegend(null); setDaylightResultsByBuildingId({});

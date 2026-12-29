@@ -88,6 +88,40 @@ export const withConstructionsOf = (lists: CustomConstructionLists, buildings: r
   return result;
 };
 
+/** The name with the next number: "Wall 1" gives "Wall 2", "Straw wall" gives "Straw wall 2". */
+const nextName = (name: string) => {
+  const [, base, number] = name.match(/^(.*?)(?: (\d+))?$/)!;
+  return `${base} ${Number(number ?? 1) + 1}`;
+};
+
+/** The name itself if it's free, otherwise with the next free number. */
+export const freeName = (name: string, takenNames: readonly string[]): string =>
+  takenNames.includes(name) ? freeName(nextName(name), takenNames) : name;
+
+/**
+ * Add imported buildings' custom constructions to the lists. One whose name is taken by a construction with other values
+ * gets the next number, on its buildings too, so editing one doesn't change the other.
+ */
+export const importConstructions = <Building extends WithConstructions>(lists: CustomConstructionLists, buildings: readonly Building[]) => {
+  let result = lists;
+  /** The construction under the name it gets in the project, added to the lists if they don't have it yet. */
+  const imported = (element: ConstructionElement, construction: CustomConstruction): CustomConstruction => {
+    const listed = result[element].find(({ name }) => name === construction.name);
+    if (!listed) result = withConstruction(result, element, construction);
+    return !listed || isSameConstruction(listed, construction) ? construction
+      : imported(element, { ...construction, name: nextName(construction.name) });
+  };
+  const renamed = buildings.map(building => {
+    const constructions = CONSTRUCTION_ELEMENTS.flatMap(element => {
+      const key = `${element}_construction` as const;
+      const construction = building[key];
+      return typeof construction === 'object' ? [[key, imported(element, construction)]] : [];
+    });
+    return { ...building, ...Object.fromEntries(constructions) } as Building;
+  });
+  return { lists: result, buildings: renamed };
+};
+
 /** The lists with a new construction added, or with `current` replaced by its edited version. */
 export const withConstruction = (
   lists: CustomConstructionLists, element: ConstructionElement, construction: CustomConstruction, current?: CustomConstruction,

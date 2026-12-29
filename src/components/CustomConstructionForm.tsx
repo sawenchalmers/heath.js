@@ -1,7 +1,7 @@
 // The form for a custom construction (#110), shown in the building panel under the element's menu.
 import React, { useId, useState } from 'react';
 import { EXPLANATIONS } from '../config/explanations';
-import { CUSTOM_CONSTRUCTION_LIMITS, readCustomConstruction, type NumberLimit } from '../services/CustomConstructions';
+import { CUSTOM_CONSTRUCTION_LIMITS, freeName, readCustomConstruction, type NumberLimit } from '../services/CustomConstructions';
 import type { ConstructionElement, CustomConstruction, ThermalMass } from '../types/building';
 
 interface CustomConstructionFormProps {
@@ -40,15 +40,6 @@ const canStillFit = (text: string, { min }: NumberLimit) => {
   if (value === undefined || Number.isNaN(value)) return true;
   const decimals = text.split(/[.,]/)[1];
   return value >= 0 && value < min && (decimals === undefined || value + 10 ** -decimals.length > min);
-};
-
-/** The name itself if it's free, otherwise with the next free number: "Wall 1" gives "Wall 2", "Straw wall" gives "Straw wall 2". */
-const freeName = (name: string, takenNames: readonly string[]) => {
-  if (!takenNames.includes(name)) return name;
-  const [, base, lastNumber] = name.match(/^(.*?)(?: (\d+))?$/)!;
-  let number = Number(lastNumber ?? 1) + 1;
-  while (takenNames.includes(`${base} ${number}`)) number += 1;
-  return `${base} ${number}`;
 };
 
 export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ element, isEdit, start, takenNames, inputClass, onSave, onDelete, usedBy = 0, onCancel }) => {
