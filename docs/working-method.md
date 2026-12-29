@@ -4,7 +4,7 @@ How heath.js is developed: one developer working with an AI coding assistant (Cl
 
 Most of it is project-neutral. Parts specific to heath.js are marked as such.
 
-**Version 19** (21 December 2026). History at the end.
+**Version 20** (29 December 2026). History at the end.
 
 ## The core
 
@@ -19,6 +19,8 @@ The rules that matter most, and that have slipped before. The sections below giv
 7. **A manual test of the whole branch before the pull request,** rerun after the review's fixes.
 8. **The pull request's text is shown and approved before anything is pushed or opened.**
 9. **An issue before every pull request:** if it warrants a pull request, it warrants an issue to check the pull request against.
+10. **One task at a time, in small pieces:** build, check, commit, then the next. What's found on the way waits.
+11. **An app check pauses the work.** What the developer types during it is a to-do list, and nothing changes until they have agreed on that list.
 
 ## Working together
 
@@ -115,10 +117,18 @@ Something the developer puts in a low-hanging version (e.g. "investigate what it
 - **A component doesn't know about others.** When two parts must work together (e.g. a dialog closing when another opens), the part that owns both coordinates them.
 - **Interfaces between parts that are deployed separately** (e.g. the app and its backend, which the server updates independently) stay backward-compatible: add the new first and keep the old until a later release ("expand, then contract"); the same for a database's shape.
 
+**One task at a time**
+- Start one task, hand it over in pieces small enough to check in one go, commit, and only then start the next clear task. A large pile of uncommitted work is a sign that the pieces are too big.
+- An idea, a bug or a wish that comes up on the way goes to a later commit or an issue, not into the piece being checked.
+- "Commit everything" means: first confirm which diff and app checks are approved, then commit step by step.
+
 **Reviewing a change before committing**
 1. **The handover:** the assistant stops with the change uncommitted and gives a short list of the changed files, one line each, as links to the changed places, plus test steps where the change affects behaviour. No pasted diffs, and no explanations unless asked. Before it: the type check, the linter and the tests for the touched code.
 2. **The review:** in VS Code's Source Control panel, clicking a changed file opens the red/green diff against the last commit. It's set to show inline rather than side by side (`"diffEditor.renderSideBySide": false`). Questions about a change are asked in the chat, pointing at the line.
-3. **The test:** in the app, following the given steps.
+3. **The app check:** in the app, following the given numbered steps. It has a name like a branch, the issue number and a few words (`110-custom-constructions`), and a repeat gets a number (`110-custom-constructions-2`).
+   - The assistant pauses. Everything the developer types is noted as a to-do point; a direct question gets a short answer, but nothing is built, filed or changed.
+   - When the developer says the check is done, the assistant shows the list with a suggestion for each point: now, a later commit, or an issue. Work starts when the developer has agreed on the list.
+   - Fixes get a new, short check of only what changed.
 4. **The go-ahead:** the developer says when to commit, and whether the assistant may choose the split. When part of an uncommitted change was already reviewed, it can be committed first, so the rest shows on its own.
 
 **No review comments in the code** (dropped in version 9): versions 5 to 8 put a temporary `// REVIEW:` comment above each change of a larger diff, saying what changed and why, and removed them all before committing. In practice the diff and the handover's list carried most of that, while the comments cost work on every change: stripping them before each commit, rewriting the ones that ran over several lines so no half sentence was left, and edits failing because the text they were anchored to had just been stripped. Small changes, which are most of them, gained little. A comment that explains the code for good is written as an ordinary comment instead.
@@ -145,6 +155,7 @@ Something the developer puts in a low-hanging version (e.g. "investigate what it
 - CI must be green. Merge with a merge commit, only on the developer's explicit go-ahead. In a repository without CI, "merge when CI is green" means merging once the pull request is open, and saying that there were no checks.
 - **A release** is a branch from `dev` named after the version (e.g. `release-0.4.0`) that only sets the release version, and a pull request from it to `main`: a summary of what it brings with links to the pull requests it gathers, and a check of the whole app on `dev` first.
 - **The engine goes first.** A release that needs engine changes names the heath-engine version it needs in its summary, and before merging it into `main`, check that the deployed engine has that version (until heath-engine#5 reports it: that the engine's `/openapi.json` lists the new fields). Engine changes are additions only, so a newer engine also works with the live app; the engine changes for a release wait on heath-engine's `main` and are deployed together, as one tagged engine release, before the app release goes live. A new app on an old engine fails quietly: the engine ignores fields it doesn't know.
+- **One change in both the app and the engine:** try it in both together locally, since the app often shows what the engine needs. Then finish the engine first, in its own issue and pull request, and compare it with the previous engine version: the same requests must give the same results, apart from what the change is meant to do. Then finish the app against the merged engine.
 - **During a user test, only fixes go to `main`, no releases.** Features keep merging into `dev`.
 
 **After the merge**
@@ -172,6 +183,7 @@ After each pull request, and after a planning session that changes the method, c
 
 ## History
 
+- **Version 20** (29 December 2026, during #110 and heath-engine#16): a change in both the app and the engine is tried together, then finished engine first, in its own pull request, with a comparison against the previous engine version (from #110, where changing both at once made it hard to see whether existing results were safe). One task at a time, in small pieces, and an app check pauses the work, has a name and ends in a to-do list that is agreed on before anything changes (from the same day, when every remark during the app check was built right away, so new changes needed checking before the first check was finished).
 - **Version 19** (21 December 2026, after PR #231): every pull request carries the AI note, which is part of the drafted description (it had slipped in PRs #221 and #231, where only the tool's attribution line was left); the end of the day gets its steps (the "end-of-day ritual": the snapshot page and a conversation map), and the snapshot page is updated then as well as at milestones. Review findings go to the developer as one ranked list, edge cases are designed away rather than handled specially with a test of their own, and review fixes get one commit each where they separate cleanly (from PR #231's review, where the findings were answered in one message and the separable fixes first shared a commit).
 - **Version 18** (21 December 2026, during #184): the full test suite runs once per pull request, before it's opened (and in CI), not before every handover and commit, which run the type check, the linter and the touched code's tests; the full suite had become too slow to run that often.
 - **Version 17** (14 December 2026, during #3 and heath-engine#10, the first engine change since the `dev` branch): the engine goes first: a release names the engine version it needs and checks that it's deployed before merging into `main`; engine changes are additions, held on heath-engine's `main` and deployed together before the app release. heath-engine's commits use Conventional Commits too, and its own notes move from `HEATH.md` to `FORK_README.md`, linked from the top of its README.
