@@ -184,6 +184,11 @@ describe('BuildingEditPanel controlled draft', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit “Wall 1”' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(screen.getByText(/2 buildings use it/)).toBeInTheDocument();
+    const reachesEditor = vi.fn();
+    window.addEventListener('keydown', reachesEditor);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Delete' });
+    window.removeEventListener('keydown', reachesEditor);
+    expect(reachesEditor).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
     expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));

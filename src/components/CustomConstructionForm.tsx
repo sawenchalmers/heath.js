@@ -104,6 +104,7 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
           if (construction) save();
           else event.currentTarget.querySelector<HTMLInputElement>('[data-incomplete="true"]')?.focus();
         }
+        if (event.key === 'Delete' || event.key === 'Backspace') event.stopPropagation();  // they would delete the building when a button has the focus
         if (event.key === 'Escape') { event.stopPropagation(); if (confirmingDelete) setConfirmingDelete(false); else onCancel(); }
       }}>
       <label className="block space-y-1">
