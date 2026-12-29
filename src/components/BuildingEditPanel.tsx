@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Eye, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
 import { BUILDING_PROGRAMS, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, STRUCTURAL_SYSTEMS, type ConstructionElement, type CustomConstruction } from '../types/building';
@@ -68,8 +68,8 @@ const Section = ({ title, open, onToggle, children }: { title: string; open: boo
 const customValue = (construction: CustomConstruction) => `custom:${construction.name}`;
 
 /** The chosen construction's key figures below its menu, each explained on hover; the layers are on the thickness (#201). */
-const ConstructionInfo = ({ id, element, properties }: { id: string; element: ConstructionElement; properties: ConstructionProperties }) => {
-  const { name, isDefault, isCustom, uValue, gwp, gValue, thicknessMm, thermalMass, layers } = properties;
+const ConstructionSummary = ({ id, element, properties }: { id: string; element: ConstructionElement; properties: ConstructionProperties }) => {
+  const { name, isDefault, isCustom, uValue, gwp, gValue, thicknessMm, layers } = properties;
   const isWindow = gValue !== undefined;
   const figures = [
     { text: `U ${uValue !== undefined ? `${uValue.toFixed(2)} W/m²K` : 'no data'}`, explanation: EXPLANATIONS.uValue },
@@ -78,7 +78,6 @@ const ConstructionInfo = ({ id, element, properties }: { id: string; element: Co
       text: `${thicknessMm} mm`,
       explanation: isCustom ? (element === 'wall' ? EXPLANATIONS.wallThickness : EXPLANATIONS.otherThickness) : ['Layers, from outside:', ...layers.map(layer => `${layer.material}, ${layer.thicknessMm} mm`)].join('\n'),
     }] : []),
-    ...(thermalMass ? [{ text: `${thermalMass} thermal mass`, explanation: EXPLANATIONS.thermalMass }] : []),
     { text: `GWP ${gwp !== undefined ? `${gwp.toFixed(1)} kg CO₂e/m²` : 'no data'}`, explanation: EXPLANATIONS.gwp },
   ];
   return (
@@ -109,6 +108,8 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
   const wallThickness = getBuildingFacadeParameters(draft).wallThickness;
   const footprintError = useMemo(() => validateFootprint(draft.points), [draft.points]);
   const inputClass = 'h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[12px] text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
+
+  const iconButtonClass = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-100';
 
   const commit = () => { if (!footprintError) onCommit(); };
 
@@ -217,8 +218,8 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
                           </select>
                         </Field>
                       </div>
-                      <button type="button" aria-label={`New ${element} construction`} title={`New ${element} construction`} onClick={() => setConstructionForm({ element, editing: false })}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-100"><Plus className="h-3.5 w-3.5" /></button>
+                      {current && <button type="button" aria-label={`Edit “${current.name}”`} title={`Edit “${current.name}”`} onClick={() => setConstructionForm({ element, editing: true })} className={iconButtonClass}><Pencil className="h-3.5 w-3.5" /></button>}
+                      <button type="button" aria-label={`New ${element} construction`} title={`New ${element} construction`} onClick={() => setConstructionForm({ element, editing: false })} className={iconButtonClass}><Plus className="h-3.5 w-3.5" /></button>
                     </div>
                     {form
                       ? <CustomConstructionForm key={String(form.editing)} element={element} editing={form.editing ? current : undefined} inputClass={inputClass}
@@ -229,8 +230,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
                           if (form.editing && current) onEditCustomConstruction?.(element, current.name, construction);
                           else onChange({ ...draft, [key]: construction });
                         }} />
-                      : properties && <ConstructionInfo id={infoId} element={element} properties={properties} />}
-                    {current && !form && <button type="button" onClick={() => setConstructionForm({ element, editing: true })} className="text-[10px] leading-4 text-blue-700 hover:underline">Edit “{current.name}”</button>}
+                      : properties && <ConstructionSummary id={infoId} element={element} properties={properties} />}
                   </div>
                 );
               })}

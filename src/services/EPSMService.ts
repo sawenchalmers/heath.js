@@ -313,7 +313,7 @@ function constructionOrDefault(options: EPSMConstructionOptions, type: EPSMEleme
 /** The g-value heath-engine gives every EPSM window (SHGC in its idf_builder.py); EPSM has none per window. */
 export const ENGINE_WINDOW_G_VALUE = 0.4;
 
-/** What the building panel shows about a chosen construction (#201). Values EPSM doesn't have are undefined. */
+/** What is known about a chosen construction (#201), from EPSM or custom. Values EPSM doesn't have are undefined. */
 export interface ConstructionProperties {
   /** The construction the studies use: the chosen one, or the one a "Default …" placeholder stands for. */
   name: string;

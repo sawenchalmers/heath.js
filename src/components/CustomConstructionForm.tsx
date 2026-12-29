@@ -31,9 +31,17 @@ const canStillFit = (text: string, { min }: Limit) => {
   return value >= 0 && value < min && (decimals === undefined || value + 10 ** -decimals.length > min);
 };
 
+/** The first free name for a new construction: "Wall 1", "Wall 2" and so on. */
+const defaultName = (element: ConstructionElement, takenNames: readonly string[]) => {
+  let number = 1;
+  const nameWith = (n: number) => `${element[0].toUpperCase()}${element.slice(1)} ${n}`;
+  while (takenNames.includes(nameWith(number))) number += 1;
+  return nameWith(number);
+};
+
 export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ element, editing, takenNames, inputClass, onSave, onCancel }) => {
   const isWindow = element === 'window';
-  const [name, setName] = useState(editing?.name ?? '');
+  const [name, setName] = useState(editing?.name ?? defaultName(element, takenNames));
   const [thermalMass, setThermalMass] = useState<ThermalMass>(editing?.thermalMass ?? 'medium');
   const [numbers, setNumbers] = useState({
     uValue: editing?.uValue.toString() ?? '', gValue: editing?.gValue?.toString() ?? '',
@@ -88,13 +96,13 @@ export const CustomConstructionForm: React.FC<CustomConstructionFormProps> = ({ 
       }}>
       <label className="block space-y-1">
         <span className={labelClass}>Name</span>
-        <input type="text" autoFocus className={inputClass} value={name} onChange={event => setName(event.target.value)} />
+        <input type="text" autoFocus className={inputClass} value={name} onFocus={event => { if (!editing) event.target.select(); }} onChange={event => setName(event.target.value)} />
       </label>
       {nameIsTaken && <p role="alert" className="text-[10px] leading-4 text-red-700">There is already a construction with this name.</p>}
       <div className="grid grid-cols-2 gap-x-2">
         {numberField('uValue', 'U-value [W/m²K]', EXPLANATIONS.uValue)}
         {isWindow
-          ? numberField('gValue', 'g-value [0–1]', EXPLANATIONS.gValue)
+          ? numberField('gValue', 'g-value [0.0–1.0]', EXPLANATIONS.gValue)
           : <label className="block space-y-1" title={EXPLANATIONS.thermalMass}>
             <span className={labelClass}>Thermal mass</span>
             <select className={inputClass} value={thermalMass} onChange={event => setThermalMass(event.target.value as ThermalMass)}>
