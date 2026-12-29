@@ -1,0 +1,89 @@
+// Custom constructions (#110): their limits, what the engine gets, and which ones the menus offer.
+import type { BuildingModel, Construction, ConstructionElement, CustomConstruction, ThermalMass } from '../types/building';
+
+export const CONSTRUCTION_ELEMENTS = ['wall', 'floor', 'roof', 'window'] as const satisfies readonly ConstructionElement[];
+
+/** Heat capacity per m² for each choice, in kJ/m²K, after EPSM's Insulated Roof, Brick Wall with Insulation and D_Flat_Roof. */
+export const HEAT_CAPACITY: Record<ThermalMass, number> = { light: 20, medium: 165, heavy: 390 };
+
+type NumberField = 'uValue' | 'gValue' | 'thicknessMm' | 'gwp';
+export interface Limit { min: number; max: number; required: boolean; label: string }
+type Limits = Partial<Record<NumberField, Limit>>;
+
+const GWP_LIMIT: Limit = { min: -10_000, max: 10_000, required: false, label: 'GWP' };
+const OPAQUE_LIMITS: Limits = {
+  uValue: { min: 0.05, max: 4, required: true, label: 'U-value' },
+  thicknessMm: { min: 1, max: 5000, required: true, label: 'thickness' },
+  gwp: GWP_LIMIT,
+};
+const WINDOW_LIMITS: Limits = {
+  uValue: { min: 0.3, max: 6, required: true, label: 'U-value' },
+  gValue: { min: 0.05, max: 0.95, required: true, label: 'g-value' },
+  gwp: GWP_LIMIT,
+};
+
+/** The numbers a custom construction has, per element. The U-value and g-value limits are the engine's (api/schemas.py). */
+export const CUSTOM_CONSTRUCTION_LIMITS: Record<ConstructionElement, Limits> = {
+  wall: OPAQUE_LIMITS, floor: OPAQUE_LIMITS, roof: OPAQUE_LIMITS, window: WINDOW_LIMITS,
+};
+
+/**
+ * Check a custom construction, from the form or a saved project, and return a clean copy.
+ * Throws an error that says what's wrong, for the user.
+ */
+export const readCustomConstruction = (element: ConstructionElement, raw: unknown): CustomConstruction => {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error('The construction must be a name or a set of properties.');
+  const values = raw as Record<string, unknown>;
+  const name = typeof values.name === 'string' ? values.name.trim() : '';
+  if (!name) throw new Error('The construction needs a name.');
+  const limits = CUSTOM_CONSTRUCTION_LIMITS[element];
+  const unknown = Object.keys(values).find(key => values[key] !== undefined && key !== 'name' && !(key in limits) && !(key === 'thermalMass' && element !== 'window'));
+  if (unknown) throw new Error(`A ${element} construction has no "${unknown}".`);
+  const numbers: Partial<Record<NumberField, number>> = {};
+  for (const [field, { min, max, required, label }] of Object.entries(limits) as [NumberField, Limit][]) {
+    const value = values[field];
+    if (value === undefined && !required) continue;
+    if (typeof value !== 'number' || !(value >= min && value <= max)) throw new Error(`The ${label} must be a number from ${min} to ${max}.`);
+    numbers[field] = value;
+  }
+  if (element === 'window') return { name, uValue: numbers.uValue!, ...numbers };
+  const mass = values.thermalMass;
+  if (typeof mass !== 'string' || !Object.keys(HEAT_CAPACITY).includes(mass)) throw new Error('The thermal mass must be light, medium or heavy.');
+  return { name, uValue: numbers.uValue!, ...numbers, thermalMass: mass as ThermalMass };
+};
+
+/** A custom construction as the engine's energy request takes it, or the EPSM name unchanged. */
+export type EngineConstruction = string | { u_value_w_m2k: number; heat_capacity_kj_m2k: number } | { u_value_w_m2k: number; g_value: number };
+export const toEngineConstruction = (construction: Construction): EngineConstruction => {
+  if (typeof construction === 'string') return construction;
+  const { uValue, gValue, thermalMass = 'medium' } = construction;
+  return gValue !== undefined
+    ? { u_value_w_m2k: uValue, g_value: gValue }
+    : { u_value_w_m2k: uValue, heat_capacity_kj_m2k: HEAT_CAPACITY[thermalMass] };
+};
+
+/** A building's constructions, or an edit draft's. */
+type WithConstructions = Pick<BuildingModel, `${ConstructionElement}_construction`>;
+export type CustomConstructionLists = Record<ConstructionElement, CustomConstruction[]>;
+
+/** The custom constructions of some buildings, per element and by name; the first one with a name wins, so list the current design first. */
+export const customConstructionsOf = (buildings: readonly WithConstructions[]): CustomConstructionLists => {
+  const listFor = (element: ConstructionElement) => {
+    const byName = new Map<string, CustomConstruction>();
+    for (const building of buildings) {
+      const construction = building[`${element}_construction`];
+      if (typeof construction === 'object' && !byName.has(construction.name)) byName.set(construction.name, construction);
+    }
+    return [...byName.values()];
+  };
+  return { wall: listFor('wall'), floor: listFor('floor'), roof: listFor('roof'), window: listFor('window') };
+};
+
+/** The buildings with a custom construction, found by name, replaced by its edited version. */
+export const replaceCustomConstruction = <Building extends WithConstructions>(
+  buildings: readonly Building[], element: ConstructionElement, name: string, edited: CustomConstruction,
+): Building[] => buildings.map(building => {
+  const key = `${element}_construction` as const;
+  const current = building[key];
+  return typeof current === 'object' && current.name === name ? { ...building, [key]: edited } : building;
+});

@@ -76,7 +76,7 @@ describe('the properties shown for a chosen construction', () => {
 
   it('lists the layers from outside and shows what a "Default …" name stands for', () => {
     expect(constructionProperties(epsm, 'wall', 'Default Wall')).toEqual({
-      name: 'Wall A', isDefault: true, uValue: 0.35, gwp: -20, gValue: undefined,
+      name: 'Wall A', isDefault: true, isCustom: false, uValue: 0.35, gwp: -20, gValue: undefined, thicknessMm: 115,
       layers: [{ material: 'Brick', thicknessMm: 102 }, { material: 'Gypsum', thicknessMm: 13 }],
     });
   });

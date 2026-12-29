@@ -51,6 +51,22 @@ describe('workspace interaction ownership',()=>{
     h.cleanup();
   });
 
+  it('changes several buildings as one undo step, keeping the selected building open', () => {
+    const h = setup();
+    const selected = h.result.current.edit.buildingId;
+    act(() => { h.result.current.manager.createBuilding(footprint.map(p => ({ ...p, x: p.x + 20 })), config); });
+    const straw = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light' as const };
+    const walls = () => h.result.current.manager.getBuildings().map(b => b.wall_construction);
+    act(() => h.result.current.editor.changeBuildings(models => models.map(model => ({ ...model, wall_construction: straw })), 'Edit construction'));
+    expect(walls()).toEqual([straw, straw]);
+    expect(h.result.current.edit.buildingId).toBe(selected);
+    expect(h.result.current.edit.draft?.wall_construction).toEqual(straw);
+    act(() => h.result.current.editor.undo());
+    expect(walls()).toEqual([undefined, undefined]);
+    expect(h.result.current.edit.buildingId).toBe(selected);
+    h.cleanup();
+  });
+
   it('replacing the scene mid-drawing ends the drawing, its redo list and the selection', () => {
     const h = setup();
     const preset = [{ ...h.result.current.manager.captureSnapshot()[0], id: 'preset-b' }];

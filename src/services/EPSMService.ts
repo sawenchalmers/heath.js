@@ -14,7 +14,7 @@
  */
 
 import { DEFAULT_FACADE_PARAMETERS } from './FacadeGeometry';
-import type { BuildingModel } from '../types/building';
+import type { BuildingModel, Construction, ConstructionElement, ThermalMass } from '../types/building';
 import { calculateBuildingMetrics } from '../utils/buildingMetrics';
 import { proxyUrl } from './proxyUrl';
 
@@ -53,8 +53,8 @@ export interface EPSMConstructionOptions {
   byName: Map<string, EPSMConstruction>;
 }
 
-export type EPSMElementType = 'wall' | 'floor' | 'roof' | 'window';
-export type ResolvedEnergyConstructions = Record<EPSMElementType, string>;
+export type EPSMElementType = ConstructionElement;
+export type ResolvedEnergyConstructions = Record<EPSMElementType, Construction>;
 
 const DEFAULT_SENTINELS: Record<EPSMElementType, string> = {
   wall: 'Default Wall',
@@ -69,8 +69,9 @@ export function resolveEnergyConstructions(
 ): ResolvedEnergyConstructions {
   if (!options) throw new Error('Energy constructions are unavailable. EPSM could not be loaded.');
 
-  const resolve = (type: EPSMElementType): string => {
+  const resolve = (type: EPSMElementType): Construction => {
     const selected = selections[type];
+    if (typeof selected === 'object') return selected;
     if (!selected || selected === DEFAULT_SENTINELS[type]) {
       const fallback = options[type][0]?.value;
       if (!fallback) throw new Error(`No EPSM ${type} constructions are available.`);
@@ -173,7 +174,7 @@ export async function getEPSMConstructionOptions(
 }
 
 /**
- * Calculate embodied carbon client-side from selected construction names
+ * Calculate embodied carbon client-side from the selected constructions
  * and building surface areas.
  *
  * Uses the pre-computed gwp_kgco2e_per_m2 field on each EPSM Construction.
@@ -181,7 +182,7 @@ export async function getEPSMConstructionOptions(
  */
 export function calculateEmbodiedCarbon(
   options: EPSMConstructionOptions,
-  constructions: { wall: string; floor: string; roof: string; window: string },
+  constructions: ResolvedEnergyConstructions,
   surfaces: BuildingSurfaces
 ): EmbodiedCarbonResult | null {
   const { byName } = options;
@@ -189,8 +190,11 @@ export function calculateEmbodiedCarbon(
   const elementsWithoutData: EmbodiedCarbonElement[] = [];
   const gwp = (element: EmbodiedCarbonElement, area: number): number => {
     // A missing or zero value is missing data; a negative one (e.g. biogenic carbon in timber) is real.
-    const perM2 = byName.get(constructions[element])?.gwp_kgco2e_per_m2 ?? 0;
-    if (perM2 === 0 && area > 0) elementsWithoutData.push(element);
+    const construction = constructions[element];
+    const perM2 = (typeof construction === 'object' ? construction.gwp : byName.get(construction)?.gwp_kgco2e_per_m2) ?? 0;
+    // For a custom construction, 0 is a value the user entered.
+    const hasData = typeof construction === 'object' ? construction.gwp !== undefined : perM2 !== 0;
+    if (!hasData && area > 0) elementsWithoutData.push(element);
     return perM2 * area;
   };
 
@@ -254,10 +258,10 @@ export function computePortfolioEmbodiedCarbon(
     floorHeight?: number;
     points?: Array<{ x: number; z: number }>;
     window_to_wall_ratio?: number;
-    wall_construction?: string;
-    floor_construction?: string;
-    roof_construction?: string;
-    window_construction?: string;
+    wall_construction?: Construction;
+    floor_construction?: Construction;
+    roof_construction?: Construction;
+    window_construction?: Construction;
   }>
 ): number | null {
   if (!options || buildings.length === 0) return null;
@@ -284,10 +288,10 @@ export function computePortfolioEmbodiedCarbon(
     const result = calculateEmbodiedCarbon(
       options,
       {
-        wall:   constructionNameOrDefault(options, 'wall',   b.wall_construction),
-        floor:  constructionNameOrDefault(options, 'floor',  b.floor_construction),
-        roof:   constructionNameOrDefault(options, 'roof',   b.roof_construction),
-        window: constructionNameOrDefault(options, 'window', b.window_construction),
+        wall:   constructionOrDefault(options, 'wall',   b.wall_construction),
+        floor:  constructionOrDefault(options, 'floor',  b.floor_construction),
+        roof:   constructionOrDefault(options, 'roof',   b.roof_construction),
+        window: constructionOrDefault(options, 'window', b.window_construction),
       },
       { wallArea, floorArea, roofArea, windowArea }
     );
@@ -301,12 +305,12 @@ export function computePortfolioEmbodiedCarbon(
   return totalFloorArea > 0 ? totalGwp / totalFloorArea : 0;
 }
 
-/** The building's construction name, or the first EPSM construction of that kind when it is missing or a "Default …" placeholder. */
-function constructionNameOrDefault(options: EPSMConstructionOptions, type: EPSMElementType, name: string | undefined): string {
-  return !name || name === DEFAULT_SENTINELS[type] ? (options[type][0]?.value ?? '') : name;
+/** The building's construction, or the name of the first EPSM construction of that kind when it is missing or a "Default …" placeholder. */
+function constructionOrDefault(options: EPSMConstructionOptions, type: EPSMElementType, chosen: Construction | undefined): Construction {
+  return !chosen || chosen === DEFAULT_SENTINELS[type] ? (options[type][0]?.value ?? '') : chosen;
 }
 
-/** The g-value heath-engine gives every window (SHGC in its idf_builder.py); EPSM has none per window. */
+/** The g-value heath-engine gives every EPSM window (SHGC in its idf_builder.py); EPSM has none per window. */
 export const ENGINE_WINDOW_G_VALUE = 0.4;
 
 /** What the building panel shows about a chosen construction (#201). Values EPSM doesn't have are undefined. */
@@ -314,28 +318,37 @@ export interface ConstructionProperties {
   /** The construction the studies use: the chosen one, or the one a "Default …" placeholder stands for. */
   name: string;
   isDefault: boolean;
+  /** A custom construction (#110), not one of EPSM's. */
+  isCustom: boolean;
   uValue?: number;
   gwp?: number;
   gValue?: number;
+  thicknessMm?: number;
+  thermalMass?: ThermalMass;
   /** Outside first. Empty when EPSM has no build-up; the engine then simulates a generic layer. */
   layers: { material: string; thicknessMm: number }[];
 }
 
 /** The properties of an element's chosen construction, or null if it isn't in EPSM's list. */
-export function constructionProperties(options: EPSMConstructionOptions, type: EPSMElementType, chosen: string | undefined): ConstructionProperties | null {
-  const name = constructionNameOrDefault(options, type, chosen);
+export function constructionProperties(options: EPSMConstructionOptions, type: EPSMElementType, chosen: Construction | undefined): ConstructionProperties | null {
+  const resolved = constructionOrDefault(options, type, chosen);
+  if (typeof resolved === 'object') return { ...resolved, isDefault: false, isCustom: true, layers: [] };
+  const name = resolved;
   const construction = options.byName.get(name);
   if (!construction) return null;
+  const layers = [...(construction.layers ?? [])]
+    .sort((a, b) => a.layer_order - b.layer_order)
+    .map(layer => ({ material: layer.material_name, thicknessMm: Math.round(layer.thickness_m * 1000) }));
   return {
     name,
     isDefault: name !== chosen,
+    isCustom: false,
     // EPSM stores missing values as 0.
     uValue: construction.u_value_w_m2k || undefined,
     gwp: construction.gwp_kgco2e_per_m2 || undefined,
     gValue: type === 'window' ? ENGINE_WINDOW_G_VALUE : undefined,
-    layers: [...(construction.layers ?? [])]
-      .sort((a, b) => a.layer_order - b.layer_order)
-      .map(layer => ({ material: layer.material_name, thicknessMm: Math.round(layer.thickness_m * 1000) })),
+    thicknessMm: type !== 'window' && layers.length > 0 ? layers.reduce((total, layer) => total + layer.thicknessMm, 0) : undefined,
+    layers,
   };
 }
 

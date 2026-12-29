@@ -1,4 +1,6 @@
 // heath.js's session format (shown to users as a "snapshot", `.heath.json`) and its one validating reader.
+import type { Construction, ConstructionElement } from '../types/building';
+import { readCustomConstruction } from './CustomConstructions';
 import { validateFootprint } from '../utils/buildingMetrics';
 // Plan points and their conversion live in one place.
 import { planToScene, type PlanXY } from '../utils/planCoordinates';
@@ -6,14 +8,14 @@ import { planToScene, type PlanXY } from '../utils/planCoordinates';
 export type { PlanXY };
 
 /**
- * The session format, version 1. A session is everything open in heath.js that's needed to carry on later: the design
+ * The session format, version 2. A session is everything open in heath.js that's needed to carry on later: the design
  * history's options and the current scene (as a draft node), every building setting, and the camera. No results.
  *
  * COORDINATES, as in Rhino: outlines are in plan, X and Y, in metres (no height per point; a building's height
  * is its floors × floor height). The camera is in X, Y and Z, with Z up. heath.js converts to and from its scene's own
  * axes when it reads and writes a session, the same way it does for the engine (plan x, y = scene x, z).
  *
- * NOT IN VERSION 1, to be added by the issues that create them, each as a new format version with an upgrade from 1:
+ * NOT IN IT YET, to be added by the issues that create them, each as a new format version with an upgrade:
  * - the sun's date and time (`view.sun`): heath.js #77
  * - the site, location and weather file (`site`, and the weather in each node's `run`): heath.js #78
  * - the engine's version (`run.engine.version`): heath-engine #5
@@ -27,9 +29,10 @@ export type { PlanXY };
  * it says what it dropped, or refuses.
  *
  * 1 (heath.js 0.2.17): the first version.
+ * 2 (heath.js 0.4.0): a building's construction can be a custom one, with its properties, instead of a name (#110).
  */
 export const SESSION_FORMAT = 'heath-session';
-export const SESSION_VERSION = 1;
+export const SESSION_VERSION = 2;
 
 /** Limits, so a malformed or huge file can't freeze the browser. */
 // A limit on all points, and on coordinates, so a crafted file can't freeze the overlap checks.
@@ -47,10 +50,10 @@ export interface SessionBuilding {
   window_to_wall_ratio?: number;
   window_overhang?: boolean;
   window_overhang_depth?: number;
-  wall_construction?: string;
-  floor_construction?: string;
-  roof_construction?: string;
-  window_construction?: string;
+  wall_construction?: Construction;
+  floor_construction?: Construction;
+  roof_construction?: Construction;
+  window_construction?: Construction;
   structural_system?: string;
   building_program?: string;
   hvac_system?: string;
@@ -104,13 +107,16 @@ export class SessionFormatError extends Error {
   }
 }
 
-/** Upgrades from each older version to the next; empty while version 1 is the only one. */
-const UPGRADES: Record<number, (session: Record<string, unknown>) => Record<string, unknown>> = {};
+/** Upgrades from each older version to the next. */
+const UPGRADES: Record<number, (session: Record<string, unknown>) => Record<string, unknown>> = {
+  // Version 2 only adds a choice, so a version 1 file is already valid.
+  1: session => ({ ...session, version: 2 }),
+};
 
-const SETTING_TYPES: Record<string, 'string' | 'number' | 'boolean'> = {
+const SETTING_TYPES: Record<string, 'string' | 'number' | 'boolean' | 'construction'> = {
   description: 'string', color: 'number', window_to_wall_ratio: 'number', window_overhang: 'boolean',
-  window_overhang_depth: 'number', wall_construction: 'string', floor_construction: 'string', roof_construction: 'string',
-  window_construction: 'string', structural_system: 'string', building_program: 'string', hvac_system: 'string',
+  window_overhang_depth: 'number', wall_construction: 'construction', floor_construction: 'construction', roof_construction: 'construction',
+  window_construction: 'construction', structural_system: 'string', building_program: 'string', hvac_system: 'string',
   natural_ventilation: 'boolean',
 };
 const STATUSES = ['idle', 'queued', 'running', 'complete', 'failed'];
@@ -131,6 +137,16 @@ const inRange = (value: number) => Math.abs(value) <= SESSION_LIMITS.coordinate;
 
 /** Throw a SessionFormatError saying `where` and `what`. */
 const fail = (where: string, what: string): never => { throw new SessionFormatError(where ? `${where}: ${what}` : what); };
+
+/** Check a building's construction: a name, or a custom one with its properties. */
+const readConstruction = (key: string, value: unknown, where: string): Construction => {
+  if (typeof value === 'string') return value;
+  try {
+    return readCustomConstruction(key.replace('_construction', '') as ConstructionElement, value);
+  } catch (error) {
+    return fail(where, `"${key}": ${(error as Error).message}`);
+  }
+};
 
 /**
  * Check a building's fields and return a clean copy, with only known settings. exported, so imported geometry
@@ -163,6 +179,10 @@ export const readBuilding = (raw: unknown, where: string): SessionBuilding => {
     // Own keys only, so names like "constructor" are simply unknown settings.
     const type = Object.prototype.hasOwnProperty.call(SETTING_TYPES, key) ? SETTING_TYPES[key] : undefined;
     if (!type) fail(where, `unknown setting "${key}".`);
+    if (type === 'construction') {
+      (building as unknown as Record<string, unknown>)[key] = readConstruction(key, value, where);
+      continue;
+    }
     if (typeof value !== type || (type === 'number' && !Number.isFinite(value))) fail(where, `"${key}" must be a ${type}.`);
     (building as unknown as Record<string, unknown>)[key] = value;
   }

@@ -135,6 +135,32 @@ describe('BuildingEditPanel controlled draft', () => {
     expect(screen.queryByRole('option', { name: 'Name only' })).not.toBeInTheDocument();
   });
 
+  it("makes a custom construction with the + button, and offers it in the menu (#110)", async () => {
+    const { onCommit } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Constructions' }));
+    const wall = await screen.findByRole('combobox', { name: 'Wall' });
+    fireEvent.click(screen.getByRole('button', { name: 'New wall construction' }));
+    fireEvent.change(screen.getByLabelText('Name', { selector: '[role=group] input' }), { target: { value: 'Straw' } });
+    const uValue = screen.getByLabelText('U-value [W/m²K]');
+    fireEvent.focus(uValue);
+    for (const [typed, isWrong] of [['0', false], ['0,0', false], ['0,01', true], ['50', true]] as const) {
+      fireEvent.change(uValue, { target: { value: typed } });
+      expect(uValue).toHaveAttribute('aria-invalid', String(isWrong));
+      expect(uValue).toHaveAccessibleDescription('0.05 to 4');
+    }
+    fireEvent.change(uValue, { target: { value: '0,12' } });
+    fireEvent.change(uValue, { target: { value: 'asfj' } });
+    expect(uValue).toHaveValue('0,12');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Thickness [mm]'), { target: { value: '450' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.queryByRole('group', { name: 'New wall construction' })).not.toBeInTheDocument();
+    expect(wall).toHaveDisplayValue('Straw');
+    await waitFor(() => expect(wall).toHaveAccessibleDescription(/U 0\.12 W\/m²K · 450 mm · medium thermal mass · GWP no data/));
+    expect(screen.getByRole('button', { name: 'Edit “Straw”' })).toBeInTheDocument();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it('renders a reinstated same-id draft without retaining the previous floor value', () => {
     const callbacks = { onChange: vi.fn(), onReset: vi.fn(), onCommit: vi.fn(), onCancel: vi.fn() };
     const tenFloors = createBuildingEditDraft(makeBuilding('building-a', 10));

@@ -31,6 +31,7 @@ import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForR
 import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
+import { useCustomConstructions } from '../hooks/useCustomConstructions';
 import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
 import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
@@ -327,6 +328,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     designExplorationService.addListener(updateCurrentOption);
     return () => designExplorationService.removeListener(updateCurrentOption);
   }, []);
+  const customConstructions = useCustomConstructions(buildings, currentOption);
   /** The current option while the scene differs from it (its draft is where you are), otherwise undefined. */
   const liveDraftOf = React.useMemo(
     () => (currentOption && optionHasRun(currentOption) && modelDiffers(buildings, currentOption.buildings) ? currentOption.id : undefined),
@@ -1262,7 +1264,10 @@ export const SimpleBuildingCreator: React.FC = () => {
                   setActiveResultsBuildingId(id);
                   setShowResultsExplorer(true);
                 }}
+                customConstructions={customConstructions.lists}
+                onEditCustomConstruction={(element, name, edited) => editor.changeBuildings(models => customConstructions.replace(models, element, name, edited), 'Edit construction')}
                 onChange={draft => {
+                  customConstructions.remember(draft);
                   const active = document.activeElement;
                   const buffered = active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && ['text', 'range', 'number'].includes(active.type));
                   editor.changeProperty(draft, !buffered);

@@ -467,6 +467,17 @@ export function useWorkspaceEditor(options: Options) {
     },
     /** Add what else the last undo step changed, found out after it was recorded; false if there's none. */
     attachToLastStep: (sideEffects: WorkspaceSideEffects) => history.current.attachToLast(sideEffects),
+    /** Change several buildings at once as one undoable step called `label`, keeping the selection. */
+    changeBuildings: (change: (models: BuildingModel[]) => BuildingModel[], label: string) => {
+      commit();
+      const o = optionsRef.current;
+      const snapshot = o.captureSnapshot();
+      o.edit.discard();
+      o.replaceWorkspace(change(snapshot));
+      select(selectedId.current ? o.getBuilding(selectedId.current) ?? null : null);
+      history.current.record(label, snapshot, o.captureSnapshot(), selectedId.current);
+      refreshHistory(n => n + 1); o.onChange(selectedId.current);
+    },
     /** Replace every building with `models` as one undoable step called `label`. */
     // `sideEffects`: what else the step changes, e.g. the design history when a snapshot is opened.
     replaceAll: (models: readonly BuildingModel[], label: string, sideEffects?: WorkspaceSideEffects) => {
