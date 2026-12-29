@@ -332,7 +332,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                 <p className="text-[11px] text-slate-600">
                   Changes to this option that haven't run yet, so there are no results.{' '}
                   {selectedDraft.isCurrent
-                    ? 'This is what you see now: run studies to make it a new option, or reinstate the option to go back to it.'
+                    ? 'This is what you see now: run studies to make it a new option, or reinstate the option to revert to it.'
                     : 'Open it to go on from where you left this branch.'}
                 </p>
                 {!selectedDraft.isCurrent && (
@@ -366,7 +366,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     </span>
                   )}
                   {liveDraftOf === selectedNode.id && (
-                    <p className="text-[11px] text-slate-600">Your changes to this option are in its draft. Reinstating the option goes back to it; the changes stay in the draft.</p>
+                    <p className="text-[11px] text-slate-600">Your changes to this option are in its draft. Reinstating the option reverts to it; the changes stay in the draft.</p>
                   )}
                 </div>
 
