@@ -68,7 +68,10 @@ describe('workspace interaction ownership',()=>{
     expect(h.wasOpen).not.toContain(false);
     expect(h.result.current.edit.buildingId).toBe(selected);
     expect(h.result.current.edit.draft?.wall_construction).toEqual(straw);
-    act(() => h.result.current.editor.undo());
+    // Ctrl+Z also works from a menu, where the focus is after saving a construction.
+    const menu = document.body.appendChild(document.createElement('select'));
+    act(() => { menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); });
+    menu.remove();
     expect(walls()).toEqual([undefined, undefined]);
     expect(list.undo).toHaveBeenCalledOnce();
     expect(h.result.current.edit.buildingId).toBe(selected);

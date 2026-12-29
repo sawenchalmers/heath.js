@@ -391,7 +391,8 @@ export function useWorkspaceEditor(options: Options) {
     const lost = () => { if (gesture.current) abort(); };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); apiRef.current.escape(); return; }
-      const bufferedInput = isInput(e.target) && !(e.target instanceof HTMLInputElement && ['range', 'checkbox'].includes(e.target.type));
+      // Fields with an undo of their own; sliders, checkboxes and menus have none.
+      const bufferedInput = isInput(e.target) && !(e.target instanceof HTMLSelectElement) && !(e.target instanceof HTMLInputElement && ['range', 'checkbox'].includes(e.target.type));
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !bufferedInput) {
         e.preventDefault(); apiRef.current.travel(e.shiftKey); return;
       }
