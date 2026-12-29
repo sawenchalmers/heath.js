@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { BuildingModel, CustomConstruction } from '../../types/building';
 import { daylightApiService } from '../DaylightApiService';
 import { EnergyApiService } from '../EnergyApiService';
@@ -33,16 +33,11 @@ describe('custom constructions', () => {
     expect(createDaylightInputFingerprint(thinner, [thinner])).not.toBe(createDaylightInputFingerprint(building, [building]));
   });
 
-  it("say so when the engine doesn't support them yet", async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{"detail":"invalid"}', { status: 422 }))));
-    await expect(new EnergyApiService('http://engine').runEnergyStudy(building, { constructions })).rejects.toThrow(/doesn't support custom constructions yet/);
-    vi.unstubAllGlobals();
-  });
-
   it('count in the embodied carbon with their own GWP, or as missing data without one', () => {
     const { breakdown } = embodiedCarbonOfBuilding(epsm, building, constructions);
     expect(breakdown?.wall_gwp_kgco2e).toBe(60 * 10); // 120 m² of facade, half of it window
     expect(breakdown?.elementsWithoutData).toEqual(['floor', 'roof', 'window']);
+    expect(embodiedCarbonOfBuilding(epsm, building, { ...constructions, wall: { ...wall, gwp: undefined } }).gwp).toBeUndefined();
   });
 
   it('are listed once per name, and an edit reaches every building that uses it and makes its energy result out of date', () => {

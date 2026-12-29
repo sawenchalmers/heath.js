@@ -186,11 +186,7 @@ export class EnergyApiService {
       callbacks.onComplete?.(result);
       return result;
     } catch (error) {
-      // An engine from before custom constructions (#110) refuses them as invalid input.
-      const hasCustom = Object.values(options.constructions).some(construction => typeof construction === 'object');
-      const refused = hasCustom && error instanceof Error && error.message.startsWith('Energy API 422');
-      const err = refused ? new Error("The simulation engine doesn't support custom constructions yet. Choose default constructions to run the energy study.")
-        : error instanceof Error ? error : new Error(String(error));
+      const err = error instanceof Error ? error : new Error(String(error));
       callbacks.onError?.(err);
       throw err;
     }
