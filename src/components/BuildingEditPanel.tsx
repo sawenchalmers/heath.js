@@ -211,7 +211,12 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
           </Section>
 
           <Section title="Constructions" open={open.constructions} onToggle={() => toggle('constructions')}>
-            <div className="space-y-2">
+            {/* While a form is open, a click beside its fields keeps the focus here, and these keys don't reach the editor. */}
+            <div className="space-y-2 outline-none" tabIndex={isFormOpen ? -1 : undefined} onKeyDown={event => {
+              if (!constructionForm || !['Delete', 'Backspace', 'Escape'].includes(event.key)) return;
+              event.stopPropagation();
+              if (event.key === 'Escape') closeConstructionForm(constructionForm.element);
+            }}>
               {CONSTRUCTION_ELEMENTS.map(element => {
                 const key = `${element}_construction` as const;
                 const chosen = draft[key];

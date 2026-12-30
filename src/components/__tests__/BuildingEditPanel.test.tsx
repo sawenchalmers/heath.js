@@ -184,7 +184,14 @@ describe('BuildingEditPanel controlled draft', () => {
     // An open form can't be replaced or closed by the menus and the other buttons, so nothing typed is lost.
     for (const name of ['New roof construction', 'New wall construction', 'Edit “Wall 1”']) expect(screen.getByRole('button', { name })).toBeDisabled();
     expect(wall).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    // A click on a greyed-out control moves the focus to the section, where Backspace must not reach the editor.
+    const section = wall.closest<HTMLElement>('[tabindex="-1"]')!;
+    const deletesBuilding = vi.fn();
+    window.addEventListener('keydown', deletesBuilding);
+    fireEvent.keyDown(section, { key: 'Backspace' });
+    fireEvent.keyDown(section, { key: 'Escape' });
+    window.removeEventListener('keydown', deletesBuilding);
+    expect(deletesBuilding).not.toHaveBeenCalled();
     expect(wall).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Edit “Wall 1”' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
