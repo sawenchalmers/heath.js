@@ -130,6 +130,7 @@ describe('readSession', () => {
       s => { s.history.nodes[2].name = 'Named'; },
       s => { s.view.camera.position = [1, 2]; },
       s => { s.view.contextHidden = 'yes'; },
+      s => { s.history.nodes[0].contextShade = 'no'; },
       s => { s.view.camera.target = [0, 0, 1e300]; },
     ];
     for (const change of broken) {

@@ -116,7 +116,9 @@ export const writeSession = ({ graph, sceneBuildings, view, contextHidden = fals
     const run = runOf(node, appVersion);
     return {
       id: node.id, name: node.name, createdAt: new Date(node.timestamp).toISOString(), parentId: node.parentId ?? null,
-      buildings: node.buildings.map(buildingToSession), ...(run ? { run } : {}),
+      buildings: node.buildings.map(buildingToSession),
+      contextShade: node.contextShade,
+      run,
     };
   });
   let currentNodeId = graph.currentNodeId ?? nodes[nodes.length - 1]?.id;
@@ -181,6 +183,7 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
     buildings: toBuildings(node.buildings),
     metrics: { spatialDaylightAutonomy: 0 },
     ...(node.parentId ? { parentId: node.parentId } : {}),
+    contextShade: node.contextShade,
     ...(node.run ? { previousRun: node.run } : {}),
   });
   const nodes = options.map(toNode);

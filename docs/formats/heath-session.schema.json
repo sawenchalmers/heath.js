@@ -95,6 +95,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "parentId": { "type": ["string", "null"] },
         "buildings": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/building" } },
+        "contextShade": { "type": "boolean", "description": "Whether context buildings shade this option's daylight study. If this field is missing, they are included." },
         "run": { "$ref": "#/$defs/run" }
       },
       "if": { "required": ["draft"] },

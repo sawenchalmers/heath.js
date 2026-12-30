@@ -86,6 +86,8 @@ export interface SessionNode {
   createdAt?: string;
   parentId: string | null;
   buildings: SessionBuilding[];
+  /** Whether context buildings shade this option's daylight study; if this field is missing, they are included. */
+  contextShade?: boolean;
   run?: SessionRun;
 }
 
@@ -277,6 +279,7 @@ const readNode = (raw: unknown, index: number, nameOf: (id: unknown) => string |
   if (n.createdAt !== undefined && !isDate(n.createdAt)) fail(where, 'its creation time isn\'t a valid date.');
   if (n.parentId !== null && typeof n.parentId !== 'string') fail(where, 'its parent must be another option\'s id, or null.');
   if (!Array.isArray(n.buildings)) fail(where, 'missing its buildings.');
+  if (n.contextShade !== undefined && typeof n.contextShade !== 'boolean') fail(where, 'contextShade must be true or false.');
   const list = n.buildings as unknown[];
   if (list.length > SESSION_LIMITS.buildingsPerNode) fail(where, `more than ${SESSION_LIMITS.buildingsPerNode} buildings.`);
   if (n.draft === true && (n.name !== undefined || n.run !== undefined)) fail(where, 'a draft has no name and no run.');
@@ -293,6 +296,7 @@ const readNode = (raw: unknown, index: number, nameOf: (id: unknown) => string |
   if (n.draft === true) node.draft = true;
   if (n.name !== undefined) node.name = n.name as string;
   if (n.createdAt !== undefined) node.createdAt = n.createdAt as string;
+  if (n.contextShade !== undefined) node.contextShade = n.contextShade as boolean;
   if (n.run !== undefined) node.run = readRun(n.run, where);
   return node;
 };
