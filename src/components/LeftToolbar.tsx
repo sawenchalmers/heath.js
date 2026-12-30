@@ -1,5 +1,6 @@
 import React from 'react';
-import { Building2, CloudSun, FlaskConical, Pencil, Play, Trash2 } from 'lucide-react';
+import { CloudSun, FlaskConical, Pencil, Play, Trash2 } from 'lucide-react';
+import { ContextMenu } from './ContextMenu';
 import { FileMenu } from './FileMenu';
 
 interface LeftToolbarProps {
@@ -47,7 +48,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({ isDrawing, isInitializ
       <Tool icon={Trash2} label="Delete selection" shortcut="Delete" onClick={onClearAll} disabled={!hasSelection} />
       <div className="mx-1 h-px bg-slate-200" />
       <Tool icon={CloudSun} label="Sun position" shortcut="U" onClick={onToggleSunController} disabled={!isInitialized} />
-      <Tool icon={Building2} label={contextHidden ? 'Show context buildings' : 'Hide context buildings'} onClick={onToggleContext} disabled={!isInitialized} active={!contextHidden} />
+      <ContextMenu disabled={!isInitialized} contextHidden={contextHidden} onToggleContext={onToggleContext} />
       {onOpenDevPresets && <>
         <div className="mx-1 h-px bg-slate-200" />
         <Tool icon={FlaskConical} label="Dev presets" onClick={onOpenDevPresets} disabled={!isInitialized} />
