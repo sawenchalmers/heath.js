@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { simulationCoordinator } from '../SimulationCoordinator';
 import { energyApiService, type EnergyStudyResult } from '../EnergyApiService';
 import type { EPSMConstructionOptions } from '../EPSMService';
+import { retainValidDaylightResults } from '../SimulationFingerprint';
 import { daylightApiService } from '../DaylightApiService';
 import type { DaylightRunSummary } from '../../types/daylight';
 import type { BuildingModel, Point3D } from '../../types/building';
@@ -74,5 +75,20 @@ describe('daylight study coordination', () => {
     await simulationCoordinator.runDaylightStudySet({ buildings, context, signal: new AbortController().signal });
 
     expect(run.mock.calls.map(call => call[1]?.context_meshes)).toEqual([[context[0].mesh], []]);
+  });
+
+  it('leaves out the context\'s shade when asked, and its results match only that setting', async () => {
+    const run = vi.spyOn(daylightApiService, 'runStudyForBuilding').mockResolvedValue({} as DaylightRunSummary);
+    const buildings = [makeBuilding('a', 0)];
+    const signal = new AbortController().signal;
+
+    const without = await simulationCoordinator.runDaylightStudySet({ buildings, context: null, signal });
+    const included = await simulationCoordinator.runDaylightStudySet({ buildings, context: [], signal });
+
+    expect(run.mock.calls[0][1]?.context_meshes).toEqual([]);
+    expect(retainValidDaylightResults(without, buildings, false)).toEqual(without);
+    expect(retainValidDaylightResults(without, buildings, true)).toEqual({});
+    expect(retainValidDaylightResults(included, buildings, true)).toEqual(included);
+    expect(retainValidDaylightResults(included, buildings, false)).toEqual({});
   });
 });

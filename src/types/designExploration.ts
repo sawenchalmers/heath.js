@@ -57,6 +57,8 @@ export interface DesignNode {
   /** The run this option had when it was saved in a snapshot (its results aren't in snapshots). */
   previousRun?: SessionRun;
   parentId?: string;
+  /** Whether the context buildings shade this option's daylight study (#180); they do if missing. */
+  contextShade?: boolean;
 }
 
 /** A branch's changes that haven't run yet, kept while you're on another branch: at most one per option. */

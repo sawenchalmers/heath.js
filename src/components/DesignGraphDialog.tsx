@@ -417,6 +417,9 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                         return <span className={`${tone} italic`}>{state}</span>;
                       })()}
                     </span>
+                    {selectedNode.contextShade === false && (
+                      <span className="col-span-2 text-right text-[11px] text-slate-500">Without shade from context buildings</span>
+                    )}
 
                     {selectedNode.metrics.heatingDemand !== undefined && (
                       <>

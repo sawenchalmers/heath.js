@@ -11,7 +11,7 @@ describe('SaveConfigurationDialog', () => {
     fireEvent.change(screen.getByLabelText('Design name'), { target: { value: 'Option A' } });
     fireEvent.click(screen.getByRole('button', { name: /save and run/i }));
 
-    expect(onSave).toHaveBeenCalledWith('Option A');
+    expect(onSave).toHaveBeenCalledWith('Option A', true);
     expect(onClose).toHaveBeenCalledOnce();
     expect(screen.queryByText(/running daylight/i)).not.toBeInTheDocument();
   });

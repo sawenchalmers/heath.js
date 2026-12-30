@@ -17,7 +17,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ disabled, contextHidde
       <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Context</div>
       <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-slate-100">
         <input type="checkbox" role="menuitemcheckbox" checked={!contextHidden} onChange={onToggleContext} className="shrink-0" />
-        <span className="text-[12px] font-medium text-slate-800">Show context buildings in 3D view</span>
+        <span className="text-[12px] font-medium text-slate-800">Show context buildings</span>
       </label>
     </>}
   </ToolbarMenu>
