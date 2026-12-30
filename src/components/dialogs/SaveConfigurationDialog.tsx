@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Play, Save, X } from 'lucide-react';
 import { STUDY_EXPLANATIONS } from '../../config/explanations';
 import { InfoPopover } from '../InfoPopover';
+import { previouslySimulatedText } from '../../utils/resultsForBuilding';
 
 interface SaveConfigurationDialogProps {
   isOpen: boolean;
@@ -98,8 +99,7 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
   /** What running the option again means: when it was simulated, and what Run does. */
   const rerunText = !unchangedOption ? '' : !unchangedOption.ran
     ? 'Not simulated yet. Run to simulate this option, or change the design to make a new option.'
-    // Results aren't kept in saved work, so an option opened from it has none to replace.
-    : `Previously simulated on ${unchangedOption.ran.at}. Run again to ${unchangedOption.ran.beforeSnapshot ? 'restore' : 'replace'} results.`;
+    : previouslySimulatedText(unchangedOption.ran);
 
   return (
     <div

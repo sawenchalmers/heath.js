@@ -79,8 +79,7 @@ describe('DesignGraphDialog energy cards', () => {
       edges: [], currentNodeId: 'opened' });
     render(<DesignGraphDialog isOpen onClose={() => undefined} onReinstateConfiguration={() => undefined} />);
     fireEvent.click(screen.getAllByText('Opened')[0]);
-    expect(screen.getByRole('note')).toHaveTextContent('This option ran daylight and energy on 8 Dec');
-    expect(screen.getByRole('note')).toHaveTextContent('(final daylight)');
+    expect(screen.getByRole('note')).toHaveTextContent(/^Previously simulated on 8 Dec, \d\d:\d\d\. Run again to restore results\.$/);
   });
 
   it('shows on the card that energy is running, as daylight does, and sDA to one decimal', () => {

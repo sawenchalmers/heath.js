@@ -5,6 +5,7 @@ import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
 import { BUILDING_PROGRAMS, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, STRUCTURAL_SYSTEMS, type ConstructionElement, type CustomConstruction } from '../types/building';
 import { EXPLANATIONS } from '../config/explanations';
+import { previouslySimulatedText } from '../utils/resultsForBuilding';
 import { DEFAULT_FACADE_PARAMETERS, getBuildingFacadeParameters } from '../services/FacadeGeometry';
 import { constructionProperties, getEPSMConstructionOptions, type ConstructionOption, type ConstructionProperties, type EPSMConstructionOptions } from '../services/EPSMService';
 import { CONSTRUCTION_ELEMENTS, isSameConstruction, NO_CUSTOM_CONSTRUCTIONS, type CustomConstructionLists } from '../services/CustomConstructions';
@@ -36,8 +37,6 @@ interface BuildingEditPanelProps {
   draftOf?: string;
   /** When the current option ran, if it ran before its snapshot and hasn't run since. */
   ranBeforeSnapshotAt?: string;
-  /** Which of its studies ran then, e.g. "daylight study"; without it, the message says the option ran. */
-  ranBeforeSnapshotStudies?: string;
   onViewResults?: () => void;
   onChange: (draft: BuildingEditDraft) => void;
   /** The project's custom constructions, which the menus offer (#110). */
@@ -102,7 +101,7 @@ const ConstructionSummary = ({ id, element, properties }: { id: string; element:
   );
 };
 
-export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults, customConstructions = NO_CUSTOM_CONSTRUCTIONS, onAddCustomConstruction, onEditCustomConstruction, onDeleteCustomConstruction, countBuildingsUsing }) => {
+export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, onViewResults, customConstructions = NO_CUSTOM_CONSTRUCTIONS, onAddCustomConstruction, onEditCustomConstruction, onDeleteCustomConstruction, countBuildingsUsing }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState({ identity: false, massing: false, facade: false, constructions: false, program: false, systems: false });
   /**
@@ -179,7 +178,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
               : resultsChangedSince !== undefined
               ? <p className="editor-results-hint" role="status">The design has changed since the run “{resultsChangedSince}”, so its results are hidden. Undo your changes to see them again, or run studies to update them.</p>
               : ranBeforeSnapshotAt !== undefined
-                ? <p className="editor-results-hint" role="status">{ranBeforeSnapshotStudies ? `This option's ${ranBeforeSnapshotStudies} ran` : 'This option ran'} on {ranBeforeSnapshotAt}, before it was saved. Saved work doesn't keep results: run studies to see them again.</p>
+                ? <p className="editor-results-hint" role="status">{previouslySimulatedText({ at: ranBeforeSnapshotAt, beforeSnapshot: true })}</p>
                 : <p className="editor-results-hint">No current results. Run studies to view analysis.</p>)}
           </>}
           <Section title="Identity" open={open.identity} onToggle={() => toggle('identity')}>

@@ -38,7 +38,7 @@ import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, simulatedBuildingIdOf, studiedBuilding, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, simulatedBuildingIdOf, studiedBuilding } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -1275,7 +1275,6 @@ export const SimpleBuildingCreator: React.FC = () => {
                 resultsChangedSince={resultsChangedSinceRun(designExplorationService.getCurrentNode(), buildingEdit.buildingId, matchingDaylightResults)}
                 draftOf={liveDraftOf && currentOption ? currentOption.name : undefined}
                 ranBeforeSnapshotAt={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? formatRunTime(earlier.ranAt) : undefined; })()}
-                ranBeforeSnapshotStudies={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? studiesBeforeSnapshot(earlier) : undefined; })()}
                 onViewResults={() => {
                   editor.commitProperty();
                   const id = buildingEdit.buildingId;

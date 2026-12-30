@@ -86,9 +86,9 @@ export const runBeforeSnapshot = (node: DesignNode | null | undefined) => {
   return { ...earlier, daylight, energy };
 };
 
-/** Which studies `runBeforeSnapshot` found, as people read them: "daylight and energy studies", "daylight study" or "energy study". */
-export const studiesBeforeSnapshot = (earlier: { daylight?: unknown; energy?: unknown }) =>
-  earlier.daylight && earlier.energy ? 'daylight and energy studies' : earlier.daylight ? 'daylight study' : 'energy study';
+/** What running an option again means, e.g. "Previously simulated on 8 Dec, 14:10. Run again to restore results."; saved work keeps no results. */
+export const previouslySimulatedText = ({ at, beforeSnapshot }: { at: string; beforeSnapshot: boolean }) =>
+  `Previously simulated on ${at}. Run again to ${beforeSnapshot ? 'restore' : 'replace'} results.`;
 
 /**
  * When an option was last simulated, as people read it, and whether that was before the snapshot it was opened from
