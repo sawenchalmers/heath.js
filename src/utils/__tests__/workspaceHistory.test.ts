@@ -28,21 +28,21 @@ describe('workspace history', () => {
 describe('WorkspaceHistory side effects', () => {
   it('keeps a step with side effects even when the buildings are the same, and hands them back on undo and redo', () => {
     const history = new WorkspaceHistory();
-    const sideEffects = { undo: vi.fn(), redo: vi.fn() };
+    const sideEffects = { undo: vi.fn(), apply: vi.fn() };
     expect(history.record('Open snapshot', [], [], null, sideEffects)).toBe(true);
     expect(history.record('Nothing', [], [], null)).toBe(false);
     history.undo()?.sideEffect?.();
     expect(sideEffects.undo).toHaveBeenCalledOnce();
     history.redo()?.sideEffect?.();
-    expect(sideEffects.redo).toHaveBeenCalledOnce();
+    expect(sideEffects.apply).toHaveBeenCalledOnce();
   });
 
   it('adds side effects to the last step after it was recorded: undone first, redone last', () => {
     const history = new WorkspaceHistory();
-    expect(history.attachToLast({ undo: () => undefined, redo: () => undefined })).toBe(false);
+    expect(history.attachToLast({ undo: () => undefined, apply: () => undefined })).toBe(false);
     const order: string[] = [];
-    history.record('Change', [], [], null, { undo: () => order.push('step undo'), redo: () => order.push('step redo') });
-    expect(history.attachToLast({ undo: () => order.push('added undo'), redo: () => order.push('added redo') })).toBe(true);
+    history.record('Change', [], [], null, { undo: () => order.push('step undo'), apply: () => order.push('step redo') });
+    expect(history.attachToLast({ undo: () => order.push('added undo'), apply: () => order.push('added redo') })).toBe(true);
     history.undo()?.sideEffect?.();
     history.redo()?.sideEffect?.();
     expect(order).toEqual(['added undo', 'step undo', 'step redo', 'added redo']);

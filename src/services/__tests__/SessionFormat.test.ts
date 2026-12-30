@@ -6,7 +6,7 @@ import { readSession, SESSION_LIMITS, SessionFormatError } from '../SessionForma
 
 /** A fresh, editable copy of the example snapshot. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const fresh = (): any => JSON.parse(JSON.stringify(example));
+const fresh = (): any => ({ ...JSON.parse(JSON.stringify(example)), version: 2 });
 
 /** The message readSession gives for a changed copy of the example (or undefined if it still reads fine). */
 const errorFor = (change: (session: ReturnType<typeof fresh>) => void) => {
@@ -20,6 +20,40 @@ const errorFor = (change: (session: ReturnType<typeof fresh>) => void) => {
     return (error as Error).message;
   }
 };
+
+describe('custom constructions (version 2)', () => {
+  const wall = { name: 'Straw bale', uValue: 0.12, thicknessMm: 450, thermalMass: 'light', gwp: -20 };
+  const window = { name: 'Best glass', uValue: 0.7, gValue: 0.5 };
+
+  it('opens a version 1 file, whose constructions are names', () => {
+    expect(example.version).toBe(1);
+    expect(readSession(JSON.parse(JSON.stringify(example)))).toEqual(readSession(fresh()));
+  });
+
+  it('are read back with their properties, as the schema describes them', () => {
+    const session = fresh();
+    Object.assign(session.history.nodes[0].buildings[0], { wall_construction: wall, window_construction: window });
+    expect(new Ajv2020({ validateFormats: false }).compile(schema)(session)).toBe(true);
+    expect(readSession(session).history.nodes[0].buildings[0]).toMatchObject({ wall_construction: wall, window_construction: window });
+  });
+
+  it("are read from the project's list, where each name is used once per element", () => {
+    const session = fresh();
+    session.constructions = { wall: [wall], window: [window] };
+    expect(new Ajv2020({ validateFormats: false }).compile(schema)(session)).toBe(true);
+    expect(readSession(session).constructions).toEqual({ wall: [wall], floor: [], roof: [], window: [window] });
+    expect(errorFor(s => { s.constructions = { wall: [wall, wall] }; })).toMatch(/wall 2: The name "Straw bale" is used twice/);
+    expect(errorFor(s => { s.constructions = { wall: [window] }; })).toMatch(/wall 1: A wall construction has no "gValue"/);
+  });
+
+  it('are refused when a property is missing, out of range or meant for another element', () => {
+    const withWall = (construction: unknown) => errorFor(s => { s.history.nodes[0].buildings[0].wall_construction = construction; });
+    expect(withWall({ ...wall, uValue: 0.01 })).toMatch(/"wall_construction": The U-value must be a number from 0.05 to 4/);
+    expect(withWall({ ...wall, thicknessMm: undefined })).toMatch(/The thickness must be a number/);
+    expect(withWall({ name: 'No mass', uValue: 0.2, thicknessMm: 300 })).toMatch(/thermal mass/);
+    expect(withWall({ ...wall, gValue: 0.5 })).toMatch(/A wall construction has no "gValue"/);
+  });
+});
 
 describe('readSession', () => {
   it('reads the example snapshot: the options, the draft, the settings, the runs and the camera', () => {
@@ -46,7 +80,7 @@ describe('readSession', () => {
 
   it('says which file problems it found', () => {
     expect(errorFor(s => { s.format = 'something-else'; })).toBe("This isn't a heath.js snapshot.");
-    expect(errorFor(s => { s.version = 2; })).toMatch(/newer heath.js/);
+    expect(errorFor(s => { s.version = 3; })).toMatch(/newer heath.js/);
     expect(errorFor(s => { delete s.savedAt; })).toMatch(/save time/);
     expect(errorFor(s => { s.history.nodes = []; })).toMatch(/no design options/);
     expect(errorFor(s => { s.history.currentNodeId = 'nowhere'; })).toMatch(/current design option is missing/);

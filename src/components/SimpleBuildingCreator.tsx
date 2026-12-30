@@ -28,9 +28,11 @@ import { comparedResultsOf, comparisonOptions } from '../utils/optionComparison'
 import { daylightApiService } from '../services/DaylightApiService';
 import { readContextShadeMeshes } from '../services/ContextShade';
 import { daylightVisualizationService, floorOutlinesById, getOverlayDatasetsForResults } from '../services/DaylightVisualizationService';
-import { getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
+import { DEFAULT_CONSTRUCTIONS, getEPSMConstructionOptions, getCachedEPSMOptions, computePortfolioEmbodiedCarbon, embodiedCarbonOfBuilding } from '../services/EPSMService';
 import { DaylightRunSummary } from '../types/daylight';
 import { readSession } from '../services/SessionFormat';
+import { constructionListChange, useCustomConstructions } from '../hooks/useCustomConstructions';
+import { importConstructions, isSameConstruction, replaceCustomConstruction, usesConstruction, withConstruction, withoutConstruction } from '../services/CustomConstructions';
 import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
 import { optionHasRun } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
@@ -269,7 +271,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     containerRef, enabled: activeTab === 'model' && isInitialized && !projectLoading,
     getCamera, setPlanMode: plan => { setPlanMode(plan); setCurrentCameraType(plan ? 'orthographic' : 'perspective'); },
     setSpacePan, setCameraControlsEnabled, edit: buildingEdit,
-    getBuildings, getBuilding, setBuildingVisible, selectBuilding, createBuilding, deleteBuilding,
+    getBuildings, getBuilding, setBuildingVisible, selectBuilding, createBuilding, updateBuilding, deleteBuilding,
     captureSnapshot, replaceWorkspace, config: buildingConfig, grid: snapToGrid,
     onSelect: building => {
       setHasInteracted(true);
@@ -327,6 +329,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     designExplorationService.addListener(updateCurrentOption);
     return () => designExplorationService.removeListener(updateCurrentOption);
   }, []);
+  const customConstructions = useCustomConstructions();
   /** The current option while the scene differs from it (its draft is where you are), otherwise undefined. */
   const liveDraftOf = React.useMemo(
     () => (currentOption && optionHasRun(currentOption) && modelDiffers(buildings, currentOption.buildings) ? currentOption.id : undefined),
@@ -342,7 +345,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const optionId = liveDraftOf;
     const undoable = editor.attachToLastStep({
       undo: () => designExplorationService.restoreDraft(earlierDraft),
-      redo: () => { designExplorationService.discardDraft(optionId); },
+      apply: () => { designExplorationService.discardDraft(optionId); },
     });
     // Undo is the app's own (Ctrl+Z, or the toolbar's Undo): right after this change, it takes back exactly this step.
     setDraftNotice({ key: Date.now(), message: `This change replaced the earlier draft of “${designExplorationService.getCurrentNode()?.name ?? ''}”.${undoable ? ' Ctrl+Z to undo.' : ''}` });
@@ -372,7 +375,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       closeProgressCard();
       swapHistory();
     };
-    editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, redo: stopRunsAndSwapHistory });
+    editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, apply: stopRunsAndSwapHistory });
     // The run just cancelled has nothing left to retry in the opened history.
     closeProgressCard();
     clearShownResults();
@@ -410,8 +413,8 @@ export const SimpleBuildingCreator: React.FC = () => {
     downloadJson(session, snapshotFileName(designExplorationService.getCurrentNode()?.name));
   };
 
-  // The saved project (#56): one per user, on heath-backend, continued when the app opens (#156) and saved when a run
-  // starts and when it finishes, and on New project. When a save may go out is savedProject.ts's; here it's only shown.
+  // The saved project (#56): one per user, on heath-backend, continued when the app opens (#156). When a save may
+  // go out is savedProject.ts's; here it's only shown.
   const projectClient = useMemo(() => createProjectClient(), []);
   /** Show how a save is going: in the progress card's bottom line while the card is open (a run), otherwise as a notice. */
   const showProjectSave = (projectSave: ProjectSaveState) => {
@@ -454,7 +457,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   /**
    * Open the saved project when the app opens, like a snapshot but without an undo step back to an empty scene, and
-   * framed from the default view: the saved view is from the last run, not from when the user left.
+   * framed from the default view: the saved view is from the last save, not from when the user left.
    */
   const continueProject = (saved: SavedProject) => {
     try {
@@ -464,7 +467,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       const when = new Date(saved.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
       setProjectNotice({ key: Date.now(), tone: 'saved', message: `Continued your project, last saved ${when}.` });
     } catch (problem) {
-      setProjectNotice({ key: Date.now(), tone: 'problem', message: `Your saved project couldn't be opened: ${problem instanceof Error ? problem.message : String(problem)} Your next run replaces it.` });
+      setProjectNotice({ key: Date.now(), tone: 'problem', message: `Your saved project couldn't be opened: ${problem instanceof Error ? problem.message : String(problem)} Your next save replaces it.` });
     }
   };
 
@@ -500,8 +503,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   // saved in a snapshot and opened again.
   /** Replace the buildings with a geometry file's or a dev preset's, as one undo step; throws with the reason if one is invalid. */
   const handleImportConfigConfirm = (config: unknown, { label = 'Load preset' }: { label?: string } = {}) => {
-      const models = buildingsFromFile(config, buildingConfig);
-      editor.replaceAll(models, label);
+      const { buildings: models, lists } = importConstructions(customConstructions, buildingsFromFile(config, buildingConfig));
+      editor.replaceAll(models, label, constructionListChange(lists));
       setSceneAppearanceMode({ kind: 'normal' });
       if (scene) daylightVisualizationService.clear(scene);
       setDaylightLegend(null); setDaylightResultsByBuildingId({});
@@ -547,11 +550,9 @@ export const SimpleBuildingCreator: React.FC = () => {
       globalWarmingPotential: (() => {
         try {
           const epsmOpts = getCachedEPSMOptions();
-          if (!epsmOpts) return 0;
-          const gwp = computePortfolioEmbodiedCarbon(epsmOpts, snapshotBuildings);
-          return gwp ?? 0;
+          return epsmOpts ? computePortfolioEmbodiedCarbon(epsmOpts, snapshotBuildings) : undefined;
         } catch {
-          return 0;
+          return undefined;
         }
       })()
     };
@@ -782,7 +783,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const node = runNodeIsOpen() ? designExplorationService.getGraph().nodes.find(n => n.id === runNodeId) : undefined;
     if (node && energySettled.status === 'fulfilled') {
       const { result: energyResult, constructions } = energySettled.value;
-      const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, targetBuilding, constructions) : { gwp: 0, breakdown: null };
+      const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, targetBuilding, constructions) : { gwp: undefined, breakdown: null };
       designExplorationService.updateNode(node.id, {
         energyRun: {
           status: 'complete', buildingId: targetBuilding.id, stage: undefined, inputFingerprint: createEnergyInputFingerprint(targetBuilding, runSnapshot),
@@ -792,8 +793,8 @@ export const SimpleBuildingCreator: React.FC = () => {
           heatingDemand: energyResult.heating_demand_kwh_m2,
           coolingDemand: energyResult.cooling_demand_kwh_m2,
           totalEnergy: energyResult.total_energy_kwh_m2,
-          ...(gwp > 0 ? { globalWarmingPotential: gwp } : {}),
-          ...(breakdown ? { embodiedCarbonBreakdown: breakdown } : {}),
+          // Without any GWP, this replaces the scene's value the option started with.
+          ...(breakdown ? { globalWarmingPotential: gwp, embodiedCarbonBreakdown: breakdown } : {}),
         },
       });
     } else if (node && energySettled.status === 'rejected') {
@@ -907,7 +908,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     if (discarded) {
       editor.recordStep('Discard draft', {
         undo: () => designExplorationService.restoreDraft(discarded),
-        redo: () => { designExplorationService.discardDraft(optionId); },
+        apply: () => { designExplorationService.discardDraft(optionId); },
       });
       const optionName = designExplorationService.getGraph().nodes.find(node => node.id === optionId)?.name ?? '';
       setDraftNotice({ key: Date.now(), message: `Draft of “${optionName}” discarded. Ctrl+Z to undo.` });
@@ -1262,6 +1263,25 @@ export const SimpleBuildingCreator: React.FC = () => {
                   setActiveResultsBuildingId(id);
                   setShowResultsExplorer(true);
                 }}
+                customConstructions={customConstructions}
+                onAddCustomConstruction={(element, construction) => {
+                  editor.changeBuildings(
+                    models => models.map(model => model.id === buildingEdit.buildingId ? { ...model, [`${element}_construction`]: construction } : model),
+                    'New construction', constructionListChange(withConstruction(customConstructions, element, construction)));
+                  saveProject();
+                }}
+                onEditCustomConstruction={(element, current, edited) => {
+                  if (isSameConstruction(current, edited)) return;
+                  editor.changeBuildings(models => replaceCustomConstruction(models, element, current, edited),
+                    'Edit construction', constructionListChange(withConstruction(customConstructions, element, edited, current)));
+                  saveProject();
+                }}
+                onDeleteCustomConstruction={(element, construction) => {
+                  editor.changeBuildings(models => replaceCustomConstruction(models, element, construction, DEFAULT_CONSTRUCTIONS[element]),
+                    'Delete construction', constructionListChange(withoutConstruction(customConstructions, element, construction)));
+                  saveProject();
+                }}
+                countBuildingsUsing={(element, construction) => buildings.filter(building => usesConstruction(building, element, construction)).length}
                 onChange={draft => {
                   const active = document.activeElement;
                   const buffered = active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && ['text', 'range', 'number'].includes(active.type));
@@ -1409,7 +1429,7 @@ export const SimpleBuildingCreator: React.FC = () => {
                 }),
               },
             });
-            const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, building, constructions) : { gwp: 0, breakdown: null };
+            const { gwp, breakdown } = epsmOpts ? embodiedCarbonOfBuilding(epsmOpts, building, constructions) : { gwp: undefined, breakdown: null };
             writeRerunNode({
               energyRun: {
                 status: 'complete',
@@ -1421,8 +1441,8 @@ export const SimpleBuildingCreator: React.FC = () => {
                 heatingDemand: result.heating_demand_kwh_m2,
                 coolingDemand: result.cooling_demand_kwh_m2,
                 totalEnergy:   result.total_energy_kwh_m2,
-                ...(gwp > 0 ? { globalWarmingPotential: gwp } : {}),
-                ...(breakdown ? { embodiedCarbonBreakdown: breakdown } : {}),
+                // Without any GWP, this replaces the scene's value the option started with.
+                ...(breakdown ? { globalWarmingPotential: gwp, embodiedCarbonBreakdown: breakdown } : {}),
               }
             });
           } catch (err) {

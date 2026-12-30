@@ -1,0 +1,14 @@
+{
+  "name": "Wall construction without layers",
+  "description": "One building whose walls use Generic Exterior Wall, which EPSM has only a name for: the menu keeps it until another is chosen.",
+  "buildings": [
+    {
+      "id": "no-layers-building",
+      "name": "Generic walls",
+      "points": [{ "x": 0, "y": 0, "z": 0 }, { "x": 12, "y": 0, "z": 0 }, { "x": 12, "y": 0, "z": 8 }, { "x": 0, "y": 0, "z": 8 }],
+      "floors": 2,
+      "floorHeight": 3,
+      "wall_construction": "Generic Exterior Wall"
+    }
+  ]
+}

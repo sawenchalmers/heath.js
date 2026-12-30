@@ -232,7 +232,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
       const sdaStr  = isDraft || sdaState === 'not run' ? empty : sdaState === 'complete' ? `${sda.toFixed(1)}%` : sdaState;
       const enrgStr = isDraft || energyState === 'not run' ? empty
         : energyState === 'complete' ? (enrg != null ? `${fmt(enrg)} kWh` : empty) : energyState;
-      const gwpStr  = !isDraft && gwp  > 0 ? `${fmt(gwp)} kg/m²`     : empty;
+      const gwpStr  = isDraft ? empty : gwp !== undefined ? `${fmt(gwp)} kg/m²` : d.metrics.embodiedCarbonBreakdown ? 'no data' : empty;
 
       const metricRows = [
         { label: 'sDA', value: sdaStr, colours: INDICATOR_COLOURS.daylight, tooltip: 'Spatial daylight autonomy — higher is better' },
@@ -332,7 +332,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                 <p className="text-[11px] text-slate-600">
                   Changes to this option that haven't run yet, so there are no results.{' '}
                   {selectedDraft.isCurrent
-                    ? 'This is what you see now: run studies to make it a new option, or reinstate the option to go back to it.'
+                    ? 'This is what you see now: run studies to make it a new option, or reinstate the option to revert to it.'
                     : 'Open it to go on from where you left this branch.'}
                 </p>
                 {!selectedDraft.isCurrent && (
@@ -366,7 +366,7 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                     </span>
                   )}
                   {liveDraftOf === selectedNode.id && (
-                    <p className="text-[11px] text-slate-600">Your changes to this option are in its draft. Reinstating the option goes back to it; the changes stay in the draft.</p>
+                    <p className="text-[11px] text-slate-600">Your changes to this option are in its draft. Reinstating the option reverts to it; the changes stay in the draft.</p>
                   )}
                 </div>
 
@@ -402,9 +402,9 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                   <div className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-2 items-start">
                     <span className="text-[11px] text-slate-500">Embodied Carbon:</span>
                     <span className={`text-[11px] font-semibold ${INDICATOR_COLOURS.embodiedCarbon.textClass} text-right break-words`}>
-                      {selectedNode.metrics.globalWarmingPotential > 0
+                      {selectedNode.metrics.globalWarmingPotential !== undefined
                         ? `${selectedNode.metrics.globalWarmingPotential.toFixed(1)} kg CO₂e/m²`
-                        : <span className="text-slate-400 italic">not computed</span>
+                        : <span className="text-slate-400 italic">{selectedNode.metrics.embodiedCarbonBreakdown ? 'no data' : 'not computed'}</span>
                       }
                     </span>
 

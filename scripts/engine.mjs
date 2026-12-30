@@ -4,6 +4,7 @@
 //
 //   npm run engine                 warns if the engine's copy is behind GitHub's main, then starts it
 //   npm run engine:update          brings the copy up to date with main (fast-forward only), then rebuilds and starts it
+//   node scripts/engine.mjs stop   stops the engine's containers (used by `npm run fullstack`)
 //
 // Extra arguments go to `docker compose up`, e.g. `npm run engine -- --build`.
 import { spawn, spawnSync } from 'node:child_process';
@@ -52,6 +53,10 @@ const updateEngine = () => {
   }
 };
 
+if (process.argv[2] === 'stop') {
+  process.exit(runInEngineFolder('docker compose stop').status ?? 1);
+}
+
 if (updateRequested) {
   updateEngine();
 } else {
@@ -61,9 +66,15 @@ if (updateRequested) {
 const upArguments = updateRequested && !composeArguments.includes('--build') ? ['--build', ...composeArguments] : composeArguments;
 const [program, args] = engineShellCommand(['cd', folder, '&&', 'docker', 'compose', 'up', ...upArguments].join(' '));
 const engine = spawn(program, args, { stdio: 'inherit' });
+// Ctrl+C also reaches Docker. Outside Windows it would end this program at once, before the 'exit' below stops the containers.
+if (process.platform !== 'win32') process.on('SIGINT', () => {});
 
 engine.on('error', error => {
   console.error(`Could not start the engine: ${error.message}`);
   process.exit(1);
 });
-engine.on('exit', code => process.exit(code ?? 0));
+// `docker compose up` can end with the containers still running, so they are stopped explicitly.
+engine.on('exit', code => {
+  runInEngineFolder('docker compose stop', { quiet: true });
+  process.exit(code ?? 0);
+});

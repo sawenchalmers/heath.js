@@ -5,11 +5,12 @@
  * EnergyPlus result is ready and returns it. Mirrors DaylightApiService.
  */
 
-import { BuildingModel } from '../types/building';
+import type { BuildingModel, Construction, ConstructionElement } from '../types/building';
 import type { EngineEnergyResult } from '../types/engine';
 import type { AdjacencyInput } from './BuildingAdjacency';
 import { getBuildingFacadeParameters } from './FacadeGeometry';
 import { buildSimulationFootprint, sharedFloorsByEdge } from './SimulationFootprint';
+import { toEngineConstruction, type EngineConstruction } from './CustomConstructions';
 import { proxyUrl } from './proxyUrl';
 
 // ── Config ────────────────────────────────────────────────────────────────
@@ -19,12 +20,7 @@ const DEFAULT_BASE_URL = proxyUrl('engine');
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
-export interface EnergyStudyConstructions {
-  wall: string;
-  floor: string;
-  roof: string;
-  window: string;
-}
+export type EnergyStudyConstructions = Record<ConstructionElement, Construction>;
 
 export interface EnergyStudyOptions {
   constructions: EnergyStudyConstructions;
@@ -38,7 +34,7 @@ export interface EnergyStudyOptions {
 export interface EnergyStudyRequest {
   room: ReturnType<EnergyApiService['buildRoomFromBuilding']>;
   energy: {
-    constructions: EnergyStudyConstructions;
+    constructions: Record<ConstructionElement, EngineConstruction>;
     building_program: string;
     natural_ventilation: boolean;
   };
@@ -148,13 +144,16 @@ export class EnergyApiService {
 
   /**
    * The v1 request for one building: its room and the energy options. The constructions must be EPSM names
-   * (the caller resolves them, see resolveEnergyConstructions); the engine rejects unknown names.
+   * or a custom one (the caller resolves them, see resolveEnergyConstructions); the engine rejects unknown names.
    */
   buildEnergyRequest(building: BuildingModel, options: EnergyStudyOptions): EnergyStudyRequest {
+    const { wall, floor, roof, window } = options.constructions;
     return {
       room: this.buildRoomFromBuilding(building, options.neighbours ?? []),
       energy: {
-        constructions: options.constructions,
+        constructions: {
+          wall: toEngineConstruction(wall), floor: toEngineConstruction(floor), roof: toEngineConstruction(roof), window: toEngineConstruction(window),
+        },
         building_program: options.building_program ?? building.building_program ?? 'Office',
         // Not read from the building: the natural ventilation setting is hidden for now (#178), so it defaults to off.
         natural_ventilation: options.natural_ventilation ?? false,

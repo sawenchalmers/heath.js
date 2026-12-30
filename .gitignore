@@ -43,3 +43,6 @@ docs/user-testing/**/tester-files/
 
 # Rhino source models (e.g. the campus model for scripts/prepare-context.py): kept offline; the files already tracked here stay
 /model/
+
+# Claude Code's temporary copies of the repository
+.claude/worktrees/

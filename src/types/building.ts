@@ -17,6 +17,30 @@ export interface Point3D {
   z: number;
 }
 
+/** A building element with a construction of its own. */
+export type ConstructionElement = 'wall' | 'floor' | 'roof' | 'window';
+
+/** How much heat a construction stores. */
+export type ThermalMass = 'light' | 'medium' | 'heavy';
+
+/** A construction the user made (#110). Kept on the building, so each design option has it as it was then; never changed in place. */
+export interface CustomConstruction {
+  name: string;
+  /** W/m²K, including surface resistances. */
+  uValue: number;
+  /** Walls, floors and roofs only. */
+  thermalMass?: ThermalMass;
+  /** Walls, floors and roofs only. A wall's sets the depth of the shades around its windows; the others' is for information. */
+  thicknessMm?: number;
+  /** Windows only. */
+  gValue?: number;
+  /** kg CO₂e/m². */
+  gwp?: number;
+}
+
+/** A building element's construction: a name in EPSM's catalogue (or a "Default …" placeholder), or a custom one. */
+export type Construction = string | CustomConstruction;
+
 export interface BuildingConfig {
   floors: number;
   floorHeight: number;
@@ -32,10 +56,10 @@ export interface BuildingConfig {
   window_overhang_depth?: number; // Stored additional depth; ignored while disabled
 
   // Construction properties
-  wall_construction?: string; // From pre-selected dropdown
-  floor_construction?: string; // From pre-selected dropdown
-  roof_construction?: string; // From pre-selected dropdown
-  window_construction?: string; // From pre-selected dropdown
+  wall_construction?: Construction;
+  floor_construction?: Construction;
+  roof_construction?: Construction;
+  window_construction?: Construction;
   
   // Structural system
   structural_system?: string; // Concrete, Timber, Masonry
@@ -90,10 +114,10 @@ export interface BuildingModel {
   window_overhang_depth?: number;
 
   // Construction properties
-  wall_construction?: string;
-  floor_construction?: string;
-  roof_construction?: string;
-  window_construction?: string;
+  wall_construction?: Construction;
+  floor_construction?: Construction;
+  roof_construction?: Construction;
+  window_construction?: Construction;
   
   // Structural system
   structural_system?: string;

@@ -16,7 +16,7 @@ const floorsShared = (edges: number[][] | undefined) => [...new Set((edges ?? []
 describe('dev presets', () => {
   it('are all picked up, each with a name, a description and buildings with unique ids', () => {
     expect(DEV_PRESETS.map(p => p.id).sort()).toEqual([
-      'broken-overlap', 'footprint-shapes', 'rotated-pair', 'shared-full', 'shared-l-neighbour', 'shared-lower', 'shared-partial', 'shared-row', 'single-heights',
+      'broken-overlap', 'footprint-shapes', 'no-layers', 'rotated-pair', 'shared-full', 'shared-l-neighbour', 'shared-lower', 'shared-partial', 'shared-row', 'single-heights',
     ]);
     for (const preset of DEV_PRESETS) {
       expect(preset.name && preset.description).toBeTruthy();
@@ -54,7 +54,7 @@ describe('dev presets', () => {
   });
 
   it('share walls only in the shared-wall presets', () => {
-    for (const id of ['rotated-pair', 'single-heights', 'footprint-shapes']) {
+    for (const id of ['rotated-pair', 'single-heights', 'footprint-shapes', 'no-layers']) {
       expect(Object.values(sharedWalls(id)).every(edges => edges === undefined), id).toBe(true);
     }
     expect(floorsShared(sharedWalls('shared-full')['shared-full-west'])).toEqual([1, 2, 3]);

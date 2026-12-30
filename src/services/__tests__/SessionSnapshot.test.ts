@@ -54,6 +54,17 @@ describe('writeSession', () => {
 });
 
 describe('openSession', () => {
+  it("keeps the project's custom constructions, used or not, and takes them from the buildings in a file without the list", () => {
+    const straw = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light' as const };
+    const constructions = { wall: [{ ...straw, uValue: 0.2 }], floor: [], roof: [], window: [{ name: 'Glass', uValue: 0.7, gValue: 0.5 }] };
+    const scene = [{ ...building('a', 0), wall_construction: straw }];
+    const session = writeSession({ graph: { ...graph, constructions }, sceneBuildings: scene, appVersion: '0.4.0' });
+    const opened = openSession(readSession(session), defaults);
+    expect(opened.graph.constructions).toEqual(constructions);
+    expect(opened.sceneBuildings[0].wall_construction).toEqual(straw);
+    expect(openSession(readSession({ ...session, constructions: undefined }), defaults).graph.constructions).toEqual({ wall: [straw], floor: [], roof: [], window: [] });
+  });
+
   it('round-trips: the history, the scene and the camera come back, with runs as records and settings kept', () => {
     const edited = [building('a', 0, 6), run.buildings[1]];
     const opened = openSession(readSession(writeSession({ graph, sceneBuildings: edited, view, appVersion: '0.3.0' })), defaults);

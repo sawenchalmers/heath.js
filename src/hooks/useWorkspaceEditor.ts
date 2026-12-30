@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { BuildingConfig, BuildingData, BuildingModel, Point3D } from '../types/building';
 import type { useBuildingEditSession, BuildingEditDraft } from './useBuildingEditSession';
 import { centroid, snapRotation, footprintCreationError, nearestOnSegment, rectangle, resolveSnap, rotateFootprint, translateFootprint, type ScreenPoint, type Snap } from '../utils/footprintInteraction';
+import { buildingConfigFromModel } from '../utils/buildingModel';
 import { validateFootprint } from '../utils/buildingMetrics';
 import { WorkspaceHistory, type WorkspaceSideEffects } from '../utils/workspaceHistory';
 
@@ -22,6 +23,7 @@ interface Options {
   setBuildingVisible: (id: string, visible: boolean) => void;
   selectBuilding: (building: BuildingData | null) => void;
   createBuilding: (points: Point3D[], config: BuildingConfig) => BuildingData | undefined;
+  updateBuilding: (id: string, updates: { config: BuildingConfig }) => BuildingData | undefined;
   deleteBuilding: (id: string) => void;
   captureSnapshot: () => BuildingModel[];
   replaceWorkspace: (models: readonly BuildingModel[]) => BuildingData[];
@@ -389,7 +391,8 @@ export function useWorkspaceEditor(options: Options) {
     const lost = () => { if (gesture.current) abort(); };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); apiRef.current.escape(); return; }
-      const bufferedInput = isInput(e.target) && !(e.target instanceof HTMLInputElement && ['range', 'checkbox'].includes(e.target.type));
+      // Fields with an undo of their own; sliders, checkboxes and menus have none.
+      const bufferedInput = isInput(e.target) && !(e.target instanceof HTMLSelectElement) && !(e.target instanceof HTMLInputElement && ['range', 'checkbox'].includes(e.target.type));
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !bufferedInput) {
         e.preventDefault(); apiRef.current.travel(e.shiftKey); return;
       }
@@ -461,12 +464,29 @@ export function useWorkspaceEditor(options: Options) {
      */
     recordStep: (label: string, sideEffects: WorkspaceSideEffects) => {
       const snapshot = optionsRef.current.captureSnapshot();
-      sideEffects.redo();
+      sideEffects.apply();
       history.current.record(label, snapshot, snapshot, selectedId.current, sideEffects);
       refreshHistory(n => n + 1);
     },
     /** Add what else the last undo step changed, found out after it was recorded; false if there's none. */
     attachToLastStep: (sideEffects: WorkspaceSideEffects) => history.current.attachToLast(sideEffects),
+    /**
+     * Change the properties of several buildings at once as one undoable step called `label`. `change` returns the
+     * buildings it leaves alone as they are. The selected building stays open, so its panel does too.
+     * `sideEffects`: what else the step changes, e.g. the project's custom constructions.
+     */
+    changeBuildings: (change: (models: BuildingModel[]) => BuildingModel[], label: string, sideEffects?: WorkspaceSideEffects) => {
+      commit();
+      const o = optionsRef.current;
+      const snapshot = o.captureSnapshot();
+      change(snapshot).forEach(model => {
+        if (!snapshot.includes(model)) o.updateBuilding(model.id, { config: buildingConfigFromModel(model) });
+      });
+      sideEffects?.apply();
+      if (selectedId.current) o.edit.open(selectedId.current);
+      history.current.record(label, snapshot, o.captureSnapshot(), selectedId.current, sideEffects);
+      refreshHistory(n => n + 1); o.onChange(selectedId.current);
+    },
     /** Replace every building with `models` as one undoable step called `label`. */
     // `sideEffects`: what else the step changes, e.g. the design history when a snapshot is opened.
     replaceAll: (models: readonly BuildingModel[], label: string, sideEffects?: WorkspaceSideEffects) => {
@@ -477,7 +497,7 @@ export function useWorkspaceEditor(options: Options) {
       const snapshot = o.captureSnapshot();
       select(null);
       o.replaceWorkspace(models);
-      sideEffects?.redo();
+      sideEffects?.apply();
       history.current.record(label, snapshot, o.captureSnapshot(), null, sideEffects);
       refreshHistory(n => n + 1); o.onChange(selectedId.current);
     },

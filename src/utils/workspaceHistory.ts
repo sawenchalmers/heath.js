@@ -1,8 +1,8 @@
 import type { BuildingModel } from '../types/building';
 import { cloneBuildingModels } from './buildingModel';
 
-/** What else a step changes besides the buildings (e.g. the design history), undone and redone with them. */
-export interface WorkspaceSideEffects { undo: () => void; redo: () => void }
+/** What else a step changes besides the buildings (e.g. the design history): `apply` makes the change, first and on redo; `undo` reverses it. */
+export interface WorkspaceSideEffects { apply: () => void; undo: () => void }
 
 export interface WorkspaceCommand {
   label: string;
@@ -38,7 +38,7 @@ export class WorkspaceHistory {
     const earlier = last.sideEffects;
     last.sideEffects = {
       undo: () => { sideEffects.undo(); earlier?.undo(); },
-      redo: () => { earlier?.redo(); sideEffects.redo(); },
+      apply: () => { earlier?.apply(); sideEffects.apply(); },
     };
     return true;
   }
@@ -52,7 +52,7 @@ export class WorkspaceHistory {
     const command = this.future.pop();
     if (!command) return null;
     this.past.push(command);
-    return { models: cloneBuildingModels(command.after), selection: command.selection, sideEffect: command.sideEffects?.redo };
+    return { models: cloneBuildingModels(command.after), selection: command.selection, sideEffect: command.sideEffects?.apply };
   }
   clear() { this.past = []; this.future = []; }
 }

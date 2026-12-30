@@ -20,9 +20,12 @@ function setup() {
   const camera = new THREE.OrthographicCamera(-20,20,20,-20,.1,1000);
   camera.position.set(0,80,.0001); camera.lookAt(0,0,0); camera.updateMatrixWorld();
   const controls = vi.fn();
+  /** Per render, whether a building was open; its panel closes in a render without one. */
+  const wasOpen: boolean[] = [];
   const {result,unmount} = renderHook(() => {
     const manager=useBuildingManager(scene,null,windows);
     const edit=useBuildingEditSession(manager);
+    wasOpen.push(edit.draft !== null);
     const editor=useWorkspaceEditor({containerRef,enabled:true,getCamera:()=>camera,setPlanMode:vi.fn(),setSpacePan:vi.fn(),setCameraControlsEnabled:controls,edit,...manager,config,grid:false,onChange:vi.fn(),onSelect:vi.fn()});
     return {manager,edit,editor};
   });
@@ -32,7 +35,7 @@ function setup() {
   const start=(i=0) => act(() => {result.current.editor.handlePointer({nativeEvent:event('pointerdown',result.current.edit.draft!.points[i])} as React.PointerEvent,'vertex',i)});
   const move=(p:Point3D) => act(() => {element.dispatchEvent(event('pointermove',p));vi.advanceTimersByTime(32)});
   const up=(p:Point3D) => act(() => {window.dispatchEvent(event('pointerup',p))});
-  return {result,controls,start,move,up,element,event,windows,cleanup:()=>{unmount();windows.dispose();element.remove()}};
+  return {result,wasOpen,controls,start,move,up,element,event,windows,cleanup:()=>{unmount();windows.dispose();element.remove()}};
 }
 beforeEach(()=>vi.useFakeTimers());
 afterEach(()=>{vi.clearAllTimers();vi.useRealTimers()});
@@ -48,6 +51,30 @@ describe('workspace interaction ownership',()=>{
     expect(h.result.current.manager.captureSnapshot()).toEqual(before);
     act(() => h.result.current.editor.redo());
     expect(h.result.current.manager.getBuildings().map(b => b.id)).toEqual(['preset-a']);
+    h.cleanup();
+  });
+
+  it('changes several buildings as one undo step, keeping the selected building open', () => {
+    const h = setup();
+    const selected = h.result.current.edit.buildingId;
+    act(() => { h.result.current.manager.createBuilding(footprint.map(p => ({ ...p, x: p.x + 20 })), config); });
+    const straw = { name: 'Straw', uValue: 0.12, thicknessMm: 450, thermalMass: 'light' as const };
+    const walls = () => h.result.current.manager.getBuildings().map(b => b.wall_construction);
+    const list = { undo: vi.fn(), apply: vi.fn() };
+    h.wasOpen.length = 0;
+    act(() => h.result.current.editor.changeBuildings(models => models.map(model => ({ ...model, wall_construction: straw })), 'Edit construction', list));
+    expect(list.apply).toHaveBeenCalledOnce();
+    expect(walls()).toEqual([straw, straw]);
+    expect(h.wasOpen).not.toContain(false);
+    expect(h.result.current.edit.buildingId).toBe(selected);
+    expect(h.result.current.edit.draft?.wall_construction).toEqual(straw);
+    // Ctrl+Z also works from a menu, where the focus is after saving a construction.
+    const menu = document.body.appendChild(document.createElement('select'));
+    act(() => { menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); });
+    menu.remove();
+    expect(walls()).toEqual([undefined, undefined]);
+    expect(list.undo).toHaveBeenCalledOnce();
+    expect(h.result.current.edit.buildingId).toBe(selected);
     h.cleanup();
   });
 

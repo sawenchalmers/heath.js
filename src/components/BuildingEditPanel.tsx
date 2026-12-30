@@ -1,10 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Eye, Trash2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { ChevronDown, Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
-import { BUILDING_PROGRAMS, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, STRUCTURAL_SYSTEMS } from '../types/building';
-import { DEFAULT_FACADE_PARAMETERS } from '../services/FacadeGeometry';
-import { getEPSMConstructionOptions, type EPSMConstructionOptions } from '../services/EPSMService';
+import { BUILDING_PROGRAMS, DEFAULT_BUILDING_COLOR, HVAC_SYSTEMS, STRUCTURAL_SYSTEMS, type ConstructionElement, type CustomConstruction } from '../types/building';
+import { EXPLANATIONS } from '../config/explanations';
+import { DEFAULT_FACADE_PARAMETERS, getBuildingFacadeParameters } from '../services/FacadeGeometry';
+import { constructionProperties, getEPSMConstructionOptions, type ConstructionOption, type ConstructionProperties, type EPSMConstructionOptions } from '../services/EPSMService';
+import { CONSTRUCTION_ELEMENTS, isSameConstruction, NO_CUSTOM_CONSTRUCTIONS, type CustomConstructionLists } from '../services/CustomConstructions';
+import { CustomConstructionForm } from './CustomConstructionForm';
 import { calculateBuildingMetrics, validateFootprint } from '../utils/buildingMetrics';
 
 export type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
@@ -36,6 +40,16 @@ interface BuildingEditPanelProps {
   ranBeforeSnapshotStudies?: string;
   onViewResults?: () => void;
   onChange: (draft: BuildingEditDraft) => void;
+  /** The project's custom constructions, which the menus offer (#110). */
+  customConstructions?: CustomConstructionLists;
+  /** Add a new custom construction to the project and use it for this building. */
+  onAddCustomConstruction?: (element: ConstructionElement, construction: CustomConstruction) => void;
+  /** Save an edited custom construction in the project and on every building that uses it. */
+  onEditCustomConstruction?: (element: ConstructionElement, current: CustomConstruction, edited: CustomConstruction) => void;
+  /** Delete a custom construction from the project; the buildings that use it get the default construction. */
+  onDeleteCustomConstruction?: (element: ConstructionElement, construction: CustomConstruction) => void;
+  /** How many buildings in the scene use a custom construction. */
+  countBuildingsUsing?: (element: ConstructionElement, construction: CustomConstruction) => number;
   onReset: () => void;
   onCommit: () => void;
   onCancel: () => void;
@@ -57,9 +71,53 @@ const Section = ({ title, open, onToggle, children }: { title: string; open: boo
   </section>
 );
 
-export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults }) => {
+/** The menu's value for a custom construction of the project, kept apart from EPSM's names. */
+const customValue = (construction: CustomConstruction) => `custom:${construction.name}`;
+/** The menu's value for the building's construction when the project's list doesn't have that version: an older or deleted one. */
+const UNLISTED_VERSION = 'unlisted version';
+/** Hover text of what is greyed out while a construction form is open. */
+const FORM_OPEN = 'Save or cancel the open construction first.';
+
+/** The chosen construction's key figures below its menu, each explained on hover; the layers are on the thickness (#201). */
+const ConstructionSummary = ({ id, element, properties }: { id: string; element: ConstructionElement; properties: ConstructionProperties }) => {
+  const { name, isDefault, isCustom, uValue, gwp, gValue, thicknessMm, layers } = properties;
+  const isWindow = gValue !== undefined;
+  const figures = [
+    { text: `U ${uValue !== undefined ? `${uValue.toFixed(2)} W/m²K` : 'no data'}`, explanation: EXPLANATIONS.uValue },
+    ...(isWindow ? [{ text: `g ${gValue.toFixed(2)}`, explanation: isCustom ? EXPLANATIONS.gValue : `${EXPLANATIONS.gValue} The energy study uses the same value for all default window constructions.` }] : []),
+    ...(thicknessMm !== undefined ? [{
+      text: `${thicknessMm} mm`,
+      explanation: isCustom ? (element === 'wall' ? EXPLANATIONS.wallThickness : EXPLANATIONS.otherThickness) : ['Layers, from outside:', ...layers.map(layer => `${layer.material}, ${layer.thicknessMm} mm`)].join('\n'),
+    }] : []),
+    { text: `GWP ${gwp !== undefined ? `${gwp.toFixed(1)} kg CO₂e/m²` : 'no data'}`, explanation: EXPLANATIONS.gwp },
+  ];
+  return (
+    <div id={id} className="mt-1 text-[10px] leading-4 text-slate-500">
+      {isDefault && <p>Uses {name}</p>}
+      <p className="tabular-nums text-slate-600">
+        {figures.map(({ text, explanation }, index) => <React.Fragment key={text}>{index > 0 && ' · '}<span className="cursor-help" title={explanation}>{text}</span></React.Fragment>)}
+      </p>
+      {!isWindow && !isCustom && layers.length === 0 && <p className="text-amber-700">Layers missing: replaced with a generic uninsulated layer in the energy study.</p>}
+    </div>
+  );
+};
+
+export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onChange, onCommit, onCancel, editor, hasResults = false, resultsChangedSince, draftOf, ranBeforeSnapshotAt, ranBeforeSnapshotStudies, onViewResults, customConstructions = NO_CUSTOM_CONSTRUCTIONS, onAddCustomConstruction, onEditCustomConstruction, onDeleteCustomConstruction, countBuildingsUsing }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState({ identity: false, massing: false, facade: false, constructions: false, program: false, systems: false });
+  /**
+   * The custom construction form that's open: for which element, and whether it edits the chosen one, makes a copy of
+   * it or makes a new one.
+   */
+  const [constructionForm, setConstructionForm] = useState<{ element: ConstructionElement; mode: 'edit' | 'copy' | 'new' } | null>(null);
+  /** While a form is open, the menus and buttons that would replace or close it are greyed out, so nothing typed is lost. */
+  const isFormOpen = constructionForm !== null;
+  const constructionMenus = useRef<Partial<Record<ConstructionElement, HTMLSelectElement | null>>>({});
+  /** Close the form and move the focus to its menu, so the keyboard stays in the panel and Backspace can't delete the building. */
+  const closeConstructionForm = (element: ConstructionElement) => {
+    flushSync(() => setConstructionForm(null));  // the menu takes the focus only once it's no longer greyed out
+    constructionMenus.current[element]?.focus();
+  };
   const [epsm, setEpsm] = useState<EPSMConstructionOptions | null>(null);
 
   useEffect(() => {
@@ -69,14 +127,22 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
   }, []);
 
   const metrics = useMemo(() => calculateBuildingMetrics(draft.points, draft.floors, draft.floorHeight), [draft.points, draft.floors, draft.floorHeight]);
+  const wallThickness = getBuildingFacadeParameters(draft).wallThickness;
   const footprintError = useMemo(() => validateFootprint(draft.points), [draft.points]);
   const inputClass = 'h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[12px] text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
+
+  const iconButtonClass = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40';
 
   const commit = () => { if (!footprintError) onCommit(); };
 
   const toggle = (key: keyof typeof open) => setOpen(previous => ({ ...previous, [key]: !previous[key] }));
-  const optionsFor = (type: 'wall' | 'floor' | 'roof' | 'window', current: string | undefined) => {
-    const options = epsm?.[type] ?? [];
+  /** Whether EPSM has the construction's layers; without them, the engine simulates a generic layer instead. */
+  const hasLayers = (name: string) => (epsm?.byName.get(name)?.layers ?? []).length > 0;
+
+  /** A menu's constructions: those with layers, plus the current one. */
+  const optionsFor = (type: ConstructionElement, current: string | undefined) => {
+    const isOffered = (option: ConstructionOption) => option.value === current || hasLayers(option.value);
+    const options = (epsm?.[type] ?? []).filter(isOffered);
     return current && !options.some(option => option.value === current) ? [{ value: current, label: `${current} (current)` }, ...options] : options;
   };
 
@@ -85,7 +151,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
       <aside aria-label="Building inspector" onPointerDownCapture={e => { if ((e.target as HTMLInputElement).type === 'range') editor?.beginProperty(); }}
         onPointerUpCapture={e => { if ((e.target as HTMLInputElement).type === 'range') commit(); }}
         onBlurCapture={e => { if ((e.target as HTMLElement).matches('input,textarea')) commit(); }}
-        onKeyDownCapture={e => { if (e.key === 'Enter' && (e.target as HTMLElement).matches('input')) (e.target as HTMLElement).blur(); }}
+        onKeyDownCapture={e => { if (e.key === 'Enter' && (e.target as HTMLElement).matches('input') && !(e.target as HTMLElement).closest('[data-construction-form]')) (e.target as HTMLElement).blur(); }}
         onKeyUpCapture={e => { if ((e.target as HTMLInputElement).type === 'range') commit(); }}
         className={`model-inspector editor-inspector ${collapsed ? 'is-collapsed' : ''} pointer-events-auto fixed bottom-0 right-0 top-12 z-40 flex w-[304px] flex-col border-l border-slate-200 bg-white shadow-sm`}>
         <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3">
@@ -140,16 +206,72 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
           <Section title="Façade" open={open.facade} onToggle={() => toggle('facade')}>
             <Field label={`Window-to-wall ratio · ${Math.round((draft.window_to_wall_ratio ?? DEFAULT_FACADE_PARAMETERS.wwr) * 100)}%`}><input aria-label="Window-to-wall ratio" type="range" min="0" max="0.95" step="0.01" value={draft.window_to_wall_ratio} onChange={event => onChange({ ...draft, window_to_wall_ratio: Number(event.target.value) })} className="model-range w-full" /></Field>
             <label className="flex items-center gap-2 text-[11px] text-slate-700"><input type="checkbox" checked={draft.window_overhang ?? false} onChange={event => onChange({ ...draft, window_overhang: event.target.checked })} /> Additional window overhang</label>
-            {draft.window_overhang && <Field label={`Additional depth · ${(draft.window_overhang_depth ?? 0).toFixed(2)} m (total ${((draft.window_overhang_depth ?? 0) + DEFAULT_FACADE_PARAMETERS.wallThickness).toFixed(2)} m)`}><input aria-label="Additional overhang depth" type="range" min="0" max="2" step="0.05" value={draft.window_overhang_depth ?? 0} onChange={event => onChange({ ...draft, window_overhang_depth: Number(event.target.value) })} className="model-range w-full" /></Field>}
-            <p className="text-[10px] leading-4 text-slate-500">A {DEFAULT_FACADE_PARAMETERS.wallThickness.toFixed(2)} m wall-thickness overhang and side fins are always included.</p>
+            {draft.window_overhang && <Field label={`Additional depth · ${(draft.window_overhang_depth ?? 0).toFixed(2)} m (total ${((draft.window_overhang_depth ?? 0) + wallThickness).toFixed(2)} m)`}><input aria-label="Additional overhang depth" type="range" min="0" max="2" step="0.05" value={draft.window_overhang_depth ?? 0} onChange={event => onChange({ ...draft, window_overhang_depth: Number(event.target.value) })} className="model-range w-full" /></Field>}
+            <p className="text-[10px] leading-4 text-slate-500">A {wallThickness.toFixed(2)} m wall-thickness overhang and side fins are always included.</p>
           </Section>
 
           <Section title="Constructions" open={open.constructions} onToggle={() => toggle('constructions')}>
-            {(['wall', 'floor', 'roof', 'window'] as const).map(type => {
-              const key = `${type}_construction` as const;
-              const current = draft[key];
-              return <Field key={type} label={`${type[0].toUpperCase()}${type.slice(1)}`}><select className={inputClass} value={current} onChange={event => onChange({ ...draft, [key]: event.target.value })}>{optionsFor(type, current).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>;
-            })}
+            {/* While a form is open, a click beside its fields keeps the focus here, and these keys don't reach the editor. */}
+            <div className="space-y-2 outline-none" tabIndex={isFormOpen ? -1 : undefined} onKeyDown={event => {
+              if (!constructionForm || !['Delete', 'Backspace', 'Escape'].includes(event.key)) return;
+              event.stopPropagation();
+              if (event.key === 'Escape') closeConstructionForm(constructionForm.element);
+            }}>
+              {CONSTRUCTION_ELEMENTS.map(element => {
+                const key = `${element}_construction` as const;
+                const chosen = draft[key];
+                const chosenCustom = typeof chosen === 'object' ? chosen : undefined;
+                const projectConstructions = customConstructions[element];
+                const listed = projectConstructions.find(construction => construction.name === chosenCustom?.name);
+                // The building can have another version than the project, e.g. from a reinstated option. The menu offers it while it's used.
+                const unlistedVersion = chosenCustom && !(listed && isSameConstruction(listed, chosenCustom)) ? chosenCustom : undefined;
+                const customOptions = projectConstructions.map(construction => ({ value: customValue(construction), label: construction.name, construction }));
+                if (unlistedVersion) {
+                  const position = listed ? projectConstructions.indexOf(listed) + 1 : customOptions.length;
+                  customOptions.splice(position, 0, { value: UNLISTED_VERSION, label: `${unlistedVersion.name} (${listed ? 'older version' : 'deleted'})`, construction: unlistedVersion });
+                }
+                const penLabel = unlistedVersion ? `New construction from “${unlistedVersion.name}”` : `Edit “${chosenCustom?.name}”`;
+                const options = optionsFor(element, typeof chosen === 'string' ? chosen : undefined);
+                const properties = epsm && constructionProperties(epsm, element, chosen);
+                const infoId = `${element}-construction-info`;
+                const title = `${element[0].toUpperCase()}${element.slice(1)}`;
+                const form = constructionForm?.element === element ? constructionForm : null;
+                /** Use the menu's choice: a custom construction or an EPSM name. */
+                const choose = (value: string) => {
+                  onChange({ ...draft, [key]: customOptions.find(option => option.value === value)?.construction ?? value });
+                };
+                return (
+                  <div key={element}>
+                    <div className="flex items-end gap-1.5">
+                      <div className="min-w-0 flex-1">
+                        <Field label={title}>
+                          <select ref={menu => { constructionMenus.current[element] = menu; }} aria-describedby={properties ? infoId : undefined} disabled={isFormOpen} title={isFormOpen ? FORM_OPEN : undefined} className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-40`} value={unlistedVersion ? UNLISTED_VERSION : chosenCustom ? customValue(chosenCustom) : chosen as string | undefined} onChange={event => choose(event.target.value)}>
+                            {customOptions.length > 0 && <optgroup label="Custom constructions">{customOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>}
+                            {customOptions.length > 0
+                              ? <optgroup label="Default constructions">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
+                              : options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                          </select>
+                        </Field>
+                      </div>
+                      {chosenCustom && <button type="button" aria-label={penLabel} title={isFormOpen ? FORM_OPEN : penLabel} disabled={isFormOpen} onClick={() => setConstructionForm({ element, mode: unlistedVersion ? 'copy' : 'edit' })} className={iconButtonClass}><Pencil className="h-3.5 w-3.5" /></button>}
+                      <button type="button" aria-label={`New ${element} construction`} title={isFormOpen ? FORM_OPEN : `New ${element} construction`} disabled={isFormOpen} onClick={() => setConstructionForm({ element, mode: 'new' })} className={iconButtonClass}><Plus className="h-3.5 w-3.5" /></button>
+                    </div>
+                    {form
+                      ? <CustomConstructionForm key={form.mode} element={element} isEdit={form.mode === 'edit'} start={form.mode === 'new' ? undefined : chosenCustom} inputClass={inputClass}
+                        takenNames={projectConstructions.map(construction => construction.name)}
+                        usedBy={chosenCustom && countBuildingsUsing?.(element, chosenCustom)}
+                        onDelete={form.mode === 'edit' && chosenCustom ? () => { closeConstructionForm(element); onDeleteCustomConstruction?.(element, chosenCustom); } : undefined}
+                        onCancel={() => closeConstructionForm(element)}
+                        onSave={construction => {
+                          closeConstructionForm(element);
+                          if (form.mode === 'edit' && chosenCustom) onEditCustomConstruction?.(element, chosenCustom, construction);
+                          else onAddCustomConstruction?.(element, construction);
+                        }} />
+                      : properties && <ConstructionSummary id={infoId} element={element} properties={properties} />}
+                  </div>
+                );
+              })}
+            </div>
           </Section>
 
           <Section title="Program" open={open.program} onToggle={() => toggle('program')}>
