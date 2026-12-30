@@ -26,7 +26,7 @@ describe('SaveConfigurationDialog', () => {
 
   it('runs the current option again with its own name, which can be changed', () => {
     const onSave = vi.fn(() => Promise.resolve());
-    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} rerunOf={{ name: '5 floors', ran: { at: '1 Dec, 10:20', beforeSnapshot: false } }} />);
+    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} rerunOf={{ name: '5 floors', runsAgainWith: () => true, ran: { at: '1 Dec, 10:20', beforeSnapshot: false } }} />);
     expect(screen.getByText('Run “5 floors” again')).toBeInTheDocument();
     expect(screen.getByText('Previously simulated on 1 Dec, 10:20. Run again to replace results.')).toBeInTheDocument();
     expect(screen.getByLabelText('Option name')).toHaveValue('5 floors');
@@ -36,13 +36,13 @@ describe('SaveConfigurationDialog', () => {
   });
 
   it('says when an option opened from a snapshot was simulated, and that running restores its results', () => {
-    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={vi.fn(() => Promise.resolve())} rerunOf={{ name: '5 floors', ran: { at: '1 Dec, 10:20', beforeSnapshot: true } }} />);
+    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={vi.fn(() => Promise.resolve())} rerunOf={{ name: '5 floors', runsAgainWith: () => true, ran: { at: '1 Dec, 10:20', beforeSnapshot: true } }} />);
     expect(screen.getByText('Previously simulated on 1 Dec, 10:20. Run again to restore results.')).toBeInTheDocument();
   });
 
   it('says "Run" rather than "again" for an option that never ran, so the baseline can be renamed on its first run', () => {
     const onSave = vi.fn(() => Promise.resolve());
-    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} rerunOf={{ name: 'Baseline' }} />);
+    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} rerunOf={{ name: 'Baseline', runsAgainWith: () => true }} />);
     expect(screen.getByText('Run “Baseline”')).toBeInTheDocument();
     expect(screen.getByText(/^Not simulated yet/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Option name'), { target: { value: 'Existing block' } });
@@ -65,7 +65,7 @@ describe('SaveConfigurationDialog', () => {
 
   it('makes a new option when an option that ran gets the other shade setting', () => {
     const onSave = vi.fn(() => Promise.resolve());
-    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} defaultName="Design 03" rerunOf={{ name: '5 floors', ranWithContextShade: true }} />);
+    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} defaultName="Design 03" rerunOf={{ name: '5 floors', runsAgainWith: shade => shade }} />);
     const checkbox = screen.getByRole('checkbox', { name: 'Include shade from context buildings' });
     const rerunText = screen.getByText(/^Not simulated yet/);
     expect(checkbox).toBeChecked();
@@ -82,14 +82,14 @@ describe('SaveConfigurationDialog', () => {
   });
 
   it('keeps the name of an option that hasn\'t run, whichever shade setting it gets', () => {
-    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={vi.fn(() => Promise.resolve())} defaultName="Design 03" rerunOf={{ name: 'Baseline' }} />);
+    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={vi.fn(() => Promise.resolve())} defaultName="Design 03" rerunOf={{ name: 'Baseline', runsAgainWith: () => true }} />);
     fireEvent.click(screen.getByRole('checkbox'));
     expect(screen.getByLabelText('Option name')).toHaveValue('Baseline');
   });
 
   it('leaves the shade out while the context buildings are hidden', () => {
     const onSave = vi.fn(() => Promise.resolve());
-    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} defaultName="Design 03" rerunOf={{ name: '5 floors', ranWithContextShade: true }} contextHidden />);
+    render(<SaveConfigurationDialog isOpen onClose={vi.fn()} onSave={onSave} defaultName="Design 03" rerunOf={{ name: '5 floors', runsAgainWith: shade => shade }} contextHidden />);
     const checkbox = screen.getByRole('checkbox', { name: 'Include shade from context buildings (hidden in the 3D view)' });
     expect(checkbox).toBeDisabled();
     expect(checkbox).not.toBeChecked();

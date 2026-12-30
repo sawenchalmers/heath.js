@@ -11,10 +11,10 @@ interface SaveConfigurationDialogProps {
   /**
    * The current option, when the scene has no changes on it: its studies then run again on the option itself (#125).
    * `ran` says when it was last simulated (as people read it, e.g. "1 Dec, 10:20"), and whether that was before a
-   * snapshot it was opened from, whose results aren't kept. Its name can be changed here. `ranWithContextShade` is the
-   * setting its results have, if it has any: running with the other one makes a new option (#180).
+   * snapshot it was opened from, whose results aren't kept. Its name can be changed here. `runsAgainWith` says
+   * whether it runs again with a shade setting; otherwise the run makes a new option (#180).
    */
-  rerunOf?: { name: string; ran?: { at: string; beforeSnapshot: boolean }; ranWithContextShade?: boolean };
+  rerunOf?: { name: string; ran?: { at: string; beforeSnapshot: boolean }; runsAgainWith: (includeContextShade: boolean) => boolean };
   /** The name a new option gets if none is typed, e.g. "Design 03". */
   defaultName?: string;
   /** The name of the building the studies simulate: the selected one, or the first with none selected (#126). */
@@ -40,7 +40,7 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
   const includeContextShade = contextShadeWanted && !contextHidden;
   /** The option that runs again with this shade setting; undefined if the run makes a new option. */
   const optionToRerun = (withContextShade: boolean) =>
-    unchangedOption && (unchangedOption.ranWithContextShade ?? withContextShade) === withContextShade ? unchangedOption : undefined;
+    unchangedOption?.runsAgainWith(withContextShade) ? unchangedOption : undefined;
   /** The name filled in for this shade setting: the option's own when it runs again, otherwise the next default. */
   const nameFor = (withContextShade: boolean) => optionToRerun(withContextShade)?.name ?? defaultName;
   const rerunOf = optionToRerun(includeContextShade);

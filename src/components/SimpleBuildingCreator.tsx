@@ -34,7 +34,7 @@ import { readSession } from '../services/SessionFormat';
 import { constructionListChange, useCustomConstructions } from '../hooks/useCustomConstructions';
 import { importConstructions, isSameConstruction, replaceCustomConstruction, usesConstruction, withConstruction, withoutConstruction } from '../services/CustomConstructions';
 import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
-import { optionHasRun } from '../services/designDrafts';
+import { optionHasRun, runsAgainInPlace } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
@@ -735,9 +735,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     // No changes on the current option: its studies run again in place (#125); with changes, or the other setting for the
     // context's shade (#180), the run makes a new option.
     const optionToRerun = designExplorationService.getCurrentNode();
-    const rerunNodeId = optionToRerun && (!optionHasRun(optionToRerun)
-      || (!modelDiffers(runSnapshot, optionToRerun.buildings) && (optionToRerun.contextShade ?? true) === includeContextShade))
-      ? optionToRerun.id : undefined;
+    const rerunNodeId = optionToRerun && runsAgainInPlace(optionToRerun, runSnapshot, includeContextShade) ? optionToRerun.id : undefined;
     const targetBuilding = studiedBuilding(runSnapshot, selectedIdWhenConfirmed);
     if (!targetBuilding) {
       endRun();
@@ -1377,8 +1375,8 @@ export const SimpleBuildingCreator: React.FC = () => {
         isOpen={showSaveConfigDialog}
         onClose={() => setShowSaveConfigDialog(false)}
         onSave={handleSaveConfigurationConfirm}
-        rerunOf={!liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption),
-          ranWithContextShade: optionHasRun(currentOption) ? currentOption.contextShade ?? true : undefined } : undefined}
+        rerunOf={showSaveConfigDialog && !liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption),
+          runsAgainWith: includeContextShade => runsAgainInPlace(currentOption, buildings, includeContextShade) } : undefined}
         studiedBuildingName={buildingForRunDialog && (buildingForRunDialog.name || 'Untitled building')}
         contextShade={currentOption?.contextShade}
         contextHidden={contextHidden}

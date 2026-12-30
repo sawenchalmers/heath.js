@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keepDraft, optionHasRun, takeDraft } from '../designDrafts';
+import { keepDraft, optionHasRun, runsAgainInPlace, takeDraft } from '../designDrafts';
 import { DesignExplorationService, nextDesignName } from '../DesignExplorationService';
 import { modelDiffers } from '../SessionSnapshot';
 import type { BuildingModel } from '../../types/building';
@@ -61,6 +61,21 @@ describe('optionHasRun', () => {
     // A new option starts with its parent's results copied in: they don't count once its own daylight run failed.
     expect(optionHasRun({ daylightRun: { status: 'failed' }, daylightResultsByBuildingId: { a: {} as never } })).toBe(false);
     expect(optionHasRun({ energyRun: { status: 'idle' }, metrics: { globalWarmingPotential: 0, spatialDaylightAutonomy: 0, totalEnergy: 80 } })).toBe(true);
+  });
+});
+
+describe('runsAgainInPlace', () => {
+  const ran = { buildings: [building(3)], daylightRun: { status: 'complete' as const } };
+
+  it('runs an option again only without changes and with the shade setting it has (included if missing)', () => {
+    expect(runsAgainInPlace(ran, [building(3)], true)).toBe(true);
+    expect(runsAgainInPlace(ran, [building(3)], false)).toBe(false);
+    expect(runsAgainInPlace({ ...ran, contextShade: false }, [building(3)], false)).toBe(true);
+    expect(runsAgainInPlace(ran, [building(5)], true)).toBe(false);
+  });
+
+  it('always runs an option that hasn\'t run itself', () => {
+    expect(runsAgainInPlace({ buildings: [building(3)] }, [building(5)], false)).toBe(true);
   });
 });
 
