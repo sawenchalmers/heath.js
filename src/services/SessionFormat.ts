@@ -86,6 +86,8 @@ export interface SessionNode {
   createdAt?: string;
   parentId: string | null;
   buildings: SessionBuilding[];
+  /** Whether context buildings shade this option's daylight study; if this field is missing, they are included. */
+  contextShade?: boolean;
   run?: SessionRun;
 }
 
@@ -98,8 +100,12 @@ export interface HeathSession {
   /** The project's custom constructions, whether used or not; without it, they come from the buildings. */
   constructions?: CustomConstructionLists;
   history: { currentNodeId: string; nodes: SessionNode[] };
-  /** The camera's position and target in X, Y and Z, with Z up. */
-  view?: { camera?: { type: 'perspective' | 'orthographic'; position: [number, number, number]; target: [number, number, number] } };
+  view?: {
+    /** The camera's position and target in X, Y and Z, with Z up. */
+    camera?: { type: 'perspective' | 'orthographic'; position: [number, number, number]; target: [number, number, number] };
+    /** Whether the context buildings are hidden; shown if missing. */
+    contextHidden?: boolean;
+  };
 }
 
 /** Why a session couldn't be read; `message` says what's wrong and where, for the person opening the file. */
@@ -273,6 +279,7 @@ const readNode = (raw: unknown, index: number, nameOf: (id: unknown) => string |
   if (n.createdAt !== undefined && !isDate(n.createdAt)) fail(where, 'its creation time isn\'t a valid date.');
   if (n.parentId !== null && typeof n.parentId !== 'string') fail(where, 'its parent must be another option\'s id, or null.');
   if (!Array.isArray(n.buildings)) fail(where, 'missing its buildings.');
+  if (n.contextShade !== undefined && typeof n.contextShade !== 'boolean') fail(where, 'contextShade must be true or false.');
   const list = n.buildings as unknown[];
   if (list.length > SESSION_LIMITS.buildingsPerNode) fail(where, `more than ${SESSION_LIMITS.buildingsPerNode} buildings.`);
   if (n.draft === true && (n.name !== undefined || n.run !== undefined)) fail(where, 'a draft has no name and no run.');
@@ -289,6 +296,7 @@ const readNode = (raw: unknown, index: number, nameOf: (id: unknown) => string |
   if (n.draft === true) node.draft = true;
   if (n.name !== undefined) node.name = n.name as string;
   if (n.createdAt !== undefined) node.createdAt = n.createdAt as string;
+  if (n.contextShade !== undefined) node.contextShade = n.contextShade as boolean;
   if (n.run !== undefined) node.run = readRun(n.run, where);
   return node;
 };
@@ -297,14 +305,16 @@ const readNode = (raw: unknown, index: number, nameOf: (id: unknown) => string |
 const readView = (raw: unknown): HeathSession['view'] => {
   if (raw === undefined) return undefined;
   if (!isObject(raw)) fail('The view', 'not a view.');
-  const camera = (raw as Record<string, unknown>).camera;
-  if (camera === undefined) return {};
+  const { camera, contextHidden } = raw as Record<string, unknown>;
+  if (contextHidden !== undefined && typeof contextHidden !== 'boolean') fail('The view', 'contextHidden must be true or false.');
+  const hidden = contextHidden ? { contextHidden: true } : {};
+  if (camera === undefined) return hidden;
   const triple = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(n => isFiniteNumber(n) && inRange(n));
   if (!isObject(camera) || (camera.type !== 'perspective' && camera.type !== 'orthographic') || !triple(camera.position) || !triple(camera.target)) {
     fail('The camera', 'needs a type ("perspective" or "orthographic"), and a position and a target of three numbers each.');
   }
   const c = camera as { type: 'perspective' | 'orthographic'; position: [number, number, number]; target: [number, number, number] };
-  return { camera: { type: c.type, position: [...c.position], target: [...c.target] } };
+  return { camera: { type: c.type, position: [...c.position], target: [...c.target] }, ...hidden };
 };
 
 /**

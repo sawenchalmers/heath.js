@@ -42,9 +42,11 @@ const daylightTargetInput = (building: BuildingModel) => ({
   ...getBuildingFacadeParameters(building)
 });
 
+/** Fingerprint of everything a daylight study depends on; `contextShade` says whether the context buildings shade it (#180). */
 export const createDaylightInputFingerprint = (
   target: BuildingModel,
-  allBuildings: BuildingModel[]
+  allBuildings: BuildingModel[],
+  { contextShade = true }: { contextShade?: boolean } = {}
 ): string => hash({
   target: daylightTargetInput(target),
   context: allBuildings
@@ -52,7 +54,9 @@ export const createDaylightInputFingerprint = (
     .map(massingInput)
     .sort((left, right) => stableSerialize(left).localeCompare(stableSerialize(right))),
   // The surrounding buildings that shade the study (#3): results from before they did, or from another model, are out of date.
-  contextShade: { model: CONTEXT_MODEL_FILE, radius: CONTEXT_SHADE_RADIUS, maxFaces: MAX_CONTEXT_MESH_FACES, maxVertices: MAX_CONTEXT_MESH_VERTICES }
+  contextShade: contextShade
+    ? { model: CONTEXT_MODEL_FILE, radius: CONTEXT_SHADE_RADIUS, maxFaces: MAX_CONTEXT_MESH_FACES, maxVertices: MAX_CONTEXT_MESH_VERTICES }
+    : null
 });
 
 /**
@@ -93,12 +97,14 @@ export const isEnergyRunCurrent = (energyRun: EnergyRunMetadata | undefined, bui
     && energyRun.inputFingerprint === createEnergyInputFingerprint(simulated, buildings));
 };
 
+/** The results that still match the buildings and their option's `contextShade` setting (#180). */
 export const retainValidDaylightResults = (
   results: Record<string, DaylightRunSummary>,
-  buildings: BuildingModel[]
+  buildings: BuildingModel[],
+  contextShade?: boolean
 ): Record<string, DaylightRunSummary> => Object.fromEntries(
   Object.entries(results).filter(([buildingId, result]) => {
     const target = buildings.find(building => building.id === buildingId);
-    return target && result.inputFingerprint === createDaylightInputFingerprint(target, buildings);
+    return target && result.inputFingerprint === createDaylightInputFingerprint(target, buildings, { contextShade });
   })
 );

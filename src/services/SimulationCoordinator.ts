@@ -10,8 +10,8 @@ import { selectContextMeshesNear, type ContextShadeMesh } from './ContextShade';
 interface DaylightStudySetOptions {
   buildings: BuildingModel[];
   signal: AbortSignal;
-  /** The surrounding buildings; those near each studied building shade its study. */
-  context?: readonly ContextShadeMesh[];
+  /** The context buildings; those near each studied building shade its study. Null leaves their shade out (#180). */
+  context?: readonly ContextShadeMesh[] | null;
   onStatus?: (building: BuildingModel, status: DaylightRunState) => void;
 }
 
@@ -42,7 +42,7 @@ export class SimulationCoordinator {
         context_buildings: buildings
           .filter(other => other.id !== building.id)
           .map(other => daylightApiService.buildContextBuilding(other)),
-        context_meshes: selectContextMeshesNear(context, building.points),
+        context_meshes: selectContextMeshesNear(context ?? [], building.points),
         neighbours: buildings,
       },
       { signal, onStatus: status => onStatus?.(building, status) },
@@ -50,7 +50,7 @@ export class SimulationCoordinator {
 
     return Object.fromEntries(buildings.map((building, index) => [building.id, {
       ...results[index],
-      inputFingerprint: createDaylightInputFingerprint(building, buildings),
+      inputFingerprint: createDaylightInputFingerprint(building, buildings, { contextShade: context !== null }),
     }]));
   }
 

@@ -6,7 +6,7 @@ import { designExplorationService } from '../services/DesignExplorationService';
 import { designTreeCards, studyState, layoutDesignTree, openingView, type DesignTreeCard } from './model/designTree';
 import { useDesignTreeSettings } from './model/designTreeSettings';
 import { branchConnector } from './model/designGraphOverview';
-import { buildingNameOf, formatRunTime, runBeforeSnapshot, simulatedBuildingIdOf } from '../utils/resultsForBuilding';
+import { buildingNameOf, formatRunTime, previouslySimulatedText, runBeforeSnapshot, simulatedBuildingIdOf } from '../utils/resultsForBuilding';
 import { ENERGY_PART_COLOURS, INDICATOR_COLOURS } from './model/indicatorColours';
 
 interface DesignGraphDialogProps {
@@ -384,15 +384,10 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                 {(() => {
                   const earlier = runBeforeSnapshot(selectedNode);
                   if (!earlier) return null;
-                  const studies = [earlier.daylight && 'daylight', earlier.energy && 'energy'].filter(Boolean).join(' and ');
                   return (
-                    <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3" role="note">
-                      <h4 className="text-[12px] font-semibold text-amber-900">Ran before it was saved</h4>
-                      <p className="text-[11px] text-amber-900">
-                        This option ran {studies || 'its studies'} on {formatRunTime(earlier.ranAt)}{earlier.daylight?.quality ? ` (${earlier.daylight.quality} daylight)` : ''}.
-                        Saved work doesn't keep results: reinstate it and run studies to see them again.
-                      </p>
-                    </div>
+                    <p className="rounded-lg border border-slate-200 bg-white p-3 text-[11px] text-slate-600" role="note">
+                      {previouslySimulatedText({ at: formatRunTime(earlier.ranAt), beforeSnapshot: true })}
+                    </p>
                   );
                 })()}
 
@@ -465,6 +460,13 @@ export const DesignGraphDialog: React.FC<DesignGraphDialogProps> = ({
                         <>
                           <span className="text-[11px] text-slate-500">Status:</span>
                           <span className="text-[11px] font-semibold text-slate-800 capitalize text-right break-words">{selectedNode.daylightRun.status}</span>
+                        </>
+                      )}
+
+                      {selectedNode.daylightRun.status !== 'idle' && (
+                        <>
+                          <span className="text-[11px] text-slate-500">Context shade:</span>
+                          <span className="text-[11px] font-semibold text-slate-800 text-right">{selectedNode.contextShade === false ? 'Not included' : 'Included'}</span>
                         </>
                       )}
 

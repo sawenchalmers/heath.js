@@ -69,7 +69,8 @@ export class DesignExplorationService {
     name?: string,
     metricsOverride?: Partial<DesignMetrics>,
     daylightRun?: DaylightRunMetadata,
-    daylightResultsByBuildingId?: Record<string, DaylightRunSummary>
+    daylightResultsByBuildingId?: Record<string, DaylightRunSummary>,
+    contextShade?: boolean
   ): DesignNode {
     const nodeId = `node_${Date.now()}`;
     const parentId = this.graph.currentNodeId;
@@ -87,6 +88,7 @@ export class DesignExplorationService {
       daylightRun,
       daylightResultsByBuildingId: daylightResultsByBuildingId ? { ...daylightResultsByBuildingId } : undefined,
       parentId: parentId,
+      contextShade,
     };
 
     this.graph.nodes.push(newNode);
@@ -151,6 +153,7 @@ export class DesignExplorationService {
       daylightRun?: DaylightRunMetadata;
       daylightResultsByBuildingId?: Record<string, DaylightRunSummary>;
       energyRun?: EnergyRunMetadata;
+      contextShade?: boolean;
     }
   ): DesignNode | null {
     const node = this.graph.nodes.find((candidate) => candidate.id === nodeId);
@@ -160,6 +163,10 @@ export class DesignExplorationService {
 
     if (updates.name) {
       node.name = updates.name;
+    }
+
+    if (updates.contextShade !== undefined) {
+      node.contextShade = updates.contextShade;
     }
 
     if (updates.buildings) {

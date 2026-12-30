@@ -21,6 +21,16 @@ export const optionHasRun = (option: Pick<DesignNode, 'daylightRun' | 'energyRun
 };
 
 /**
+ * Whether running `scene` with this shade setting runs the option again; otherwise the run makes a new option. An
+ * option that hasn't run always runs itself. One that has only runs again without changes and with the same setting
+ * (#125, #180).
+ */
+export const runsAgainInPlace = (
+  option: Parameters<typeof optionHasRun>[0] & Pick<DesignNode, 'buildings' | 'contextShade'>, scene: readonly BuildingModel[], includeContextShade: boolean,
+): boolean =>
+  !optionHasRun(option) || (!modelDiffers(scene, option.buildings) && (option.contextShade ?? true) === includeContextShade);
+
+/**
  * The drafts after leaving an option's branch with `scene` on it: if the scene differs from the option's buildings,
  * it becomes the option's draft, replacing an earlier one (`replaced` says so); otherwise nothing changes.
  */

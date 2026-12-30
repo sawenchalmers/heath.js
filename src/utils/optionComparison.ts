@@ -21,7 +21,7 @@ export interface ComparedResults {
 
 /** An option's results for `buildingId` that still match its own model, or undefined if it has none. */
 export const comparedResultsOf = (node: DesignNode, buildingId: string): ComparedResults | undefined => {
-  const daylight = retainValidDaylightResults(node.daylightResultsByBuildingId ?? {}, node.buildings)[buildingId];
+  const daylight = retainValidDaylightResults(node.daylightResultsByBuildingId ?? {}, node.buildings, node.contextShade)[buildingId];
   const energyResults = energyResultsForBuilding(node, node.buildings, buildingId);
   const energy = energyResults?.status === 'complete' ? energyResults : undefined;
   return daylight || energy ? { name: node.name, daylight, energy } : undefined;

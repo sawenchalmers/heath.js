@@ -34,11 +34,11 @@ import { readSession } from '../services/SessionFormat';
 import { constructionListChange, useCustomConstructions } from '../hooks/useCustomConstructions';
 import { importConstructions, isSameConstruction, replaceCustomConstruction, usesConstruction, withConstruction, withoutConstruction } from '../services/CustomConstructions';
 import { createHistorySwap, importedBuildings as buildingsFromFile, modelDiffers, openSession, writeSession } from '../services/SessionSnapshot';
-import { optionHasRun } from '../services/designDrafts';
+import { optionHasRun, runsAgainInPlace } from '../services/designDrafts';
 import { downloadJson, snapshotFileName } from '../utils/downloadJson';
 import { APP_VERSION } from '../utils/appVersion';
 import { createEnergyInputFingerprint, retainValidDaylightResults } from '../services/SimulationFingerprint';
-import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, simulatedBuildingIdOf, studiedBuilding, studiesBeforeSnapshot } from '../utils/resultsForBuilding';
+import { energyResultsForBuilding, formatRunTime, lastSimulated, resultsChangedSinceRun, runBeforeSnapshot, simulatedBuildingIdOf, studiedBuilding } from '../utils/resultsForBuilding';
 // Loaded only on the dev server, so the presets stay out of the live app's bundle.
 const DevPresetMenu = import.meta.env.DEV
   ? React.lazy(() => import('../dev/DevPresetMenu').then(module => ({ default: module.DevPresetMenu })))
@@ -123,7 +123,8 @@ export const SimpleBuildingCreator: React.FC = () => {
   const selectedBuildingRef = useRef<BuildingData | null>(null);
   const suspendedAnalysisModeRef = useRef<'df' | 'sda' | null>(null);
 
-  const lastRunNameRef = useRef('Design study');
+  /** What the last run was started with, for Retry. */
+  const lastRunRef = useRef({ name: 'Design study', includeContextShade: true });
 
   const updateDaylightLegend = React.useCallback((points: { value: number }[], mode: 'df' | 'sda', isVisible = true) => {
     setDaylightLegend(points.length > 0 ? { mode, isVisible } : null);
@@ -178,6 +179,14 @@ export const SimpleBuildingCreator: React.FC = () => {
     moveCameraTo,
     getContextModel,
   } = useThreeJS(containerRef, showGrid);
+  /** Whether the context buildings are hidden in the 3D view (#180); saved with the project and in snapshots. */
+  const [contextHidden, setContextHidden] = useState(false);
+  useEffect(() => {
+    const contextModel = getContextModel();
+    if (contextModel) contextModel.visible = !contextHidden;
+  }, [contextHidden, isInitialized, getContextModel]);
+  /** Read from the model, so a run started earlier saves what's shown when it ends. */
+  const isContextHidden = () => getContextModel()?.visible === false;
     // Initialize building management
   const { 
     buildings, 
@@ -210,10 +219,18 @@ export const SimpleBuildingCreator: React.FC = () => {
     restoreBuildingPreview,
   });
 
+  /** The current design option, kept up to date with the design history. */
+  const [currentOption, setCurrentOption] = useState(() => designExplorationService.getCurrentNode());
+  useEffect(() => {
+    const updateCurrentOption = () => setCurrentOption(designExplorationService.getCurrentNode());
+    designExplorationService.addListener(updateCurrentOption);
+    return () => designExplorationService.removeListener(updateCurrentOption);
+  }, []);
+
   /** The daylight results that still match the current buildings, as the building panel and the Results Explorer show them. */
   const matchingDaylightResults = React.useMemo(
-    () => retainValidDaylightResults(daylightResultsByBuildingId, buildings),
-    [daylightResultsByBuildingId, buildings]);
+    () => retainValidDaylightResults(daylightResultsByBuildingId, buildings, currentOption?.contextShade),
+    [daylightResultsByBuildingId, buildings, currentOption?.contextShade]);
 
   /** Draw the results' daylight overlay, each floor inside its building's floor outline; clear it and give null when there's nothing to draw. */
   const drawDaylightOverlay = React.useCallback((
@@ -223,7 +240,7 @@ export const SimpleBuildingCreator: React.FC = () => {
   ) => {
     // Only results that still match their buildings, e.g. not after an edit during the run.
     const buildings = getBuildings();
-    const datasets = getOverlayDatasetsForResults(retainValidDaylightResults(results, buildings), mode, floorOutlinesById(buildings));
+    const datasets = getOverlayDatasetsForResults(retainValidDaylightResults(results, buildings, designExplorationService.getCurrentNode()?.contextShade), mode, floorOutlinesById(buildings));
     if (datasets.length === 0) {
       daylightVisualizationService.clear(target);
       return null;
@@ -286,7 +303,7 @@ export const SimpleBuildingCreator: React.FC = () => {
         analysisCacheRef.current.set(`${id}:${result.inputFingerprint}`, { id, result });
       });
       const retained = Object.assign({}, ...Array.from(analysisCacheRef.current.values()).map(({ id, result }) =>
-        retainValidDaylightResults({ [id]: result }, getBuildings()))) as Record<string, DaylightRunSummary>;
+        retainValidDaylightResults({ [id]: result }, getBuildings(), designExplorationService.getCurrentNode()?.contextShade))) as Record<string, DaylightRunSummary>;
       setDaylightResultsByBuildingId(retained);
       if (activeResultsBuildingId && !retained[activeResultsBuildingId]) {
         setActiveResultsBuildingId(null); setShowResultsExplorer(false);
@@ -321,14 +338,6 @@ export const SimpleBuildingCreator: React.FC = () => {
     setShowImportConfigDialog(true);
   };
 
-  // Whether the scene has changes on the current option, i.e. whether you're on its draft (#125); recomputed when the
-  // buildings or the current option change.
-  const [currentOption, setCurrentOption] = useState(() => designExplorationService.getCurrentNode());
-  useEffect(() => {
-    const updateCurrentOption = () => setCurrentOption(designExplorationService.getCurrentNode());
-    designExplorationService.addListener(updateCurrentOption);
-    return () => designExplorationService.removeListener(updateCurrentOption);
-  }, []);
   const customConstructions = useCustomConstructions();
   /** The current option while the scene differs from it (its draft is where you are), otherwise undefined. */
   const liveDraftOf = React.useMemo(
@@ -368,12 +377,20 @@ export const SimpleBuildingCreator: React.FC = () => {
     const opened = openSession(readSession(data), buildingConfig);
     // Undo and redo swap the history with the one open at that moment, so work done in between isn't lost.
     const swapHistory = createHistorySwap(designExplorationService, opened.graph);
+    let otherContextHidden = opened.contextHidden;
+    /** Swap whether the context buildings are hidden with the other history's setting, like the history itself. */
+    const swapContextHidden = () => {
+      const hiddenNow = isContextHidden();
+      setContextHidden(otherContextHidden);
+      otherContextHidden = hiddenNow;
+    };
     const stopRunsAndSwapHistory = () => {
       runTracker.cancelCurrentRun();
       energyAbortControllerRef.current?.abort();
       // The run just cancelled has nothing left to retry in the history that comes back.
       closeProgressCard();
       swapHistory();
+      swapContextHidden();
     };
     editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, apply: stopRunsAndSwapHistory });
     // The run just cancelled has nothing left to retry in the opened history.
@@ -403,7 +420,7 @@ export const SimpleBuildingCreator: React.FC = () => {
    * reader that opens it, and if heath.js couldn't open it again, it says so, and still downloads it.
    */
   const handleDownloadSnapshot = () => {
-    const session = writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION });
+    const session = writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), contextHidden: isContextHidden(), appVersion: APP_VERSION });
     try {
       readSession(session);
       setSnapshotProblem(null);
@@ -431,7 +448,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   /** Save what's open as the user's project, as a snapshot would hold it (without results). */
   const saveProject = () => savedProject.save(
-    writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION }));
+    writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), contextHidden: isContextHidden(), appVersion: APP_VERSION }));
 
   // When the app is ready, look up the saved project and continue it; the starting building waits for the lookup. Until
   // the lookup has worked, runs wait: their saves could otherwise come before a project the user hasn't seen. The
@@ -480,6 +497,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     energyAbortControllerRef.current?.abort();
     closeProgressCard();
     designExplorationService.startNewHistory();
+    setContextHidden(false);
     editor.replaceAll([], 'New project');
     editor.reset();
     clearShownResults();
@@ -529,6 +547,8 @@ export const SimpleBuildingCreator: React.FC = () => {
       recordInGraph?: boolean; useGhosting?: boolean;
       /** The option to run again in place, when the scene has no changes on it (#125); otherwise a new option. */
       rerunNodeId?: string;
+      /** Whether the context buildings shade the study (#180); they do if left out. */
+      includeContextShade?: boolean;
     }
   ) => {
     const snapshotBuildings = buildingsForSnapshot && buildingsForSnapshot.length > 0
@@ -540,6 +560,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     }
 
     const now = new Date().toISOString();
+    const includeContextShade = options?.includeContextShade ?? true;
     const shouldRecordInGraph = options?.recordInGraph !== false;
     const useGhosting = options?.useGhosting !== false;
 
@@ -569,10 +590,12 @@ export const SimpleBuildingCreator: React.FC = () => {
         // or for an option that hadn't run, the changes made on it.
         name: configurationName,
         buildings: snapshotBuildings,
+        contextShade: includeContextShade,
         daylightRun: { status: 'queued', updatedAt: now },
       });
       pendingNodeId = rerunNode.id;
     } else if (shouldRecordInGraph) {
+      const sameContextShade = (designExplorationService.getCurrentNode()?.contextShade ?? true) === includeContextShade;
       const pendingNode = designExplorationService.saveConfiguration(
         snapshotBuildings,
         configurationName,
@@ -581,7 +604,9 @@ export const SimpleBuildingCreator: React.FC = () => {
           status: 'queued',
           updatedAt: now
         },
-        daylightResultsByBuildingId
+        // Results with the other shade setting aren't this option's.
+        sameContextShade ? daylightResultsByBuildingId : undefined,
+        includeContextShade
       );
       pendingNodeId = pendingNode.id;
     }
@@ -612,13 +637,13 @@ export const SimpleBuildingCreator: React.FC = () => {
         throw new Error('Daylight skipped (VITE_SKIP_DAYLIGHT is set).');
       }
       const contextModel = getContextModel();
-      if (!contextModel) {
-        throw new Error('The surrounding buildings couldn\'t be loaded (see the browser console), so the study would miss their shade.');
+      if (includeContextShade && !contextModel) {
+        throw new Error('The context buildings couldn\'t be loaded (see the browser console), so the study would miss their shade.');
       }
       const resultsById = await simulationCoordinator.runDaylightStudySet({
         buildings: snapshotBuildings,
         signal: run.daylight.signal,
-        context: readContextShadeMeshes(contextModel),
+        context: includeContextShade && contextModel ? readContextShadeMeshes(contextModel) : null,
         onStatus: (_building, { status, error }) => {
           setSimulationProgress(previous => previous ? {
             ...previous,
@@ -681,7 +706,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     }
   }, [scene, buildings, daylightResultsByBuildingId, setSceneAppearanceMode, showDaylightAnalysis, getContextModel]);
 
-  const handleSaveConfigurationConfirm = async (name: string) => {
+  const handleSaveConfigurationConfirm = async (name: string, includeContextShade: boolean) => {
     // The building the run dialog named; read now, as a click during the engine check below could change the selection.
     const selectedIdWhenConfirmed = selectedBuildingRef.current?.id;
     // A new run (a run still going is aborted). Run studies is unavailable from here until this run ends.
@@ -707,17 +732,17 @@ export const SimpleBuildingCreator: React.FC = () => {
     setEngineUnavailableNoticeKey(null);
 
     const runSnapshot = captureSnapshot();
-    // No changes on the current option: its studies run again in place (#125); with changes, the draft becomes a new option.
+    // No changes on the current option: its studies run again in place (#125); with changes, or the other setting for the
+    // context's shade (#180), the run makes a new option.
     const optionToRerun = designExplorationService.getCurrentNode();
-    const rerunNodeId = optionToRerun && (!optionHasRun(optionToRerun) || !modelDiffers(runSnapshot, optionToRerun.buildings))
-      ? optionToRerun.id : undefined;
+    const rerunNodeId = optionToRerun && runsAgainInPlace(optionToRerun, runSnapshot, includeContextShade) ? optionToRerun.id : undefined;
     const targetBuilding = studiedBuilding(runSnapshot, selectedIdWhenConfirmed);
     if (!targetBuilding) {
       endRun();
       throw new Error('At least one building is required to run daylight analysis.');
     }
 
-    lastRunNameRef.current = name;
+    lastRunRef.current = { name, includeContextShade };
     setSimulationProgress({
       daylight: { status: 'preparing', message: 'Preparing geometry…' },
       energy: { status: 'preparing', message: 'Validating EPSM constructions…' },
@@ -734,7 +759,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     const energyAbortController = run.energy;
     energyAbortControllerRef.current = energyAbortController;
 
-    const daylightPromise = runDaylightSimulation(targetBuilding, name, run, runSnapshot, { rerunNodeId });
+    const daylightPromise = runDaylightSimulation(targetBuilding, name, run, runSnapshot, { rerunNodeId, includeContextShade });
     // The run's node says its energy study is on its way, and for which building; otherwise the design history offers Run on
     // the node, which would abort this study. runDaylightSimulation creates the node before its first await.
     const runNodeId = designExplorationService.getCurrentNode()?.id;
@@ -1195,6 +1220,8 @@ export const SimpleBuildingCreator: React.FC = () => {
               runBlockedReason={runBlockedReason}
               onImportConfiguration={handleImportConfiguration}
               onToggleSunController={() => setShowSunController(!showSunController)}
+              contextHidden={contextHidden}
+              onToggleContext={() => setContextHidden(!contextHidden)}
               onOpenDevPresets={import.meta.env.DEV ? () => setShowDevPresets(open => !open) : undefined}
             />
             {DevPresetMenu && showDevPresets && (
@@ -1253,11 +1280,10 @@ export const SimpleBuildingCreator: React.FC = () => {
                 resultsChangedSince={resultsChangedSinceRun(designExplorationService.getCurrentNode(), buildingEdit.buildingId, matchingDaylightResults)}
                 draftOf={liveDraftOf && currentOption ? currentOption.name : undefined}
                 ranBeforeSnapshotAt={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? formatRunTime(earlier.ranAt) : undefined; })()}
-                ranBeforeSnapshotStudies={(() => { const earlier = runBeforeSnapshot(designExplorationService.getCurrentNode()); return earlier ? studiesBeforeSnapshot(earlier) : undefined; })()}
                 onViewResults={() => {
                   editor.commitProperty();
                   const id = buildingEdit.buildingId;
-                  const validResults = retainValidDaylightResults(daylightResultsByBuildingId, getBuildings());
+                  const validResults = retainValidDaylightResults(daylightResultsByBuildingId, getBuildings(), designExplorationService.getCurrentNode()?.contextShade);
                   if (!id || !validResults[id]) return;
                   showDaylightAnalysis(validResults, 'df');
                   setActiveResultsBuildingId(id);
@@ -1304,7 +1330,7 @@ export const SimpleBuildingCreator: React.FC = () => {
             {(simulationProgress || engineUnavailableNoticeKey !== null || draftNotice || projectLoading || projectNotice) && (
               <div className="model-notice-column absolute z-40 flex w-[296px] flex-col gap-2">
                 {projectLoading && <LoadingProjectNotice />}
-                {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} projectSave={simulationProgress.projectSave} fading={progressFading} onDismiss={handleDismissProgress} onRetry={runBlockedReason ? undefined : () => void handleSaveConfigurationConfirm(lastRunNameRef.current)} />}
+                {simulationProgress && <SimulationProgressCard daylight={simulationProgress.daylight} energy={simulationProgress.energy} projectSave={simulationProgress.projectSave} fading={progressFading} onDismiss={handleDismissProgress} onRetry={runBlockedReason ? undefined : () => void handleSaveConfigurationConfirm(lastRunRef.current.name, lastRunRef.current.includeContextShade)} />}
                 {engineUnavailableNoticeKey !== null && !simulationProgress && <EngineUnavailableNotice key={engineUnavailableNoticeKey} onDismiss={() => setEngineUnavailableNoticeKey(null)} />}
                 {draftNotice && <DraftNotice key={draftNotice.key} message={draftNotice.message} onDismiss={() => setDraftNotice(null)} />}
                 {projectNotice && <ProjectNotice key={projectNotice.key} tone={projectNotice.tone} message={projectNotice.message} onDismiss={() => setProjectNotice(null)} />}
@@ -1349,8 +1375,11 @@ export const SimpleBuildingCreator: React.FC = () => {
         isOpen={showSaveConfigDialog}
         onClose={() => setShowSaveConfigDialog(false)}
         onSave={handleSaveConfigurationConfirm}
-        rerunOf={!liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption) } : undefined}
+        rerunOf={showSaveConfigDialog && !liveDraftOf && currentOption ? { name: currentOption.name, ran: lastSimulated(currentOption),
+          runsAgainWith: includeContextShade => runsAgainInPlace(currentOption, buildings, includeContextShade) } : undefined}
         studiedBuildingName={buildingForRunDialog && (buildingForRunDialog.name || 'Untitled building')}
+        contextShade={currentOption?.contextShade}
+        contextHidden={contextHidden}
         defaultName={showSaveConfigDialog ? nextDesignName(designExplorationService.getGraph().nodes.map(node => node.name)) : ''}
       />
 

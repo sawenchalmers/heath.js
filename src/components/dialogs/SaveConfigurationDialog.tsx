@@ -1,46 +1,88 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Play, Save, X } from 'lucide-react';
+import { STUDY_EXPLANATIONS } from '../../config/explanations';
+import { InfoPopover } from '../InfoPopover';
+import { previouslySimulatedText } from '../../utils/resultsForBuilding';
 
 interface SaveConfigurationDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (name: string) => Promise<void>;
+  onSave: (name: string, includeContextShade: boolean) => Promise<void>;
   /**
    * The current option, when the scene has no changes on it: its studies then run again on the option itself (#125).
    * `ran` says when it was last simulated (as people read it, e.g. "1 Dec, 10:20"), and whether that was before a
-   * snapshot it was opened from, whose results aren't kept. Its name can be changed here.
+   * snapshot it was opened from, whose results aren't kept. Its name can be changed here. `runsAgainWith` says
+   * whether it runs again with a shade setting; otherwise the run makes a new option (#180).
    */
-  rerunOf?: { name: string; ran?: { at: string; beforeSnapshot: boolean } };
+  rerunOf?: { name: string; ran?: { at: string; beforeSnapshot: boolean }; runsAgainWith: (includeContextShade: boolean) => boolean };
   /** The name a new option gets if none is typed, e.g. "Design 03". */
   defaultName?: string;
   /** The name of the building the studies simulate: the selected one, or the first with none selected (#126). */
   studiedBuildingName?: string;
+  /** The current option's setting for the context buildings' shade: the checkbox starts with it (#180). */
+  contextShade?: boolean;
+  /** Whether the context buildings are hidden in the 3D view; their shade is then left out. */
+  contextHidden?: boolean;
 }
 
-/** Run studies: a new design option, or, with `rerunOf`, the current option again; the name is filled in and can be changed. */
+/** Run studies: a new design option, or, with `rerunOf`, the current option again unless its context shade is changed; the name is filled in and can be changed. */
 export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = ({
   isOpen,
   onClose,
   onSave,
-  rerunOf,
+  rerunOf: unchangedOption,
   defaultName = '',
   studiedBuildingName,
+  contextShade = true,
+  contextHidden = false,
 }) => {
-  const fallbackName = rerunOf ? rerunOf.name : defaultName;
+  const [contextShadeWanted, setContextShadeWanted] = useState(contextShade);
+  const includeContextShade = contextShadeWanted && !contextHidden;
+  /** The option that runs again with this shade setting; undefined if the run makes a new option. */
+  const optionToRerun = (withContextShade: boolean) =>
+    unchangedOption?.runsAgainWith(withContextShade) ? unchangedOption : undefined;
+  /** The name filled in for this shade setting: the option's own when it runs again, otherwise the next default. */
+  const nameFor = (withContextShade: boolean) => optionToRerun(withContextShade)?.name ?? defaultName;
+  const rerunOf = optionToRerun(includeContextShade);
+  const fallbackName = nameFor(includeContextShade);
+  const openingName = nameFor(contextShade && !contextHidden);
   const [configName, setConfigName] = useState(fallbackName);
-  // Filled in each time the dialog opens (not while it's open): the option's name for a rerun, otherwise the next default.
+  // Filled in each time the dialog opens (not while it's open): the option's name for a rerun, otherwise the next default,
+  // and the option's shade setting.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (isOpen && !wasOpen.current) setConfigName(fallbackName);
+    if (isOpen && !wasOpen.current) {
+      setConfigName(openingName);
+      setContextShadeWanted(contextShade);
+    }
     wasOpen.current = isOpen;
-  }, [isOpen, fallbackName]);
+  }, [isOpen, openingName, contextShade]);
+
+  // Esc closes the dialog, and nothing behind it reacts, e.g. by deselecting the building. On the document, so an open
+  // info box (which listens on the window) gets Esc first and closes on its own.
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', closeOnEscape, true);
+    return () => document.removeEventListener('keydown', closeOnEscape, true);
+  }, [isOpen, onClose]);
+
+  /** Change the shade setting; a name that wasn't changed follows, as the run may now make a new option. */
+  const handleContextShadeChange = (wanted: boolean) => {
+    setContextShadeWanted(wanted);
+    if (configName === fallbackName) setConfigName(nameFor(wanted));
+  };
 
   /** Start the run with the name given, or the filled-in one if the field was emptied. */
   const handleSave = () => {
     const name = configName.trim() || fallbackName;
     if (!name) return;
     onClose();
-    void onSave(name).catch((error) => {
+    void onSave(name, includeContextShade).catch((error) => {
       console.error('Failed to save and run configuration:', error);
     });
   };
@@ -48,8 +90,6 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       handleSave();
-    } else if (e.key === 'Escape') {
-      onClose();
     }
   };
 
@@ -57,14 +97,16 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
 
   const title = rerunOf ? (rerunOf.ran ? `Run “${rerunOf.name}” again` : `Run “${rerunOf.name}”`) : 'Save and run studies';
   /** What running the option again means: when it was simulated, and what Run does. */
-  const rerunText = !rerunOf ? '' : !rerunOf.ran
+  const rerunText = !unchangedOption ? '' : !unchangedOption.ran
     ? 'Not simulated yet. Run to simulate this option, or change the design to make a new option.'
-    : rerunOf.ran.beforeSnapshot
-      ? `Simulated on ${rerunOf.ran.at}, before it was saved; saved work doesn't keep results. Run again to bring them back, or change the design to make a new option.`
-      : `Already simulated on ${rerunOf.ran.at}. Run again to replace its results, or change the design to make a new option.`;
+    : previouslySimulatedText(unchangedOption.ran);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/15 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/15 backdrop-blur-sm"
+      // A press outside the dialog closes it. On press, not click, so a drag that starts inside (e.g. selecting text) doesn't.
+      onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}
+    >
       <div className="mx-4 w-full max-w-sm rounded-xl border border-slate-200 bg-white shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
@@ -80,7 +122,6 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
 
         {/* Content */}
         <div className="space-y-3 p-4">
-          {rerunOf && <p className="text-[11px] leading-4 text-slate-600">{rerunText}</p>}
           <div>
             <label htmlFor="run-option-name" className="mb-1.5 block text-[11px] font-medium text-slate-600">
               {rerunOf ? 'Option name' : 'Design name'}
@@ -101,9 +142,24 @@ export const SaveConfigurationDialog: React.FC<SaveConfigurationDialogProps> = (
           {studiedBuildingName && (
             <p className="text-[11px] leading-4 text-slate-700">Selected building: “{studiedBuildingName}”</p>
           )}
-          <div className="text-[11px] leading-4 text-slate-500">
-            Daylight and energy run in parallel. Each result appears as soon as it is ready.
+          <div className="text-[11px] leading-4 text-slate-700">
+            <div className="mb-1 font-medium text-slate-600">Active studies</div>
+            <ul className="list-disc space-y-1 pl-4">
+              <li>
+                Daylight <InfoPopover subject="Daylight" text={STUDY_EXPLANATIONS.daylight} />
+                <label className={`mt-1 flex items-center gap-2 ${contextHidden ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer'}`}>
+                  <input type="checkbox" checked={includeContextShade} disabled={contextHidden} onChange={(e) => handleContextShadeChange(e.target.checked)} />
+                  Include shade from context buildings{contextHidden && ' (hidden in the 3D view)'}
+                </label>
+              </li>
+              <li>Energy <InfoPopover subject="Energy" text={STUDY_EXPLANATIONS.energy} /></li>
+              <li>Embodied carbon <InfoPopover subject="Embodied carbon" text={STUDY_EXPLANATIONS.embodiedCarbon} /></li>
+            </ul>
           </div>
+          {unchangedOption && (
+            // Invisible rather than removed when the run makes a new option, so the dialog keeps its size when the checkbox changes.
+            <p className={`text-[11px] leading-4 text-slate-600 ${rerunOf ? '' : 'invisible'}`} aria-hidden={!rerunOf}>{rerunText}</p>
+          )}
         </div>
 
         {/* Footer */}
