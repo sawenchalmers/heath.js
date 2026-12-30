@@ -77,6 +77,9 @@ describe('openSession', () => {
     expect(opened.graph.nodes[1].previousRun?.daylight?.quality).toBe('final');
     expect(opened.graph.nodes[1].daylightRun).toBeUndefined();
     expect(opened.view).toEqual(view);
+    expect(opened.contextHidden).toBe(false);
+    const hidden = writeSession({ graph, sceneBuildings: edited, contextHidden: true, appVersion: '0.4.0' });
+    expect(openSession(readSession(hidden), defaults).contextHidden).toBe(true);
   });
 
   it('keeps an opened option\'s run record when it is saved again without a rerun', () => {

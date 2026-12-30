@@ -43,7 +43,8 @@
             "position": { "$ref": "#/$defs/xyz" },
             "target": { "$ref": "#/$defs/xyz" }
           }
-        }
+        },
+        "contextHidden": { "type": "boolean", "description": "Whether the context buildings are hidden in the 3D view; shown if missing." }
       }
     }
   },

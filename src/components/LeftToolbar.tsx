@@ -1,5 +1,5 @@
 import React from 'react';
-import { CloudSun, FlaskConical, Pencil, Play, Trash2 } from 'lucide-react';
+import { Building2, CloudSun, FlaskConical, Pencil, Play, Trash2 } from 'lucide-react';
 import { FileMenu } from './FileMenu';
 
 interface LeftToolbarProps {
@@ -24,6 +24,9 @@ interface LeftToolbarProps {
   onOpenSnapshot: () => void;
   onDownloadSnapshot: () => void;
   onToggleSunController: () => void;
+  /** Whether the context buildings are hidden in the 3D view. */
+  contextHidden: boolean;
+  onToggleContext: () => void;
   /** Opens the dev presets; only given on the dev server, so the button only shows there. */
   onOpenDevPresets?: () => void;
 }
@@ -32,7 +35,7 @@ const Tool = ({ icon: Icon, label, shortcut, onClick, disabled, active }: { icon
   <button type="button" aria-label={label} title={`${label}${shortcut ? ` (${shortcut})` : ''}`} onClick={onClick} disabled={disabled} className={`model-tool relative flex h-10 w-10 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${active ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}><Icon className="h-[18px] w-[18px]" /></button>
 );
 
-export const LeftToolbar: React.FC<LeftToolbarProps> = ({ isDrawing, isInitialized, hasBuildings, hasSelection, onStartDrawing, onExport, onClearAll, onSaveConfiguration, isRunning = false, runBlockedReason, onImportConfiguration, onNewProject, newProjectDisabled, onOpenSnapshot, onDownloadSnapshot, onToggleSunController, onOpenDevPresets }) => (
+export const LeftToolbar: React.FC<LeftToolbarProps> = ({ isDrawing, isInitialized, hasBuildings, hasSelection, onStartDrawing, onExport, onClearAll, onSaveConfiguration, isRunning = false, runBlockedReason, onImportConfiguration, onNewProject, newProjectDisabled, onOpenSnapshot, onDownloadSnapshot, onToggleSunController, contextHidden, onToggleContext, onOpenDevPresets }) => (
   // Above the design history card (z-40), so the File menu isn't hidden behind it; below dialogs (z-50).
   <nav className="model-tool-rail absolute left-2 top-1/2 z-[45] -translate-y-1/2 rounded-lg border border-slate-200/90 bg-white/95 p-1.5 shadow-lg backdrop-blur-sm" aria-label="Model tools">
     <div className="flex flex-col gap-1">
@@ -44,6 +47,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({ isDrawing, isInitializ
       <Tool icon={Trash2} label="Delete selection" shortcut="Delete" onClick={onClearAll} disabled={!hasSelection} />
       <div className="mx-1 h-px bg-slate-200" />
       <Tool icon={CloudSun} label="Sun position" shortcut="U" onClick={onToggleSunController} disabled={!isInitialized} />
+      <Tool icon={Building2} label={contextHidden ? 'Show context buildings' : 'Hide context buildings'} onClick={onToggleContext} disabled={!isInitialized} active={!contextHidden} />
       {onOpenDevPresets && <>
         <div className="mx-1 h-px bg-slate-200" />
         <Tool icon={FlaskConical} label="Dev presets" onClick={onOpenDevPresets} disabled={!isInitialized} />

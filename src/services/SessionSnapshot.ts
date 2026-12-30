@@ -109,8 +109,8 @@ export const createHistorySwap = (
  * What's open, as a session: every design option, the current scene as a draft after the current option when it
  * differs from it, and the other branches' drafts. No results; each option's run record says what it had.
  */
-export const writeSession = ({ graph, sceneBuildings, view, appVersion, now = new Date() }: {
-  graph: DesignExplorationGraph; sceneBuildings: readonly BuildingModel[]; view?: SceneView | null; appVersion: string; now?: Date;
+export const writeSession = ({ graph, sceneBuildings, view, contextHidden = false, appVersion, now = new Date() }: {
+  graph: DesignExplorationGraph; sceneBuildings: readonly BuildingModel[]; view?: SceneView | null; contextHidden?: boolean; appVersion: string; now?: Date;
 }): HeathSession => {
   const nodes: SessionNode[] = graph.nodes.map(node => {
     const run = runOf(node, appVersion);
@@ -140,12 +140,15 @@ export const writeSession = ({ graph, sceneBuildings, view, appVersion, now = ne
     app: { name: 'heath.js', version: appVersion },
     ...(graph.constructions ? { constructions: graph.constructions } : {}),
     history: { currentNodeId: currentNodeId!, nodes },
-    ...(view ? { view: { camera: { type: view.type, position: sceneToZUp(view.position), target: sceneToZUp(view.target) } } } : {}),
+    ...(view || contextHidden ? { view: {
+      ...(view ? { camera: { type: view.type, position: sceneToZUp(view.position), target: sceneToZUp(view.target) } } : {}),
+      ...(contextHidden ? { contextHidden } : {}),
+    } } : {}),
   };
 };
 
-/** What heath.js opens from a session: the design history, the buildings to show, and where the camera was. */
-export interface OpenedSession { graph: DesignExplorationGraph; sceneBuildings: BuildingModel[]; view?: SceneView }
+/** What heath.js opens from a session. */
+export interface OpenedSession { graph: DesignExplorationGraph; sceneBuildings: BuildingModel[]; view?: SceneView; contextHidden: boolean }
 
 /**
  * A (read and checked) session as heath.js's design history and scene. The current draft's buildings become the scene,
@@ -201,6 +204,7 @@ export const openSession = (session: HeathSession, defaults: Partial<BuildingMod
   return {
     graph: { nodes, edges: nodes.filter(n => n.parentId).map(n => ({ from: n.parentId!, to: n.id })), currentNodeId, drafts, constructions },
     sceneBuildings,
+    contextHidden: session.view?.contextHidden ?? false,
     ...(camera ? { view: { type: camera.type, position: zUpToScene(camera.position), target: zUpToScene(camera.target) } } : {}),
   };
 };

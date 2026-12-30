@@ -178,6 +178,14 @@ export const SimpleBuildingCreator: React.FC = () => {
     moveCameraTo,
     getContextModel,
   } = useThreeJS(containerRef, showGrid);
+  /** Whether the context buildings are hidden in the 3D view (#180); saved with the project and in snapshots. */
+  const [contextHidden, setContextHidden] = useState(false);
+  useEffect(() => {
+    const contextModel = getContextModel();
+    if (contextModel) contextModel.visible = !contextHidden;
+  }, [contextHidden, isInitialized, getContextModel]);
+  /** Read from the model, so a run started earlier saves what's shown when it ends. */
+  const isContextHidden = () => getContextModel()?.visible === false;
     // Initialize building management
   const { 
     buildings, 
@@ -379,6 +387,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     // The run just cancelled has nothing left to retry in the opened history.
     closeProgressCard();
     clearShownResults();
+    setContextHidden(opened.contextHidden);
     // Plan view comes back at its saved place too; otherwise the camera fits the buildings.
     if (restoreView && opened.view) {
       editor.view(opened.view.type === 'orthographic');
@@ -403,7 +412,7 @@ export const SimpleBuildingCreator: React.FC = () => {
    * reader that opens it, and if heath.js couldn't open it again, it says so, and still downloads it.
    */
   const handleDownloadSnapshot = () => {
-    const session = writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION });
+    const session = writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), contextHidden: isContextHidden(), appVersion: APP_VERSION });
     try {
       readSession(session);
       setSnapshotProblem(null);
@@ -431,7 +440,7 @@ export const SimpleBuildingCreator: React.FC = () => {
 
   /** Save what's open as the user's project, as a snapshot would hold it (without results). */
   const saveProject = () => savedProject.save(
-    writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), appVersion: APP_VERSION }));
+    writeSession({ graph: designExplorationService.getGraph(), sceneBuildings: captureSnapshot(), view: getViewState(), contextHidden: isContextHidden(), appVersion: APP_VERSION }));
 
   // When the app is ready, look up the saved project and continue it; the starting building waits for the lookup. Until
   // the lookup has worked, runs wait: their saves could otherwise come before a project the user hasn't seen. The
@@ -480,6 +489,7 @@ export const SimpleBuildingCreator: React.FC = () => {
     energyAbortControllerRef.current?.abort();
     closeProgressCard();
     designExplorationService.startNewHistory();
+    setContextHidden(false);
     editor.replaceAll([], 'New project');
     editor.reset();
     clearShownResults();
@@ -1195,6 +1205,8 @@ export const SimpleBuildingCreator: React.FC = () => {
               runBlockedReason={runBlockedReason}
               onImportConfiguration={handleImportConfiguration}
               onToggleSunController={() => setShowSunController(!showSunController)}
+              contextHidden={contextHidden}
+              onToggleContext={() => setContextHidden(!contextHidden)}
               onOpenDevPresets={import.meta.env.DEV ? () => setShowDevPresets(open => !open) : undefined}
             />
             {DevPresetMenu && showDevPresets && (

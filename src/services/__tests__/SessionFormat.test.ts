@@ -114,6 +114,7 @@ describe('readSession', () => {
     expect(errorFor(s => { s.history.nodes[0].run.daylight.quality = 'medium'; })).toMatch(/"final" or "preview"/);
     expect(errorFor(s => { delete s.history.nodes[0].run.ranAt; })).toMatch(/the time it ran/);
     expect(errorFor(s => { s.view.camera.position = [1, 2]; })).toMatch(/^The camera:/);
+    expect(errorFor(s => { s.view.contextHidden = 'yes'; })).toMatch(/^The view:/);
   });
 
   it('agrees with the JSON Schema on the shape of a file', () => {
@@ -128,6 +129,7 @@ describe('readSession', () => {
       s => { s.history.nodes[0].buildings[0].floors = 2.5; },
       s => { s.history.nodes[2].name = 'Named'; },
       s => { s.view.camera.position = [1, 2]; },
+      s => { s.view.contextHidden = 'yes'; },
       s => { s.view.camera.target = [0, 0, 1e300]; },
     ];
     for (const change of broken) {
