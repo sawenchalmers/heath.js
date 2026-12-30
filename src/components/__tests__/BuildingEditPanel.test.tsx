@@ -271,7 +271,6 @@ describe('building summary actions', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Previously simulated on 8 Dec, 14:10. Run again to restore results.');
   });
 
-
   it("on a draft, says it has no results yet and how to get the option's results back", () => {
     const draft = createBuildingEditDraft(makeBuilding());
     const editor = { state: { tool: 'select', vertex: null } } as unknown as WorkspaceEditor;

@@ -638,7 +638,7 @@ export const SimpleBuildingCreator: React.FC = () => {
       }
       const contextModel = getContextModel();
       if (includeContextShade && !contextModel) {
-        throw new Error('The surrounding buildings couldn\'t be loaded (see the browser console), so the study would miss their shade.');
+        throw new Error('The context buildings couldn\'t be loaded (see the browser console), so the study would miss their shade.');
       }
       const resultsById = await simulationCoordinator.runDaylightStudySet({
         buildings: snapshotBuildings,
