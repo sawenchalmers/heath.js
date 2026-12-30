@@ -17,7 +17,7 @@ export const ToolbarMenu: React.FC<ToolbarMenuProps> = ({ label, icon: Icon, dis
 
   useEffect(() => {
     if (!open) return;
-    root.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')?.focus();
+    root.current?.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus();
     const key = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.stopImmediatePropagation();
@@ -38,7 +38,7 @@ export const ToolbarMenu: React.FC<ToolbarMenuProps> = ({ label, icon: Icon, dis
         <Icon className="h-[18px] w-[18px]" />
       </button>
       {open && (
-        <div role="menu" aria-label={label} className="absolute left-12 top-0 z-50 w-72 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
+        <div role="menu" aria-label={label} className="absolute left-[50px] top-0 z-50 w-72 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
           {children(() => setOpen(false))}
         </div>
       )}

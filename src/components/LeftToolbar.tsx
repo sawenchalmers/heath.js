@@ -38,7 +38,8 @@ const Tool = ({ icon: Icon, label, shortcut, onClick, disabled, active }: { icon
 
 export const LeftToolbar: React.FC<LeftToolbarProps> = ({ isDrawing, isInitialized, hasBuildings, hasSelection, onStartDrawing, onExport, onClearAll, onSaveConfiguration, isRunning = false, runBlockedReason, onImportConfiguration, onNewProject, newProjectDisabled, onOpenSnapshot, onDownloadSnapshot, onToggleSunController, contextHidden, onToggleContext, onOpenDevPresets }) => (
   // Above the design history card (z-40), so the File menu isn't hidden behind it; below dialogs (z-50).
-  <nav className="model-tool-rail absolute left-2 top-1/2 z-[45] -translate-y-1/2 rounded-lg border border-slate-200/90 bg-white/95 p-1.5 shadow-lg backdrop-blur-sm" aria-label="Model tools">
+  // A little above the middle, to keep a gap to that card.
+  <nav className="model-tool-rail absolute left-2 top-[calc(50%-24px)] z-[45] -translate-y-1/2 rounded-lg border border-slate-200/90 bg-white/95 p-1.5 shadow-lg backdrop-blur-sm" aria-label="Model tools">
     <div className="flex flex-col gap-1">
       <Tool icon={Pencil} label="Draw building" shortcut="D" onClick={onStartDrawing} disabled={!isInitialized || isDrawing} active={isDrawing} />
       <Tool icon={Play} label={isRunning ? 'Run studies (studies are running)' : runBlockedReason ? `Run studies (${runBlockedReason})` : 'Run studies'} shortcut="Ctrl+S" onClick={onSaveConfiguration} disabled={!isInitialized || !hasBuildings || isRunning || Boolean(runBlockedReason)} />
