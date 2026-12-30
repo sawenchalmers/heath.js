@@ -377,18 +377,25 @@ export const SimpleBuildingCreator: React.FC = () => {
     const opened = openSession(readSession(data), buildingConfig);
     // Undo and redo swap the history with the one open at that moment, so work done in between isn't lost.
     const swapHistory = createHistorySwap(designExplorationService, opened.graph);
+    let otherContextHidden = opened.contextHidden;
+    /** Swap whether the context buildings are hidden with the other history's setting, like the history itself. */
+    const swapContextHidden = () => {
+      const hiddenNow = isContextHidden();
+      setContextHidden(otherContextHidden);
+      otherContextHidden = hiddenNow;
+    };
     const stopRunsAndSwapHistory = () => {
       runTracker.cancelCurrentRun();
       energyAbortControllerRef.current?.abort();
       // The run just cancelled has nothing left to retry in the history that comes back.
       closeProgressCard();
       swapHistory();
+      swapContextHidden();
     };
     editor.replaceAll(opened.sceneBuildings, label, { undo: stopRunsAndSwapHistory, apply: stopRunsAndSwapHistory });
     // The run just cancelled has nothing left to retry in the opened history.
     closeProgressCard();
     clearShownResults();
-    setContextHidden(opened.contextHidden);
     // Plan view comes back at its saved place too; otherwise the camera fits the buildings.
     if (restoreView && opened.view) {
       editor.view(opened.view.type === 'orthographic');
