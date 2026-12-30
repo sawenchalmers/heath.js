@@ -181,6 +181,11 @@ describe('BuildingEditPanel controlled draft', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New wall construction' }));
     expect(screen.getByLabelText('Name', { selector: '[role=group] input' })).toHaveValue('Wall 2');
     expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+    // An open form can't be replaced or closed by the menus and the other buttons, so nothing typed is lost.
+    for (const name of ['New roof construction', 'New wall construction', 'Edit “Wall 1”']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    expect(wall).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(wall).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Edit “Wall 1”' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(screen.getByText(/2 buildings use it/)).toBeInTheDocument();

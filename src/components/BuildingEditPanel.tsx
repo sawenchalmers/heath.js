@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ChevronDown, Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { WorkspaceEditor } from '../hooks/useWorkspaceEditor';
 import type { BuildingEditDraft } from '../hooks/useBuildingEditSession';
@@ -74,6 +75,8 @@ const Section = ({ title, open, onToggle, children }: { title: string; open: boo
 const customValue = (construction: CustomConstruction) => `custom:${construction.name}`;
 /** The menu's value for the building's construction when the project's list doesn't have that version: an older or deleted one. */
 const UNLISTED_VERSION = 'unlisted version';
+/** Hover text of what is greyed out while a construction form is open. */
+const FORM_OPEN = 'Save or cancel the open construction first.';
 
 /** The chosen construction's key figures below its menu, each explained on hover; the layers are on the thickness (#201). */
 const ConstructionSummary = ({ id, element, properties }: { id: string; element: ConstructionElement; properties: ConstructionProperties }) => {
@@ -107,11 +110,13 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
    * it or makes a new one.
    */
   const [constructionForm, setConstructionForm] = useState<{ element: ConstructionElement; mode: 'edit' | 'copy' | 'new' } | null>(null);
+  /** While a form is open, the menus and buttons that would replace or close it are greyed out, so nothing typed is lost. */
+  const isFormOpen = constructionForm !== null;
   const constructionMenus = useRef<Partial<Record<ConstructionElement, HTMLSelectElement | null>>>({});
   /** Close the form and move the focus to its menu, so the keyboard stays in the panel and Backspace can't delete the building. */
   const closeConstructionForm = (element: ConstructionElement) => {
+    flushSync(() => setConstructionForm(null));  // the menu takes the focus only once it's no longer greyed out
     constructionMenus.current[element]?.focus();
-    setConstructionForm(null);
   };
   const [epsm, setEpsm] = useState<EPSMConstructionOptions | null>(null);
 
@@ -126,7 +131,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
   const footprintError = useMemo(() => validateFootprint(draft.points), [draft.points]);
   const inputClass = 'h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[12px] text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
-  const iconButtonClass = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-100';
+  const iconButtonClass = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40';
 
   const commit = () => { if (!footprintError) onCommit(); };
 
@@ -228,7 +233,6 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
                 const form = constructionForm?.element === element ? constructionForm : null;
                 /** Use the menu's choice: a custom construction or an EPSM name. */
                 const choose = (value: string) => {
-                  setConstructionForm(null);
                   onChange({ ...draft, [key]: customOptions.find(option => option.value === value)?.construction ?? value });
                 };
                 return (
@@ -236,7 +240,7 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
                     <div className="flex items-end gap-1.5">
                       <div className="min-w-0 flex-1">
                         <Field label={title}>
-                          <select ref={menu => { constructionMenus.current[element] = menu; }} aria-describedby={properties ? infoId : undefined} className={inputClass} value={unlistedVersion ? UNLISTED_VERSION : chosenCustom ? customValue(chosenCustom) : chosen as string | undefined} onChange={event => choose(event.target.value)}>
+                          <select ref={menu => { constructionMenus.current[element] = menu; }} aria-describedby={properties ? infoId : undefined} disabled={isFormOpen} title={isFormOpen ? FORM_OPEN : undefined} className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-40`} value={unlistedVersion ? UNLISTED_VERSION : chosenCustom ? customValue(chosenCustom) : chosen as string | undefined} onChange={event => choose(event.target.value)}>
                             {customOptions.length > 0 && <optgroup label="Custom constructions">{customOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>}
                             {customOptions.length > 0
                               ? <optgroup label="Default constructions">{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>
@@ -244,8 +248,8 @@ export const BuildingEditPanel: React.FC<BuildingEditPanelProps> = ({ draft, onC
                           </select>
                         </Field>
                       </div>
-                      {chosenCustom && <button type="button" aria-label={penLabel} title={penLabel} onClick={() => setConstructionForm({ element, mode: unlistedVersion ? 'copy' : 'edit' })} className={iconButtonClass}><Pencil className="h-3.5 w-3.5" /></button>}
-                      <button type="button" aria-label={`New ${element} construction`} title={`New ${element} construction`} onClick={() => setConstructionForm({ element, mode: 'new' })} className={iconButtonClass}><Plus className="h-3.5 w-3.5" /></button>
+                      {chosenCustom && <button type="button" aria-label={penLabel} title={isFormOpen ? FORM_OPEN : penLabel} disabled={isFormOpen} onClick={() => setConstructionForm({ element, mode: unlistedVersion ? 'copy' : 'edit' })} className={iconButtonClass}><Pencil className="h-3.5 w-3.5" /></button>}
+                      <button type="button" aria-label={`New ${element} construction`} title={isFormOpen ? FORM_OPEN : `New ${element} construction`} disabled={isFormOpen} onClick={() => setConstructionForm({ element, mode: 'new' })} className={iconButtonClass}><Plus className="h-3.5 w-3.5" /></button>
                     </div>
                     {form
                       ? <CustomConstructionForm key={form.mode} element={element} isEdit={form.mode === 'edit'} start={form.mode === 'new' ? undefined : chosenCustom} inputClass={inputClass}
